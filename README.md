@@ -991,4 +991,4 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-11-30 — Zero-results message
 
 - When the filters match no crashes (for example a county and a city that don't overlap), a persistent warning toast says "No crashes match your filters. Try adjusting your filters." It goes away as soon as a filter change returns crashes (#255).
-- It shows only for a successful empty result: not while loading, not on errors, and not alongside the "No dates selected" or "No severities selected" toasts. The logic lives in `lib/zeroResultsToast.ts` with unit tests. Bumped version to 0.7.7.
+- It shows only for a successful empty result: not while loading, not on errors, not in "Update search as map moves" mode (an empty viewport isn't a filter mismatch), and not alongside the "No dates selected" or "No severities selected" toasts. The logic lives in `lib/zeroResultsToast.ts` with unit tests. Bumped version to 0.7.7.

@@ -13,6 +13,12 @@ export type ZeroResultsInput = {
    * The no-dates and no-severity toasts already explain an empty map there.
    */
   skipped: boolean
+  /**
+   * "Update search as map moves" is on, so the visible map area filters the
+   * query. An empty result then means an empty viewport, not mismatched filters,
+   * and "adjust your filters" would be the wrong advice, so the toast stays hidden.
+   */
+  followsMap: boolean
   /** `totalCount` from the last completed query, or null before the first result. */
   totalCount: number | null
 }
@@ -26,9 +32,10 @@ export function zeroResultsToastAction({
   loading,
   hasError,
   skipped,
+  followsMap,
   totalCount,
 }: ZeroResultsInput): 'show' | 'dismiss' | 'keep' {
-  if (skipped || hasError) return 'dismiss'
+  if (skipped || hasError || followsMap) return 'dismiss'
   if (loading) return 'keep'
   return totalCount === 0 ? 'show' : 'dismiss'
 }

@@ -181,17 +181,31 @@ export function CrashLayer() {
   }, [data, skipQuery])
 
   // Explain an empty map when the filters match nothing (#255), e.g. a county
-  // and a city that don't overlap. Only for a successful empty result.
+  // and a city that don't overlap. Only for a successful empty result, and not
+  // in "Update search as map moves" mode, where an empty viewport is the cause.
   const hasError = error !== undefined
   const resultCount = data?.crashes.totalCount ?? null
+  const followsMap = filterState.updateWithMovement
   useEffect(() => {
-    applyZeroResultsToast({ loading, hasError, skipped: skipQuery, totalCount: resultCount })
-  }, [loading, hasError, skipQuery, resultCount])
+    applyZeroResultsToast({
+      loading,
+      hasError,
+      skipped: skipQuery,
+      followsMap,
+      totalCount: resultCount,
+    })
+  }, [loading, hasError, skipQuery, followsMap, resultCount])
 
   // Don't leave the toast behind if the map unmounts.
   useEffect(
     () => () =>
-      applyZeroResultsToast({ loading: false, hasError: false, skipped: true, totalCount: null }),
+      applyZeroResultsToast({
+        loading: false,
+        hasError: false,
+        skipped: true,
+        followsMap: false,
+        totalCount: null,
+      }),
     []
   )
 

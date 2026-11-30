@@ -11,7 +11,13 @@ import {
   type ZeroResultsInput,
 } from '@/lib/zeroResultsToast'
 
-const settled: ZeroResultsInput = { loading: false, hasError: false, skipped: false, totalCount: 0 }
+const settled: ZeroResultsInput = {
+  loading: false,
+  hasError: false,
+  skipped: false,
+  followsMap: false,
+  totalCount: 0,
+}
 
 describe('zeroResultsToastAction', () => {
   it('shows for a successful empty result', () => {
@@ -36,6 +42,11 @@ describe('zeroResultsToastAction', () => {
   it('defers to the no-dates and no-severity toasts when the query is skipped', () => {
     expect(zeroResultsToastAction({ ...settled, skipped: true })).toBe('dismiss')
     expect(zeroResultsToastAction({ ...settled, skipped: true, loading: true })).toBe('dismiss')
+  })
+
+  it('stays hidden when the map area is the filter ("Update search as map moves")', () => {
+    expect(zeroResultsToastAction({ ...settled, followsMap: true })).toBe('dismiss')
+    expect(zeroResultsToastAction({ ...settled, followsMap: true, loading: true })).toBe('dismiss')
   })
 
   it('does nothing visible before the first result', () => {
