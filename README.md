@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.6
+**Version:** 0.7.7
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -987,3 +987,8 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - Smoke-tested the 1yr default and the Phase 9 upgrades on crashmap.io, desktop and a Pixel 7 viewport: first load shows 1yr with no `date` param (3,067 crashes), 90d and YTD round-trip, mobile overlay and summary bar work, no page scroll or console errors (#205). CI Lighthouse (mobile): performance 36 (LCP 8.0s, TBT 14.6s), unchanged from 34–39 before the 1yr default; accessibility, best practices and SEO 100.
 - Color dots (severity filter, map key) and the Lucide icons rendered on first load (panel and map controls, the date button, export, checkbox tick, select chevron) set `suppressHydrationWarning`, to stop Dark Reader's injected attributes causing hydration mismatches (#207). Not yet re-checked with Dark Reader on. Bumped version to 0.7.6.
+
+### 2026-11-30 — Zero-results message
+
+- When the filters match no crashes (for example a county and a city that don't overlap), a persistent warning toast says "No crashes match your filters. Try adjusting your filters." It goes away as soon as a filter change returns crashes (#255).
+- It shows only for a successful empty result: not while loading, not on errors, and not alongside the "No dates selected" or "No severities selected" toasts. The logic lives in `lib/zeroResultsToast.ts` with unit tests. Bumped version to 0.7.7.

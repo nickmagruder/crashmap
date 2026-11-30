@@ -14,6 +14,7 @@ import {
   type CrashFilterInput,
 } from '@/context/FilterContext'
 import { STANDARD_COLORS, ACCESSIBLE_COLORS } from '@/lib/crashColors'
+import { applyZeroResultsToast } from '@/lib/zeroResultsToast'
 
 const DISPLAY_LIMIT = 40_000
 const LIMIT_TOAST_ID = 'crash-limit-warning'
@@ -178,6 +179,21 @@ export function CrashLayer() {
       toast.dismiss(LIMIT_TOAST_ID)
     }
   }, [data, skipQuery])
+
+  // Explain an empty map when the filters match nothing (#255), e.g. a county
+  // and a city that don't overlap. Only for a successful empty result.
+  const hasError = error !== undefined
+  const resultCount = data?.crashes.totalCount ?? null
+  useEffect(() => {
+    applyZeroResultsToast({ loading, hasError, skipped: skipQuery, totalCount: resultCount })
+  }, [loading, hasError, skipQuery, resultCount])
+
+  // Don't leave the toast behind if the map unmounts.
+  useEffect(
+    () => () =>
+      applyZeroResultsToast({ loading: false, hasError: false, skipped: true, totalCount: null }),
+    []
+  )
 
   useEffect(() => {
     if (!map) return
