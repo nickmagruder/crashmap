@@ -50,7 +50,7 @@ export function InfoOverlay({ isOpen, onClose, view = 'info', onSwitchView }: In
           onClick={onClose}
           aria-label="Close"
         >
-          <X className="size-4" />
+          <X className="size-4" suppressHydrationWarning />
         </Button>
       </div>
 

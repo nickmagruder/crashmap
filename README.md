@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.5
+**Version:** 0.7.6
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -982,3 +982,8 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - While crashes load, the map dims and a large spinner shows in its center (screen readers hear "Loading crashes…") (`components/map/MapLoadingOverlay.tsx`), replacing the small spinner in the bottom summary bar, which was easy to miss (#253).
 - It appears only after 300ms so fast or cached responses don't flash it, never blocks panning or zooming, and stops spinning under reduced motion. The filter-button spinners stay.
+
+### 2026-11-29 — Production smoke test and Dark Reader hydration fix
+
+- Smoke-tested the 1yr default and the Phase 9 upgrades on crashmap.io, desktop and a Pixel 7 viewport: first load shows 1yr with no `date` param (3,067 crashes), 90d and YTD round-trip, mobile overlay and summary bar work, no page scroll or console errors (#205). CI Lighthouse (mobile): performance 36 (LCP 8.0s, TBT 14.6s), unchanged from 34–39 before the 1yr default; accessibility, best practices and SEO 100.
+- Color dots (severity filter, map key) and the Lucide icons rendered on first load (panel and map controls, the date button, export, checkbox tick, select chevron) set `suppressHydrationWarning`, to stop Dark Reader's injected attributes causing hydration mismatches (#207). Not yet re-checked with Dark Reader on. Bumped version to 0.7.6.

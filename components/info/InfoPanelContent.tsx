@@ -68,7 +68,11 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
           >
             WSDOT Crash Data Portal
             <span className="sr-only"> (opens in new window)</span>
-            <ExternalLink className="size-3 flex-shrink-0" aria-hidden="true" />
+            <ExternalLink
+              className="size-3 flex-shrink-0"
+              aria-hidden="true"
+              suppressHydrationWarning
+            />
           </a>
           , which is compiled from police reports.
         </p>
@@ -82,7 +86,11 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
           >
             GitHub
             <span className="sr-only"> (opens in new window)</span>
-            <ExternalLink className="size-3 flex-shrink-0" aria-hidden="true" />
+            <ExternalLink
+              className="size-3 flex-shrink-0"
+              aria-hidden="true"
+              suppressHydrationWarning
+            />
           </a>
           .
         </p>
@@ -110,6 +118,7 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
               <span
                 className="flex-shrink-0 rounded-full"
                 style={{ width: size, height: size, backgroundColor: color, opacity }}
+                suppressHydrationWarning
               />
               <span className="text-sm text-muted-foreground">{label}</span>
             </li>
@@ -132,7 +141,11 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
               >
                 {label}
                 <span className="sr-only"> (opens in new window)</span>
-                <ExternalLink className="size-3 flex-shrink-0" aria-hidden="true" />
+                <ExternalLink
+                  className="size-3 flex-shrink-0"
+                  aria-hidden="true"
+                  suppressHydrationWarning
+                />
               </a>
             </li>
           ))}
