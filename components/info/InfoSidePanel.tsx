@@ -35,7 +35,7 @@ export function InfoSidePanel({ onClose, view = 'info', onSwitchView }: InfoSide
           <span aria-hidden="true">💥</span>CrashMap
         </h2>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
-          <X className="size-4" />
+          <X className="size-4" suppressHydrationWarning />
         </Button>
       </div>
       <div className="relative flex-1 overflow-y-auto px-4 py-4">
