@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.5
+**Version:** 0.7.6
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -982,3 +982,14 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - While crashes load, the map dims and a large spinner shows in its center (screen readers hear "Loading crashes…") (`components/map/MapLoadingOverlay.tsx`), replacing the small spinner in the bottom summary bar, which was easy to miss (#253).
 - It appears only after 300ms so fast or cached responses don't flash it, never blocks panning or zooming, and stops spinning under reduced motion. The filter-button spinners stay.
+
+### 2026-11-29 — Notes on Merging Dependabot PRs
+
+- `AGENTS.md` explains how to merge a batch of Dependabot PRs: the `main` ruleset requires an
+  up-to-date branch, so rebase each one with a `@dependabot rebase` comment, re-read the diff
+  (a rebase can raise versions or replace the PR), and add an AI review comment for the merge
+  guard. Merged this way: #256 (CI actions), #257 (Sentry 11.17, mapbox-gl, lucide-react,
+  tailwind-merge) and #259 (knip, typescript-eslint).
+- The close-out prompt in `PROMPTS.md` confirms API and tunnel status codes from the page's
+  resource timings, and marks the Render log check unverified when Render asks to sign in.
+- `PLAN.md` links #255 (a warning when the filters match zero crashes). Bumped version to 0.7.6.
