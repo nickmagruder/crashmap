@@ -117,7 +117,7 @@ export function AppShell() {
               }}
               aria-label="Open about panel"
             >
-              <Info className="size-4" />
+              <Info className="size-4" suppressHydrationWarning />
             </Button>
             <Button
               variant="outline"
@@ -129,7 +129,7 @@ export function AppShell() {
               }}
               aria-label="Support this app"
             >
-              <Heart className="size-4" />
+              <Heart className="size-4" suppressHydrationWarning />
             </Button>
           </div>
           {/* Mobile version */}
@@ -145,7 +145,7 @@ export function AppShell() {
               }}
               aria-label="Open about"
             >
-              <Info className="size-4" />
+              <Info className="size-4" suppressHydrationWarning />
             </Button>
             <Button
               variant="outline"
@@ -157,7 +157,7 @@ export function AppShell() {
               }}
               aria-label="Support this app"
             >
-              <Heart className="size-4" />
+              <Heart className="size-4" suppressHydrationWarning />
             </Button>
           </div>
         </div>
@@ -185,7 +185,7 @@ export function AppShell() {
                 : 'Enable accessible colors'
             }
           >
-            <Eye className="size-4" />
+            <Eye className="size-4" suppressHydrationWarning />
           </Button>
           <ThemeToggle className="dark:bg-zinc-900 dark:border-zinc-700" />
           {/* Sidebar toggle — desktop only */}
@@ -198,7 +198,11 @@ export function AppShell() {
               aria-label="Open filters"
             >
               {filterState.isLoading ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                <Loader2
+                  className="size-4 animate-spin"
+                  aria-hidden="true"
+                  suppressHydrationWarning
+                />
               ) : (
                 <SlidersHorizontal className="size-4" suppressHydrationWarning />
               )}
@@ -215,7 +219,11 @@ export function AppShell() {
               aria-label="Open filters"
             >
               {filterState.isLoading ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                <Loader2
+                  className="size-4 animate-spin"
+                  aria-hidden="true"
+                  suppressHydrationWarning
+                />
               ) : (
                 <SlidersHorizontal className="size-4" suppressHydrationWarning />
               )}
@@ -239,7 +247,7 @@ export function AppShell() {
             aria-label={tilted ? 'Reset to flat view' : 'Tilt map to 3D view'}
             title={tilted ? 'Reset to flat view' : 'Tilt map to 3D view'}
           >
-            <Box className="size-4" />
+            <Box className="size-4" suppressHydrationWarning />
           </Button>
           <Button
             variant="outline"
@@ -248,7 +256,7 @@ export function AppShell() {
             onClick={() => mapRef.current?.getMap()?.zoomIn()}
             aria-label="Zoom in"
           >
-            <Plus className="size-4" />
+            <Plus className="size-4" suppressHydrationWarning />
           </Button>
           <Button
             variant="outline"
@@ -257,7 +265,7 @@ export function AppShell() {
             onClick={() => mapRef.current?.getMap()?.zoomOut()}
             aria-label="Zoom out"
           >
-            <Minus className="size-4" />
+            <Minus className="size-4" suppressHydrationWarning />
           </Button>
         </div>
 

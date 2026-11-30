@@ -57,7 +57,11 @@ export function SupportPanelContent({ onSwitchView }: SupportPanelContentProps) 
               >
                 {label}
                 <span className="sr-only"> (opens in new window)</span>
-                <ExternalLink className="size-3 flex-shrink-0" aria-hidden="true" />
+                <ExternalLink
+                  className="size-3 flex-shrink-0"
+                  aria-hidden="true"
+                  suppressHydrationWarning
+                />
               </a>
             </li>
           ))}
@@ -74,7 +78,11 @@ export function SupportPanelContent({ onSwitchView }: SupportPanelContentProps) 
         >
           Get in touch
           <span className="sr-only"> (opens in new window)</span>
-          <ExternalLink className="size-3 flex-shrink-0" aria-hidden="true" />
+          <ExternalLink
+            className="size-3 flex-shrink-0"
+            aria-hidden="true"
+            suppressHydrationWarning
+          />
         </a>
       </section>
     </div>

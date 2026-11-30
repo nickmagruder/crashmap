@@ -84,7 +84,11 @@ export function GeographicFilter() {
         <div className="flex items-center gap-1.5">
           <p className="text-sm font-medium">Location</p>
           {(countiesLoading || citiesLoading) && (
-            <Loader2 className="size-3 animate-spin text-muted-foreground" aria-hidden="true" />
+            <Loader2
+              className="size-3 animate-spin text-muted-foreground"
+              aria-hidden="true"
+              suppressHydrationWarning
+            />
           )}
         </div>
 

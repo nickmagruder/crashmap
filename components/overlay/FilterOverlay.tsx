@@ -63,7 +63,7 @@ export function FilterOverlay({ isOpen, onClose }: FilterOverlayProps) {
           onClick={onClose}
           aria-label="Close filters"
         >
-          <X className="size-4" />
+          <X className="size-4" suppressHydrationWarning />
         </Button>
       </div>
 

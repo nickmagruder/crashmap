@@ -985,5 +985,5 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-11-29 — Production smoke test and Dark Reader hydration fix
 
-- Smoke-tested the 1yr default and the Phase 9 upgrades on crashmap.io, desktop and a Pixel 7 viewport: first load shows 1yr with no `date` param (3,067 crashes), 90d and YTD round-trip, mobile overlay and summary bar work, no page scroll or console errors (#205).
-- The severity filter dots, map-key dots, the info panel's close icon and its new-window link icons set `suppressHydrationWarning`, so Dark Reader's injected attributes no longer cause hydration mismatch errors (#207). Bumped version to 0.7.6.
+- Smoke-tested the 1yr default and the Phase 9 upgrades on crashmap.io, desktop and a Pixel 7 viewport: first load shows 1yr with no `date` param (3,067 crashes), 90d and YTD round-trip, mobile overlay and summary bar work, no page scroll or console errors (#205). CI Lighthouse (mobile): performance 36 (LCP 8.0s, TBT 14.6s), unchanged from 34–39 before the 1yr default; accessibility, best practices and SEO 100.
+- Color dots (severity filter, map key) and the Lucide icons rendered on first load (panel and map controls, the date button, export, checkbox tick, select chevron) set `suppressHydrationWarning`, to stop Dark Reader's injected attributes causing hydration mismatches (#207). Not yet re-checked with Dark Reader on. Bumped version to 0.7.6.

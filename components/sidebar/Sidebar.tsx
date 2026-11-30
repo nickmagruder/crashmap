@@ -40,7 +40,7 @@ export function Sidebar({ onClose }: SidebarProps) {
       <div className="flex items-center gap-1 border-b px-4 py-3">
         <h2 className="text-base font-semibold flex-1">Filters</h2>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close filters">
-          <X className="size-4" />
+          <X className="size-4" suppressHydrationWarning />
         </Button>
       </div>
       <div className="relative flex-1 overflow-y-auto">
