@@ -987,3 +987,14 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - Smoke-tested the 1yr default and the Phase 9 upgrades on crashmap.io, desktop and a Pixel 7 viewport: first load shows 1yr with no `date` param (3,067 crashes), 90d and YTD round-trip, mobile overlay and summary bar work, no page scroll or console errors (#205). CI Lighthouse (mobile): performance 36 (LCP 8.0s, TBT 14.6s), unchanged from 34–39 before the 1yr default; accessibility, best practices and SEO 100.
 - Color dots (severity filter, map key) and the Lucide icons rendered on first load (panel and map controls, the date button, export, checkbox tick, select chevron) set `suppressHydrationWarning`, to stop Dark Reader's injected attributes causing hydration mismatches (#207). Not yet re-checked with Dark Reader on. Bumped version to 0.7.6.
+
+### 2026-11-29 — Notes on Merging Dependabot PRs
+
+- `AGENTS.md` explains how to merge a batch of Dependabot PRs: the `main` ruleset requires an
+  up-to-date branch, so rebase each one with a `@dependabot rebase` comment, re-read the diff
+  (a rebase can raise versions or replace the PR), and add an AI review comment for the merge
+  guard. Merged this way: #256 (CI actions), #257 (Sentry 11.17, mapbox-gl, lucide-react,
+  tailwind-merge) and #259 (knip, typescript-eslint).
+- The close-out prompt in `PROMPTS.md` confirms API and tunnel status codes from the page's
+  resource timings, and marks the Render log check unverified when Render asks to sign in.
+- `PLAN.md` links #255 (a warning when the filters match zero crashes). Bumped version to 0.7.6.
