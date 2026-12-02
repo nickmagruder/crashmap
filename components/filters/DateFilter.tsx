@@ -160,7 +160,7 @@ export function DateFilter() {
             size="sm"
             className="w-full justify-start gap-2"
           >
-            <CalendarIcon className="size-3.5 shrink-0" />
+            <CalendarIcon className="size-3.5 shrink-0" suppressHydrationWarning />
             {rangeLabel}
           </Button>
         </PopoverTrigger>

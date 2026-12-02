@@ -61,7 +61,11 @@ export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
         disabled={disabled}
         className="w-full gap-2"
       >
-        {loading ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+        {loading ? (
+          <Loader2 className="size-4 animate-spin" suppressHydrationWarning />
+        ) : (
+          <Download className="size-4" suppressHydrationWarning />
+        )}
         {loading ? 'Exporting…' : 'Export CSV'}
       </Button>
     )
@@ -76,7 +80,11 @@ export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
       aria-label="Export CSV"
       title="Export CSV"
     >
-      {loading ? <Loader2 className="size-3 animate-spin" /> : <Download className="size-3" />}
+      {loading ? (
+        <Loader2 className="size-3 animate-spin" suppressHydrationWarning />
+      ) : (
+        <Download className="size-3" suppressHydrationWarning />
+      )}
     </Button>
   )
 }

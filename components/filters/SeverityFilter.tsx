@@ -33,6 +33,7 @@ export function SeverityFilter() {
               className="size-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: colors[bucket] }}
               aria-hidden="true"
+              suppressHydrationWarning
             />
             <label htmlFor={`severity-${bucket}`} className="cursor-pointer text-sm leading-none">
               {bucket}
@@ -52,6 +53,7 @@ export function SeverityFilter() {
             className="size-2.5 shrink-0 rounded-full"
             style={{ backgroundColor: colors['None'] }}
             aria-hidden="true"
+            suppressHydrationWarning
           />
           <label htmlFor="severity-none" className="cursor-pointer text-sm leading-none">
             No Injury / Unknown
