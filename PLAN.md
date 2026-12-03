@@ -154,6 +154,7 @@ From 2026-11-18, [GitHub issues](https://github.com/nickmagruder/crashmap/issues
       Statewide, highlight dangerous streets and success stories.
       Individual city versions.
 - [x] Make desktop filters "pinnable"
+- [ ] Show a warning toast when the filters match zero crashes (#255, flagged 2026-11-23; e.g. a county and a city that don't overlap)
 - [ ] Develop and implement package management & updating strategy: #202
 - [ ] Monitor query performance — add materialized views only if aggregation queries become slow (#209)
 - [ ] If data grows beyond 50K rows or traffic increases, revisit the caching strategy (#209)
