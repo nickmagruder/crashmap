@@ -106,9 +106,12 @@ Run this step when work from this session merged to `main` and deployed. Otherwi
   `lighthouse` jobs succeeded.
 - Smoke test crashmap.io in Chrome with the AGENTS.md "Smoke testing" checklist, focusing on what
   the session changed. Read relevant repository documentation first; do not rely on sidecar
-  memory.
+  memory. To confirm `/api/graphql` and `/monitoring` return 200, read
+  `performance.getEntriesByType('resource')` (`responseStatus`) in the page: Chrome's network
+  capture can miss requests after a reload (2026-11-28).
 - Render logs (dashboard → CrashMap → `crashmap` → Logs, last hour): no new errors or warnings
-  since the deploy, and none from the new instance id.
+  since the deploy, and none from the new instance id. If the dashboard shows a sign-in page,
+  don't sign in: report the log check as unverified (2026-11-29).
 - Sentry: no new unresolved issues since the deploy
   (`magruderinfo.sentry.io/issues/?project=4510937620873216`).
 - Don't change Render or Sentry settings, or resolve or archive Sentry issues, without Nick's yes.
