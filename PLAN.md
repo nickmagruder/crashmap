@@ -146,6 +146,7 @@ From 2026-11-18, [GitHub issues](https://github.com/nickmagruder/crashmap/issues
 - [x] Hide None/Unknown injuries by default — Mapbox layer filter excludes the None bucket on initial load
 - [x] Link to Google Street View for location — "Open Street View" link at the bottom of the crash popup opens `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint={lat},{lng}` in a new tab; copy-to-clipboard button (Lucide `Copy`/`Check` icons, 2s confirmation) sits inline next to the report number
 - [x] copy report # and/or autofill report #
+- [x] Show a warning toast when the filters match zero crashes (#255), e.g. a county and a city that don't overlap; it keeps its current state while loading and is suppressed on errors, in "Update search as map moves" mode and when the no-dates or no-severity toast already explains the empty map
 - [ ] Accessibility audit (WCAG 2.1 AA): #198, #199, #200
 - [ ] Develop and implement SEO strategy: #201
 - [ ] **Stretch goal: Dashboard charts** (#210; see Section 11) — add Recharts/D3 visualizations for severity, mode, time trends, and geographic breakdowns
@@ -154,7 +155,6 @@ From 2026-11-18, [GitHub issues](https://github.com/nickmagruder/crashmap/issues
       Statewide, highlight dangerous streets and success stories.
       Individual city versions.
 - [x] Make desktop filters "pinnable"
-- [ ] Show a warning toast when the filters match zero crashes (#255, flagged 2026-11-23; e.g. a county and a city that don't overlap)
 - [ ] Develop and implement package management & updating strategy: #202
 - [ ] Monitor query performance — add materialized views only if aggregation queries become slow (#209)
 - [ ] If data grows beyond 50K rows or traffic increases, revisit the caching strategy (#209)

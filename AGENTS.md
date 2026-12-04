@@ -24,7 +24,8 @@ rules; this project's only exceptions are the ones listed for it under
 
 ## Working rules
 
-- **Memory:** clankers `global/AGENTS.md` "Memory". This project's memory goes in `memory/` (index `memory/MEMORY.md`; `memory/local/` is gitignored), never a tool's own memory store.
+- **Memory:** clankers `global/AGENTS.md` "Memory". This project's memory goes in `memory/` (index `memory/MEMORY.md`, one file per memory; `memory/local/` is gitignored), never a tool's own memory store.
+  - Don't save to or rely on Codex memories, Copilot Memory, Claude Code's auto-memory folder or any other in-app memory or sidecar. When a tool offers to remember something, write it to `memory/` instead.
   - Read both indexes at the start of a session; `CLAUDE.md` imports them.
   - Project decisions, plans and follow-ups go in the tracked docs (`AGENTS.md`, `PLAN.md`, `ARCHITECTURE.md`, `PROMPTS.md`).
   - Personal Claude notes go in `CLAUDE.local.md` (gitignored), never in `CLAUDE.md`.
@@ -170,6 +171,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/summary/SummaryBar.tsx`: active filter badges and export action
 - `components/export/ExportButton.tsx`, `lib/csv-export.ts`: CSV export
 - `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashPopup`)
+- `lib/zeroResultsToast.ts`: show/dismiss logic for the "No crashes match your filters" toast (used by `CrashLayer`)
 - `lib/crashColors.ts`: standard and accessible severity palettes
 - `components/ErrorBoundary.tsx`, `app/error.tsx`, `app/global-error.tsx`: error boundaries
 - `instrumentation.ts`, `instrumentation-client.ts`, `sentry.*.config.ts`, `lib/sentryConfig.ts`: Sentry setup (shared tunnel path, `dataCollection` and environment in `lib/sentryConfig.ts`)
