@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.8
+**Version:** 0.7.9
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1009,10 +1009,19 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - `AGENTS.md`: squash commits carry every commit's closing keywords, so use `Refs #n` for issues that stay open; pushes from Copilot's cloud agent hold CI as "action required" until approved; mobile smoke tests use Playwright's Pixel 7 profile, spaced under the 60/min rate limit.
 - `PROMPTS.md` close-out: Render and Sentry checks can use their MCP tools, a status seen only in Chrome's capture needs a Render match, and scanner probes are named so they aren't mistaken for app errors.
-- `PLAN.md`: production check of #255 recorded; the Apollo cache warning, marked resolved without a browser check, is reopened as #272; mobile performance follow-up #273. Bumped version to 0.7.8.
+- `PLAN.md`: production check of #255 recorded; the Apollo cache warning, marked resolved without a browser check, is reopened as #272; mobile performance follow-up #273. No version bump of its own: it merged after #271, which
+  had already taken 0.7.8.
 
 ### 2026-12-06 — Fix a Duplicate Version Note
 
 - The "Notes on Merging Dependabot PRs" entry, like the Dark Reader entry before it, said it
   bumped the version to 0.7.6. It merged after #262 and kept 0.7.6, so it now says it had no bump
   of its own (#270). Bumped version to 0.7.8.
+
+### 2026-12-07 — Version Line and Duplicate Bumps
+
+- The docs said the version is on line 2 of `README.md`; it's on line 3. Fixed in `AGENTS.md`,
+  `PROMPTS.md`, `CONTRIBUTING.md`, the PR template and `.github/copilot-instructions.md`.
+- `AGENTS.md` "Version and changelog": before merging or resolving a conflict, check that no other
+  PR has taken the version, since that happened twice. The "Close-out notes" entry (#275) above
+  now says it had no bump of its own. Bumped version to 0.7.9.

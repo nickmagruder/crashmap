@@ -28,7 +28,7 @@ order and rank findings most severe first:
    intentional simplifications in `AGENTS.md` (one table, no auth, no Redis,
    no DataLoader) are deliberate, so don't suggest replacing them.
 6. **Docs:** README changelog entry (newest at the bottom; agents never bump
-   the version on line 2), `PLAN.md`, `ARCHITECTURE.md` §11, `AGENTS.md` key
+   the version on line 3), `PLAN.md`, `ARCHITECTURE.md` §11, `AGENTS.md` key
    files, where behaviour changes.
 
 For each finding give the file and line, the problem, a concrete failure

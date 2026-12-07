@@ -34,7 +34,7 @@ below, and [`AGENTS.md`](AGENTS.md) holds the agent-facing version.
 - **Never skip the hooks** (`--no-verify`): the pre-commit hook runs ESLint
   and Prettier on staged files, then a gitleaks secret scan (install it with
   `winget install Gitleaks.Gitleaks` or your package manager).
-- **Versioning:** the maintainer sets the version on line 2 of `README.md`.
+- **Versioning:** the maintainer sets the version on line 3 of `README.md`.
   Every change gets a changelog entry, newest at the bottom.
 
 ## Coding standards
