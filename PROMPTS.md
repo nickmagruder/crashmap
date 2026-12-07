@@ -108,12 +108,20 @@ Run this step when work from this session merged to `main` and deployed. Otherwi
   the session changed. Read relevant repository documentation first; do not rely on sidecar
   memory. To confirm `/api/graphql` and `/monitoring` return 200, read
   `performance.getEntriesByType('resource')` (`responseStatus`) in the page: Chrome's network
-  capture can miss requests after a reload (2026-11-28).
-- Render logs (dashboard → CrashMap → `crashmap` → Logs, last hour): no new errors or warnings
-  since the deploy, and none from the new instance id. If the dashboard shows a sign-in page,
-  don't sign in: report the log check as unverified (2026-11-29).
-- Sentry: no new unresolved issues since the deploy
-  (`magruderinfo.sentry.io/issues/?project=4510937620873216`).
+  capture can miss requests after a reload (2026-11-28). A status seen only in that capture is
+  not proof: confirm a 5xx in Render's request logs before reporting it (2026-11-29: a
+  `/monitoring` 500 in Chrome had no match in Render). Check mobile as AGENTS.md "Smoke testing"
+  says (Playwright `Pixel 7`), with loads spaced to stay under the 60/min rate limit.
+- Render logs, since the deploy: no new errors or warnings, and none from the new instance id.
+  Use the Render MCP tools when the session has them (`list_logs` on the `crashmap` service with
+  `level` error/warn, then `type: request` around any hit to see its source); otherwise the
+  dashboard (CrashMap → `crashmap` → Logs). If the dashboard shows a sign-in page, don't sign in:
+  report the log check as unverified (2026-11-29). Errors like "The Server Reference ID did not
+  match the expected format" next to one IP's POSTs to `/` and probes of `/.env` or
+  `/.git/config` are a scanner, not the app: note them and move on (2026-12-06).
+- Sentry: no new unresolved issues since the deploy. Use the Sentry MCP tools when available
+  (`search_issues`, org `magruderinfo`, project `4510937620873216`, `is:unresolved`); otherwise
+  `magruderinfo.sentry.io/issues/?project=4510937620873216`.
 - Don't change Render or Sentry settings, or resolve or archive Sentry issues, without Nick's yes.
 Record the result in `PLAN.md` next to the item it verifies.
 
@@ -130,7 +138,8 @@ unfinished work, or when Nick said to hold off (then end with a proposed commit 
    running, so the docs went to a new branch).
 2. Stage only this session's files by path (never `git add -A`). Never stage `.env*`; `.claude/`
    is gitignored. Commit with the proposed message and the attribution line the session's
-   instructions specify. The husky pre-commit hook runs lint-staged; fix what it reports.
+   instructions specify. Use `Fixes #n` only for issues the PR finishes: the squash message
+   carries every commit's keywords, so a stray one closes the issue (2026-11-29, #207). The husky pre-commit hook runs lint-staged; fix what it reports.
 3. `git push -u origin <branch>`, then `gh pr create --base main` with a body that starts
    `Closes #<issue>` and follows `.github/pull_request_template.md`, ending with the PR
    attribution line.
