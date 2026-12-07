@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "guards": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/change-guards.ts",
+    "version-check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/version-check.ts",
     "codegen": "graphql-codegen --config codegen.ts && prettier --write lib/graphql/__generated__/types.ts",
     "postinstall": "prisma generate",
     "prepare": "husky",

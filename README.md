@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.8
+**Version:** 0.7.10
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1016,3 +1016,7 @@ This project is developed in the open. To report issues or suggest features, ple
 - The "Notes on Merging Dependabot PRs" entry, like the Dark Reader entry before it, said it
   bumped the version to 0.7.6. It merged after #262 and kept 0.7.6, so it now says it had no bump
   of its own (#270). Bumped version to 0.7.8.
+
+### 2026-12-07 — Catch Stale Version Bumps
+
+- CI's `check` job runs `npm run version-check` (`scripts/version-check.ts`, rules in `scripts/version-check-rules.ts`, 10 tests). When a PR's changelog says "Bumped version to X", README line 2 must be X and X must be ahead of `main`. A branch brought up to date after another changelog PR merges now fails until it bumps past it, instead of shipping a duplicate note (#271 and #276 each fixed one by hand). PRs that claim no bump, such as Dependabot's, pass. Bumped version to 0.7.10.
