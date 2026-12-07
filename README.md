@@ -997,7 +997,8 @@ This project is developed in the open. To report issues or suggest features, ple
   tailwind-merge) and #259 (knip, typescript-eslint).
 - The close-out prompt in `PROMPTS.md` confirms API and tunnel status codes from the page's
   resource timings, and marks the Render log check unverified when Render asks to sign in.
-- `PLAN.md` links #255 (a warning when the filters match zero crashes). No version bump of its own: it merged after #262 and shipped as 0.7.6.
+- `PLAN.md` links #255 (a warning when the filters match zero crashes). No version bump of its own:
+  it merged after #262 and shipped as 0.7.6.
 
 ### 2026-11-30 — Zero-results message
 
@@ -1006,4 +1007,6 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-06 — Fix a Duplicate Version Note
 
-- The "Notes on Merging Dependabot PRs" entry said it bumped the version to 0.7.6, as the Dark Reader entry before it does. It merged after #262 and kept 0.7.6, so the entry now says it had no bump of its own (#270). Bumped version to 0.7.8.
+- The "Notes on Merging Dependabot PRs" entry, like the Dark Reader entry before it, said it
+  bumped the version to 0.7.6. It merged after #262 and kept 0.7.6, so it now says it had no bump
+  of its own (#270). Bumped version to 0.7.8.
