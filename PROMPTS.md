@@ -138,8 +138,9 @@ unfinished work, or when Nick said to hold off (then end with a proposed commit 
    running, so the docs went to a new branch).
 2. Stage only this session's files by path (never `git add -A`). Never stage `.env*`; `.claude/`
    is gitignored. Commit with the proposed message and the attribution line the session's
-   instructions specify. Use `Fixes #n` only for issues the PR finishes: the squash message
-   carries every commit's keywords, so a stray one closes the issue (2026-11-29, #207). The husky pre-commit hook runs lint-staged; fix what it reports.
+   instructions specify. Use `Fixes #n` only for issues the PR finishes and `Part of #n`
+   otherwise: the squash message carries every commit's keywords, so a stray one closes the
+   issue (2026-11-29, #207). The husky pre-commit hook runs lint-staged; fix what it reports.
 3. `git push -u origin <branch>`, then `gh pr create --base main` with a body that starts
    `Closes #<issue>` and follows `.github/pull_request_template.md`, ending with the PR
    attribution line.

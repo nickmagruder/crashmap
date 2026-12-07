@@ -1019,4 +1019,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-07 — Fix a Duplicate 0.7.8 Note
 
-- The "Close-out notes" entry (#275) also said it bumped the version to 0.7.8. It merged four minutes after #271 and kept 0.7.8, so it now says it had no bump of its own and sits after #271's entry, in merge order. Bumped version to 0.7.9.
+- The "Close-out notes" entry (#275) also said it bumped the version to 0.7.8. It merged four minutes after #271 and kept 0.7.8, so it now says it had no bump of its own and sits after #271's entry, in merge order. Also: "Part of #n" replaces "Refs #n" in the new AGENTS.md and PROMPTS.md rules, to match clankers, and the #255 line in PLAN.md names the commit production was running. Bumped version to 0.7.9.
