@@ -43,6 +43,9 @@ jobs:
       - name: Change guards (weakened tests, suppressions, PR size)
         run: npm run guards
 
+      - name: Version bump ahead of main
+        run: npm run version-check
+
       - name: Format check
         run: npm run format:check
 
