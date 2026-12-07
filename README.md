@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.8
+**Version:** 0.7.9
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1005,14 +1005,18 @@ This project is developed in the open. To report issues or suggest features, ple
 - When the filters match no crashes (for example a county and a city that don't overlap), a persistent warning toast says "No crashes match your filters. Try adjusting your filters." It goes away as soon as a filter change returns crashes (#255).
 - It appears only for a successful empty result and keeps its current state while loading. It is dismissed on errors, in "Update search as map moves" mode (an empty viewport isn't a filter mismatch), and when the "No dates selected" or "No severities selected" toasts apply. The logic lives in `lib/zeroResultsToast.ts` with unit tests. Bumped version to 0.7.7.
 
-### 2026-12-06 — Close-out notes
-
-- `AGENTS.md`: squash commits carry every commit's closing keywords, so use `Refs #n` for issues that stay open; pushes from Copilot's cloud agent hold CI as "action required" until approved; mobile smoke tests use Playwright's Pixel 7 profile, spaced under the 60/min rate limit.
-- `PROMPTS.md` close-out: Render and Sentry checks can use their MCP tools, a status seen only in Chrome's capture needs a Render match, and scanner probes are named so they aren't mistaken for app errors.
-- `PLAN.md`: production check of #255 recorded; the Apollo cache warning, marked resolved without a browser check, is reopened as #272; mobile performance follow-up #273. Bumped version to 0.7.8.
-
 ### 2026-12-06 — Fix a Duplicate Version Note
 
 - The "Notes on Merging Dependabot PRs" entry, like the Dark Reader entry before it, said it
   bumped the version to 0.7.6. It merged after #262 and kept 0.7.6, so it now says it had no bump
   of its own (#270). Bumped version to 0.7.8.
+
+### 2026-12-06 — Close-out notes
+
+- `AGENTS.md`: squash commits carry every commit's closing keywords, so use `Refs #n` for issues that stay open; pushes from Copilot's cloud agent hold CI as "action required" until approved; mobile smoke tests use Playwright's Pixel 7 profile, spaced under the 60/min rate limit.
+- `PROMPTS.md` close-out: Render and Sentry checks can use their MCP tools, a status seen only in Chrome's capture needs a Render match, and scanner probes are named so they aren't mistaken for app errors.
+- `PLAN.md`: production check of #255 recorded; the Apollo cache warning, marked resolved without a browser check, is reopened as #272; mobile performance follow-up #273. No version bump of its own: it merged after #271 and shipped as 0.7.8.
+
+### 2026-12-07 — Fix a Duplicate 0.7.8 Note
+
+- The "Close-out notes" entry (#275) also said it bumped the version to 0.7.8. It merged four minutes after #271 and kept 0.7.8, so it now says it had no bump of its own and sits after #271's entry, in merge order. Bumped version to 0.7.9.
