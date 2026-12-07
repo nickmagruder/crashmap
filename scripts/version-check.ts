@@ -1,4 +1,4 @@
-// CI check: a PR's version bump must match README line 2 and be ahead of main.
+// CI check: a PR's version bump must match the README version line and be ahead of main.
 // Rules and tests: scripts/version-check-rules.ts, scripts/__tests__/.
 // Needs full history and origin/main (the CI checkout uses fetch-depth: 0).
 

@@ -1,5 +1,5 @@
 // Rules for the CI version check (scripts/version-check.ts). A PR that says
-// "Bumped version to X" in its changelog must set README line 2 to X, and X
+// "Bumped version to X" in its changelog must set the README version line to X, and X
 // must be greater than the version on main. This catches the stale bump left
 // behind when a branch is brought up to date after another changelog PR
 // merges (#271 and #276 each fixed one by hand).
@@ -63,20 +63,20 @@ export function checkVersion({ readme, mainReadme, added }: VersionCheckInput): 
   if (!current || !onMain) {
     return {
       ok: false,
-      errors: ['README.md line 2 must read "**Version:** X.Y.Z" here and on main'],
+      errors: ['README.md must have a line reading "**Version:** X.Y.Z" here and on main'],
     }
   }
   const errors: string[] = []
   for (const claim of claims) {
     if (compareVersions(claim, current) !== 0) {
       errors.push(
-        `the changelog says "Bumped version to ${formatVersion(claim)}" but README line 2 is ${formatVersion(current)}`
+        `the changelog says "Bumped version to ${formatVersion(claim)}" but the README version line is ${formatVersion(current)}`
       )
     }
   }
   if (compareVersions(current, onMain) <= 0) {
     errors.push(
-      `README line 2 is ${formatVersion(current)}, but main is already at ${formatVersion(onMain)}: ` +
+      `the README version line is ${formatVersion(current)}, but main is already at ${formatVersion(onMain)}: ` +
         'another PR merged first, so bump past it and reword this changelog entry'
     )
   }

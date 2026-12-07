@@ -1009,7 +1009,8 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - `AGENTS.md`: squash commits carry every commit's closing keywords, so use `Refs #n` for issues that stay open; pushes from Copilot's cloud agent hold CI as "action required" until approved; mobile smoke tests use Playwright's Pixel 7 profile, spaced under the 60/min rate limit.
 - `PROMPTS.md` close-out: Render and Sentry checks can use their MCP tools, a status seen only in Chrome's capture needs a Render match, and scanner probes are named so they aren't mistaken for app errors.
-- `PLAN.md`: production check of #255 recorded; the Apollo cache warning, marked resolved without a browser check, is reopened as #272; mobile performance follow-up #273. Bumped version to 0.7.8.
+- `PLAN.md`: production check of #255 recorded; the Apollo cache warning, marked resolved without a browser check, is reopened as #272; mobile performance follow-up #273.
+  No version bump of its own: it merged after #271, which had already taken 0.7.8.
 
 ### 2026-12-06 — Fix a Duplicate Version Note
 
@@ -1017,6 +1018,14 @@ This project is developed in the open. To report issues or suggest features, ple
   bumped the version to 0.7.6. It merged after #262 and kept 0.7.6, so it now says it had no bump
   of its own (#270). Bumped version to 0.7.8.
 
+### 2026-12-07 — Version Line and Duplicate Bumps
+
+- The docs said the version is on line 2 of `README.md`; it's on line 3. Fixed in `AGENTS.md`,
+  `PROMPTS.md`, `CONTRIBUTING.md`, the PR template and `.github/copilot-instructions.md`.
+- `AGENTS.md` "Version and changelog": before merging or resolving a conflict, check that no other
+  PR has taken the version, since that happened twice. The "Close-out notes" entry (#275) above
+  now says it had no bump of its own. Bumped version to 0.7.9.
+
 ### 2026-12-07 — Catch Stale Version Bumps
 
-- CI's `check` job runs `npm run version-check` (`scripts/version-check.ts`, rules in `scripts/version-check-rules.ts`, 10 tests). When a PR's changelog says "Bumped version to X", README line 2 must be X and X must be ahead of `main`. A branch brought up to date after another changelog PR merges now fails until it bumps past it, instead of shipping a duplicate note (#271 and #276 each fixed one by hand). PRs that claim no bump, such as Dependabot's, pass. Bumped version to 0.7.10.
+- CI's `check` job runs `npm run version-check` (`scripts/version-check.ts`, rules in `scripts/version-check-rules.ts`, 10 tests). When a PR's changelog says "Bumped version to X", the README version line (line 3) must be X and X must be ahead of `main`. A branch brought up to date after another changelog PR merges now fails until it bumps past it, instead of shipping a duplicate note (#271 and #278 each fixed one by hand); this automates the manual check #278 added. PRs that claim no bump, such as Dependabot's, pass. Bumped version to 0.7.10.

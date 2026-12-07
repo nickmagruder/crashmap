@@ -53,7 +53,7 @@ describe('checkVersion', () => {
     expect(r.ok).toBe(true)
   })
 
-  it('passes a bump that matches line 2 and is ahead of main', () => {
+  it('passes a bump that matches the version line and is ahead of main', () => {
     const r = checkVersion({
       readme: readme('0.7.9'),
       mainReadme: readme('0.7.8'),
@@ -75,14 +75,14 @@ describe('checkVersion', () => {
     }
   })
 
-  it('fails when the claim and line 2 disagree', () => {
+  it('fails when the claim and the version line disagree', () => {
     const r = checkVersion({
       readme: readme('0.7.9'),
       mainReadme: readme('0.7.8'),
       added: ['- entry. Bumped version to 0.7.10.'],
     })
     expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.errors[0]).toContain('README line 2 is 0.7.9')
+    if (!r.ok) expect(r.errors[0]).toContain('the README version line is 0.7.9')
   })
 
   it('fails a version behind main', () => {
