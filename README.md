@@ -1005,6 +1005,12 @@ This project is developed in the open. To report issues or suggest features, ple
 - When the filters match no crashes (for example a county and a city that don't overlap), a persistent warning toast says "No crashes match your filters. Try adjusting your filters." It goes away as soon as a filter change returns crashes (#255).
 - It appears only for a successful empty result and keeps its current state while loading. It is dismissed on errors, in "Update search as map moves" mode (an empty viewport isn't a filter mismatch), and when the "No dates selected" or "No severities selected" toasts apply. The logic lives in `lib/zeroResultsToast.ts` with unit tests. Bumped version to 0.7.7.
 
+### 2026-12-06 — Close-out notes
+
+- `AGENTS.md`: squash commits carry every commit's closing keywords, so use `Refs #n` for issues that stay open; pushes from Copilot's cloud agent hold CI as "action required" until approved; mobile smoke tests use Playwright's Pixel 7 profile, spaced under the 60/min rate limit.
+- `PROMPTS.md` close-out: Render and Sentry checks can use their MCP tools, a status seen only in Chrome's capture needs a Render match, and scanner probes are named so they aren't mistaken for app errors.
+- `PLAN.md`: production check of #255 recorded; the Apollo cache warning, marked resolved without a browser check, is reopened as #272; mobile performance follow-up #273. Bumped version to 0.7.8.
+
 ### 2026-12-06 — Fix a Duplicate Version Note
 
 - The "Notes on Merging Dependabot PRs" entry, like the Dark Reader entry before it, said it
