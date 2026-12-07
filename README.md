@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.7
+**Version:** 0.7.8
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -997,9 +997,16 @@ This project is developed in the open. To report issues or suggest features, ple
   tailwind-merge) and #259 (knip, typescript-eslint).
 - The close-out prompt in `PROMPTS.md` confirms API and tunnel status codes from the page's
   resource timings, and marks the Render log check unverified when Render asks to sign in.
-- `PLAN.md` links #255 (a warning when the filters match zero crashes). Bumped version to 0.7.6.
+- `PLAN.md` links #255 (a warning when the filters match zero crashes). No version bump of its own:
+  it merged after #262 and shipped as 0.7.6.
 
 ### 2026-11-30 — Zero-results message
 
 - When the filters match no crashes (for example a county and a city that don't overlap), a persistent warning toast says "No crashes match your filters. Try adjusting your filters." It goes away as soon as a filter change returns crashes (#255).
 - It appears only for a successful empty result and keeps its current state while loading. It is dismissed on errors, in "Update search as map moves" mode (an empty viewport isn't a filter mismatch), and when the "No dates selected" or "No severities selected" toasts apply. The logic lives in `lib/zeroResultsToast.ts` with unit tests. Bumped version to 0.7.7.
+
+### 2026-12-06 — Fix a Duplicate Version Note
+
+- The "Notes on Merging Dependabot PRs" entry, like the Dark Reader entry before it, said it
+  bumped the version to 0.7.6. It merged after #262 and kept 0.7.6, so it now says it had no bump
+  of its own (#270). Bumped version to 0.7.8.
