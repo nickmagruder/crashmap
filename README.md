@@ -997,7 +997,8 @@ This project is developed in the open. To report issues or suggest features, ple
   tailwind-merge) and #259 (knip, typescript-eslint).
 - The close-out prompt in `PROMPTS.md` confirms API and tunnel status codes from the page's
   resource timings, and marks the Render log check unverified when Render asks to sign in.
-- `PLAN.md` links #255 (a warning when the filters match zero crashes). Bumped version to 0.7.6.
+- `PLAN.md` links #255 (a warning when the filters match zero crashes). No version bump of its own:
+  it merged after #262 and shipped as 0.7.6.
 
 ### 2026-11-30 — Zero-results message
 
@@ -1009,3 +1010,9 @@ This project is developed in the open. To report issues or suggest features, ple
 - `AGENTS.md`: squash commits carry every commit's closing keywords, so use `Refs #n` for issues that stay open; pushes from Copilot's cloud agent hold CI as "action required" until approved; mobile smoke tests use Playwright's Pixel 7 profile, spaced under the 60/min rate limit.
 - `PROMPTS.md` close-out: Render and Sentry checks can use their MCP tools, a status seen only in Chrome's capture needs a Render match, and scanner probes are named so they aren't mistaken for app errors.
 - `PLAN.md`: production check of #255 recorded; the Apollo cache warning, marked resolved without a browser check, is reopened as #272; mobile performance follow-up #273. Bumped version to 0.7.8.
+
+### 2026-12-06 — Fix a Duplicate Version Note
+
+- The "Notes on Merging Dependabot PRs" entry, like the Dark Reader entry before it, said it
+  bumped the version to 0.7.6. It merged after #262 and kept 0.7.6, so it now says it had no bump
+  of its own (#270). Bumped version to 0.7.8.
