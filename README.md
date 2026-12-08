@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.10
+**Version:** 0.7.11
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1026,6 +1026,13 @@ This project is developed in the open. To report issues or suggest features, ple
   PR has taken the version, since that happened twice. The "Close-out notes" entry (#275) above
   now says it had no bump of its own. Bumped version to 0.7.9.
 
+### 2026-12-07 — "Part of" Wording for Open Issues
+
+- `AGENTS.md` and the `PROMPTS.md` close-out say `Part of #n` (clankers `standards/git.md`) instead of `Refs #n` for commits about an issue that stays open; the squash message carries every commit's closing keywords, so `Fixes #n` is only for issues the PR finishes.
+- `PLAN.md`: the #255 production check names the commit production was running (`9c59196`, which includes `20427de`).
+- The duplicate 0.7.8 note this PR first fixed was corrected by #278. Bumped version to 0.7.11 (0.7.10 is #280's).
+
 ### 2026-12-07 — Catch Stale Version Bumps
 
 - CI's `check` job runs `npm run version-check` (`scripts/version-check.ts`, rules in `scripts/version-check-rules.ts`, 17 tests). When a PR changes the README version line (line 3) or adds a new "Bumped version to X", the line must be X and ahead of `main`; a moved or reworded older entry doesn't count as a new claim. A branch brought up to date after another changelog PR merges now fails until it bumps past it, instead of shipping a duplicate note (#271 and #278 each fixed one by hand); this automates the manual check #278 added. PRs that claim no bump, such as Dependabot's, pass. Bumped version to 0.7.10.
+
