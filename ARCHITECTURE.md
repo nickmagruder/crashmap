@@ -985,6 +985,8 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 - `lib/__tests__/filterUrlState.test.ts` — Unit tests for the 1-year default (absent date param decodes to `1y`; `1y` is omitted from the URL; unknown presets fall back to it; the former defaults `90d` and `ytd` are written explicitly) and the date-filter encode/decode round-trip for every preset, `none`, year and custom range
 - `context/__tests__/presetToDateRange.test.ts` — Unit tests for preset ranges with fake timers, including YTD in early January before new-year data is imported and `1y` ending at the newest crash
 - `lib/__tests__/sentryConfig.test.ts` — Unit tests for `isMapboxRequest` (Mapbox hosts and subdomains match; same-origin, look-alike and unparseable URLs don't) and `resolveSentryEnvironment` (Render production/staging, dev server, local production build)
+- `lib/apollo-cache.ts` — Shared `makeApolloCache()` factory used by `app/apollo-provider.tsx` and `lib/apollo-client.ts`; configures `Crash` `keyFields`, `keyFields: false` on unnormalized wrapper/stat types, and `Query.fields.filterOptions: { merge: true }` so `GetFilterOptions`, `GetCounties`, and `GetCities` merge cleanly
+- `lib/__tests__/apollo-cache.test.ts` — Unit test verifying `Query.filterOptions` merges across `GetFilterOptions`, `GetCounties`, and `GetCities` with zero cache-loss warnings
 - `vitest.config.mts` — Vitest configuration (ESM) with `@` path alias
 - `components/theme-provider.tsx` — thin `NextThemesProvider` wrapper (`attribute="class"`, `defaultTheme="system"`, `enableSystem`)
 - `components/ui/theme-toggle.tsx` — Sun/Moon icon button; CSS-driven icon swap via `dark:hidden`/`hidden dark:block`
