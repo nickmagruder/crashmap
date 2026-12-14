@@ -1,13 +1,19 @@
 'use client'
 
 import { forwardRef, useState, useCallback, useRef, useImperativeHandle } from 'react'
+import dynamic from 'next/dynamic'
 import Map from 'react-map-gl/mapbox'
 import type { MapRef } from 'react-map-gl/mapbox'
 import { useTheme } from 'next-themes'
 import { CrashLayer } from './CrashLayer'
-import { CrashPopup } from './CrashPopup'
 import type { SelectedCrash } from './CrashPopup'
 import { useFilterContext } from '@/context/FilterContext'
+
+const CrashPopup = dynamic(() => import('./CrashPopup').then((m) => m.CrashPopup), {
+  ssr: false,
+})
+
+const INTERACTIVE_LAYER_IDS = ['crashes-none', 'crashes-minor', 'crashes-major', 'crashes-death']
 
 type SavedViewport = {
   center: [number, number]
@@ -142,7 +148,7 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
       initialViewState={initialViewState}
       style={{ width: '100%', height: '100%' }}
       mapStyle={mapStyle}
-      interactiveLayerIds={['crashes-none', 'crashes-minor', 'crashes-major', 'crashes-death']}
+      interactiveLayerIds={INTERACTIVE_LAYER_IDS}
       onClick={handleMapClick}
       onMoveEnd={handleMoveEnd}
       aria-label="Crash data map"

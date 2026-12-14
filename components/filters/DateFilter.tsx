@@ -1,16 +1,18 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import dynamic from 'next/dynamic'
 import { format, parseISO, isBefore, isAfter } from 'date-fns'
 import type { DateRange } from '@daypicker/react'
 import { CalendarIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { useQuery } from '@apollo/client/react'
 import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useFilterContext, type DatePreset, presetToDateRange } from '@/context/FilterContext'
-import { GET_FILTER_OPTIONS, type GetFilterOptionsQuery } from '@/lib/graphql/queries'
+
+const Calendar = dynamic(() => import('@/components/ui/calendar').then((m) => m.Calendar), {
+  ssr: false,
+})
 
 const QUICK_PRESETS: { id: DatePreset; label: string }[] = [
   { id: '90d', label: '90d' },
@@ -27,15 +29,6 @@ export function DateFilter() {
   const [open, setOpen] = useState(false)
   const [pendingRange, setPendingRange] = useState<DateRange | undefined>()
   const [month, setMonth] = useState<Date>(() => new Date())
-
-  const { data: boundsData } = useQuery<GetFilterOptionsQuery>(GET_FILTER_OPTIONS)
-
-  useEffect(() => {
-    const { minDate, maxDate } = boundsData?.filterOptions ?? {}
-    if (minDate && maxDate) {
-      dispatch({ type: 'SET_DATE_BOUNDS', payload: { minDate, maxDate } })
-    }
-  }, [boundsData, dispatch])
 
   const selectedPreset =
     filterState.dateFilter.type === 'preset' ? filterState.dateFilter.preset : null
@@ -165,16 +158,18 @@ export function DateFilter() {
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
-          <Calendar
-            mode="range"
-            selected={calendarSelected}
-            onSelect={handleRangeSelect}
-            captionLayout="dropdown"
-            month={month}
-            onMonthChange={handleMonthChange}
-            startMonth={dataBounds ? parseISO(dataBounds.minDate) : undefined}
-            endMonth={dataBounds ? parseISO(dataBounds.maxDate) : undefined}
-          />
+          {open && (
+            <Calendar
+              mode="range"
+              selected={calendarSelected}
+              onSelect={handleRangeSelect}
+              captionLayout="dropdown"
+              month={month}
+              onMonthChange={handleMonthChange}
+              startMonth={dataBounds ? parseISO(dataBounds.minDate) : undefined}
+              endMonth={dataBounds ? parseISO(dataBounds.maxDate) : undefined}
+            />
+          )}
           {canClear && (
             <div className="border-t px-3 py-2">
               <Button variant="ghost" size="sm" className="w-full" onClick={handleClear}>

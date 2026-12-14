@@ -38,7 +38,9 @@ interface ExportButtonProps {
 
 export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
   const { filterState } = useFilterContext()
-  const [fetchCrashes, { loading }] = useLazyQuery<GetCrashesExportQuery>(GET_CRASHES_EXPORT)
+  const [fetchCrashes, { loading }] = useLazyQuery<GetCrashesExportQuery>(GET_CRASHES_EXPORT, {
+    fetchPolicy: 'no-cache',
+  })
   // Nothing can match with every severity unchecked, so there's nothing to export (#208)
   const disabled = loading || hasNoSeverity(filterState)
 

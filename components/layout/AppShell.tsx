@@ -1,21 +1,41 @@
 'use client'
 
 import { useRef, useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { useQuery } from '@apollo/client/react'
 import { Box, Eye, Heart, Info, Loader2, Minus, Plus, SlidersHorizontal } from 'lucide-react'
 import type { MapRef } from 'react-map-gl/mapbox'
 import { MapContainer } from '@/components/map/MapContainer'
 import { MapLoadingOverlay } from '@/components/map/MapLoadingOverlay'
-import { Sidebar } from '@/components/sidebar/Sidebar'
-import { FilterOverlay } from '@/components/overlay/FilterOverlay'
-import { InfoSidePanel, type InfoPanelView } from '@/components/info/InfoSidePanel'
-import { InfoOverlay } from '@/components/info/InfoOverlay'
+import type { InfoPanelView } from '@/components/info/InfoSidePanel'
 import { SummaryBar } from '@/components/summary/SummaryBar'
-import { ExportButton } from '@/components/export/ExportButton'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useFilterContext, getActiveFilterLabels, hasNoSeverity } from '@/context/FilterContext'
+import { GET_FILTER_OPTIONS, type GetFilterOptionsQuery } from '@/lib/graphql/queries'
+import { useIsDesktop } from '@/lib/useIsDesktop'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { toast } from 'sonner'
+
+const Sidebar = dynamic(() => import('@/components/sidebar/Sidebar').then((m) => m.Sidebar), {
+  ssr: false,
+})
+const FilterOverlay = dynamic(
+  () => import('@/components/overlay/FilterOverlay').then((m) => m.FilterOverlay),
+  { ssr: false }
+)
+const InfoSidePanel = dynamic(
+  () => import('@/components/info/InfoSidePanel').then((m) => m.InfoSidePanel),
+  { ssr: false }
+)
+const InfoOverlay = dynamic(
+  () => import('@/components/info/InfoOverlay').then((m) => m.InfoOverlay),
+  { ssr: false }
+)
+const ExportButton = dynamic(
+  () => import('@/components/export/ExportButton').then((m) => m.ExportButton),
+  { ssr: false }
+)
 
 const mapFallback = (
   <div className="flex h-full w-full items-center justify-center bg-background">
@@ -29,6 +49,7 @@ const mapFallback = (
 )
 
 export function AppShell() {
+  const isDesktop = useIsDesktop()
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [overlayOpen, setOverlayOpen] = useState(false)
   const [infoPanelOpen, setInfoPanelOpen] = useState(true)
@@ -40,11 +61,20 @@ export function AppShell() {
   const infoTriggerRef = useRef<HTMLButtonElement>(null)
   const { filterState, dispatch } = useFilterContext()
 
-  // Call resize() after any panel transition so Mapbox recomputes canvas size.
+  // Fetch min/max crash date bounds immediately so CrashLayer does not wait for Sidebar/DateFilter.
+  const { data: boundsData } = useQuery<GetFilterOptionsQuery>(GET_FILTER_OPTIONS)
+  useEffect(() => {
+    const { minDate, maxDate } = boundsData?.filterOptions ?? {}
+    if (minDate && maxDate) {
+      dispatch({ type: 'SET_DATE_BOUNDS', payload: { minDate, maxDate } })
+    }
+  }, [boundsData, dispatch])
+
+  // Call resize() after any panel or breakpoint transition so Mapbox recomputes canvas size.
   useEffect(() => {
     const id = setTimeout(() => mapRef.current?.resize(), 0)
     return () => clearTimeout(id)
-  }, [sidebarOpen, overlayOpen, infoPanelOpen, infoOverlayOpen])
+  }, [isDesktop, sidebarOpen, overlayOpen, infoPanelOpen, infoOverlayOpen])
 
   // Restore focus to trigger buttons when mobile overlays close.
   const prevOverlayOpenRef = useRef(false)
@@ -86,7 +116,7 @@ export function AppShell() {
   return (
     <div className="flex w-full h-full">
       {/* Left: info panel (desktop, pinned) */}
-      {infoPanelOpen && (
+      {isDesktop && infoPanelOpen && (
         <InfoSidePanel
           onClose={() => setInfoPanelOpen(false)}
           view={infoPanelView}
@@ -271,23 +301,27 @@ export function AppShell() {
 
         <SummaryBar
           activeFilters={getActiveFilterLabels(filterState)}
-          actions={<ExportButton variant="icon" />}
+          actions={isDesktop ? <ExportButton variant="icon" /> : undefined}
         />
 
         <ErrorBoundary fallback={null}>
           {/* Mobile overlays */}
-          <FilterOverlay isOpen={overlayOpen} onClose={() => setOverlayOpen(false)} />
-          <InfoOverlay
-            isOpen={infoOverlayOpen}
-            onClose={() => setInfoOverlayOpen(false)}
-            view={infoPanelView}
-            onSwitchView={setInfoPanelView}
-          />
+          {overlayOpen && (
+            <FilterOverlay isOpen={overlayOpen} onClose={() => setOverlayOpen(false)} />
+          )}
+          {infoOverlayOpen && (
+            <InfoOverlay
+              isOpen={infoOverlayOpen}
+              onClose={() => setInfoOverlayOpen(false)}
+              view={infoPanelView}
+              onSwitchView={setInfoPanelView}
+            />
+          )}
         </ErrorBoundary>
       </div>
 
       {/* Right: filter panel (desktop, pinned) */}
-      {sidebarOpen && <Sidebar onClose={() => setSidebarOpen(false)} />}
+      {isDesktop && sidebarOpen && <Sidebar onClose={() => setSidebarOpen(false)} />}
     </div>
   )
 }

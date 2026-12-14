@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.12
+**Version:** 0.7.13
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1040,3 +1040,8 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - Extracted `makeApolloCache()` into `lib/apollo-cache.ts` (shared by `app/apollo-provider.tsx` and `lib/apollo-client.ts`) and added `Query.fields.filterOptions: { merge: true }` so `GetFilterOptions`, `GetCounties`, and `GetCities` merge instead of overwriting each other (#272).
 - Added `lib/__tests__/apollo-cache.test.ts` and verified on the local dev server with Playwright across `/`, `/?county=King`, `/?county=King&city=Spokane`, and county/city dropdown switches: zero cache-loss or stopped-refetching warnings. Bumped version to 0.7.12.
+
+### 2026-12-14 — Mobile First-Load Performance
+
+- Lazy-loaded non-initial-paint UI (`Sidebar`, `InfoSidePanel`, `FilterOverlay`, `InfoOverlay`, `ExportButton`, `CrashPopup`, and `Calendar`) with `next/dynamic`, and gated desktop-only panels behind `useIsDesktop` (`lib/useIsDesktop.ts`) so mobile (`<768px`) avoids mounting and hydrating hidden desktop panels on first load (#273).
+- Lifted `GET_FILTER_OPTIONS` date-bounds fetch into `AppShell.tsx`, added `fetchPolicy: 'no-cache'` on `GET_CRASHES` and `GET_CRASHES_EXPORT` to skip `InMemoryCache` normalization for thousands of read-only crash rows, and memoized GeoJSON/layer construction in `CrashLayer.tsx` (`buildCrashGeoJson`). Bumped version to 0.7.13.

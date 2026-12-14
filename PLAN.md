@@ -158,7 +158,13 @@ From 2026-11-18, [GitHub issues](https://github.com/nickmagruder/crashmap/issues
 - [ ] Develop and implement package management & updating strategy: #202
 - [ ] Monitor query performance — add materialized views only if aggregation queries become slow (#209)
 - [ ] If data grows beyond 50K rows or traffic increases, revisit the caching strategy (#209)
-- [ ] Improve mobile first-load performance: CI's mobile Lighthouse scores 34–39, with TBT up to 14.6s (#273, flagged 2026-12-06)
+- [x] Improve mobile first-load performance: CI's mobile Lighthouse scores 34–39, with TBT up to 14.6s (#273, flagged 2026-12-06).
+  - **Root causes identified (Playwright Pixel 7 + 4x CPU throttle against local production build):**
+    1. Desktop-only panels (`Sidebar`, `InfoSidePanel`) defaulted open on mobile (`hidden md:flex`), mounting `DateFilter`, `GeographicFilter` (firing `GET_COUNTIES`/`GET_CITIES`), `ExportButton`, and `InfoPanelContent` on `<768px` loads; `FilterOverlay`, `InfoOverlay`, `CrashPopup`, and `Calendar` (`@daypicker/react`) were also statically bundled into the initial page chunk.
+    2. `GET_CRASHES` used Apollo `InMemoryCache` normalization (`keyFields: ['colliRptNum']`) for ~3,000+ read-only crash rows (~40.8% of main-thread CPU samples in round-1 profile, causing a ~4.7s long task), and `CrashLayer` rebuilt the GeoJSON `FeatureCollection` and layer configs on every render without `useMemo`.
+    3. Mapbox GL JS (`1,848 KB` main chunk + `2 × 1,112 KB` worker blobs) dominates remaining main-thread init and LCP (`A.mapboxgl-ctrl-logo` / canvas).
+  - **Changes:** Added `lib/useIsDesktop.ts` (`useSyncExternalStore` on `(min-width: 768px)`) so mobile avoids mounting `Sidebar`, `InfoSidePanel`, and `ExportButton`; moved `GET_FILTER_OPTIONS` bounds fetch to `AppShell.tsx` so `CrashLayer` does not wait for `Sidebar`; lazy-loaded `Sidebar`, `InfoSidePanel`, `FilterOverlay`, `InfoOverlay`, `ExportButton`, `CrashPopup`, and `Calendar` via `next/dynamic`; added `fetchPolicy: 'no-cache'` (with `lastData` fallback) on `GET_CRASHES` and `GET_CRASHES_EXPORT`; memoized `geojson`, layer configs, and `queryFilter` in `CrashLayer.tsx` (`buildCrashGeoJson` extracted and tested).
+  - **Before/after (local production build, Pixel 7 + 4x CPU throttle):** TBT `19,120 ms` → `8,445–10,310 ms` (-46% to -56%); max long task `7,888 ms` → `2,182–2,496 ms`; Apollo CPU samples `6,785` (40.8%) → `942–998` (4.7–4.8%); initial script payload `5,459 KB` → `5,218 KB` (233 KB `daypicker`/`radix` chunk and `app/page` bloat deferred); mobile smoke test `5.1s` → `2.6s`. Remaining TBT/LCP is Mapbox GL JS bundle & WebGL setup. Verify CI Lighthouse score on `crashmap.io` after deploy.
 
 ## Bugs
 
