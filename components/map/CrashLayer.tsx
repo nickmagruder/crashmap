@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@apollo/client/react'
 import { Source, Layer, useMap } from 'react-map-gl/mapbox'
 import type { LayerProps } from 'react-map-gl/mapbox'
@@ -43,6 +43,34 @@ type GetCrashesQuery = {
 
 const ALL_LAYER_IDS = ['crashes-none', 'crashes-minor', 'crashes-major', 'crashes-death']
 
+/** Converts crash query rows into a GeoJSON FeatureCollection, skipping rows without coordinates. */
+export function buildCrashGeoJson(items: CrashItem[]): FeatureCollection<Point> {
+  const features: FeatureCollection<Point>['features'] = []
+  for (const crash of items) {
+    if (crash.latitude == null || crash.longitude == null) continue
+    features.push({
+      type: 'Feature',
+      geometry: {
+        type: 'Point',
+        coordinates: [crash.longitude, crash.latitude],
+      },
+      properties: {
+        colliRptNum: crash.colliRptNum,
+        severity: crash.severity,
+        injuryType: crash.injuryType,
+        mode: crash.mode,
+        crashDate: crash.crashDate,
+        time: crash.time,
+        involvedPersons: crash.involvedPersons,
+        city: crash.city,
+        county: crash.county,
+        jurisdiction: crash.jurisdiction,
+      },
+    })
+  }
+  return { type: 'FeatureCollection', features }
+}
+
 export function CrashLayer() {
   const { current: map } = useMap()
   const { filterState, dispatch } = useFilterContext()
@@ -54,53 +82,57 @@ export function CrashLayer() {
 
   // Layers are rendered bottom-to-top: None → Minor → Major → Death
   // so higher-severity dots always appear on top of lower-severity ones.
-  const noneLayer: LayerProps = {
-    id: 'crashes-none',
-    type: 'circle',
-    filter: ['==', ['get', 'severity'], 'None'],
-    paint: {
-      'circle-color': colors['None'],
-      'circle-opacity': 0.5 + opacityOffset,
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 1, 10, 5, 15, 9],
-      'circle-stroke-width': 0,
-    },
-  }
+  const { noneLayer, minorLayer, majorLayer, deathLayer } = useMemo(() => {
+    const none: LayerProps = {
+      id: 'crashes-none',
+      type: 'circle',
+      filter: ['==', ['get', 'severity'], 'None'],
+      paint: {
+        'circle-color': colors['None'],
+        'circle-opacity': 0.5 + opacityOffset,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 1, 10, 5, 15, 9],
+        'circle-stroke-width': 0,
+      },
+    }
 
-  const minorLayer: LayerProps = {
-    id: 'crashes-minor',
-    type: 'circle',
-    filter: ['==', ['get', 'severity'], 'Minor Injury'],
-    paint: {
-      'circle-color': colors['Minor Injury'],
-      'circle-opacity': 0.55 + opacityOffset,
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 1.5, 10, 6, 15, 12],
-      'circle-stroke-width': 0,
-    },
-  }
+    const minor: LayerProps = {
+      id: 'crashes-minor',
+      type: 'circle',
+      filter: ['==', ['get', 'severity'], 'Minor Injury'],
+      paint: {
+        'circle-color': colors['Minor Injury'],
+        'circle-opacity': 0.55 + opacityOffset,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 1.5, 10, 6, 15, 12],
+        'circle-stroke-width': 0,
+      },
+    }
 
-  const majorLayer: LayerProps = {
-    id: 'crashes-major',
-    type: 'circle',
-    filter: ['==', ['get', 'severity'], 'Major Injury'],
-    paint: {
-      'circle-color': colors['Major Injury'],
-      'circle-opacity': 0.7 + opacityOffset,
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2, 10, 7, 15, 15],
-      'circle-stroke-width': 0,
-    },
-  }
+    const major: LayerProps = {
+      id: 'crashes-major',
+      type: 'circle',
+      filter: ['==', ['get', 'severity'], 'Major Injury'],
+      paint: {
+        'circle-color': colors['Major Injury'],
+        'circle-opacity': 0.7 + opacityOffset,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2, 10, 7, 15, 15],
+        'circle-stroke-width': 0,
+      },
+    }
 
-  const deathLayer: LayerProps = {
-    id: 'crashes-death',
-    type: 'circle',
-    filter: ['==', ['get', 'severity'], 'Death'],
-    paint: {
-      'circle-color': colors['Death'],
-      'circle-opacity': 0.85 + opacityOffset,
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 10, 8, 15, 18],
-      'circle-stroke-width': 0,
-    },
-  }
+    const death: LayerProps = {
+      id: 'crashes-death',
+      type: 'circle',
+      filter: ['==', ['get', 'severity'], 'Death'],
+      paint: {
+        'circle-color': colors['Death'],
+        'circle-opacity': 0.85 + opacityOffset,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 10, 8, 15, 18],
+        'circle-stroke-width': 0,
+      },
+    }
+
+    return { noneLayer: none, minorLayer: minor, majorLayer: major, deathLayer: death }
+  }, [colors, opacityOffset])
 
   // Viewport bbox — only used when updateWithMovement is on.
   type BBox = NonNullable<CrashFilterInput['bbox']>
@@ -117,15 +149,19 @@ export function CrashLayer() {
   const zoomPendingRef = useRef(false)
 
   // Build the query filter: when updateWithMovement, use bbox and drop geo text fields.
-  const queryFilter: CrashFilterInput = filterState.updateWithMovement
-    ? {
-        ...toCrashFilter(filterState),
-        state: undefined,
-        county: undefined,
-        city: undefined,
-        bbox: bbox ?? undefined,
-      }
-    : toCrashFilter(filterState)
+  const queryFilter: CrashFilterInput = useMemo(
+    () =>
+      filterState.updateWithMovement
+        ? {
+            ...toCrashFilter(filterState),
+            state: undefined,
+            county: undefined,
+            city: undefined,
+            bbox: bbox ?? undefined,
+          }
+        : toCrashFilter(filterState),
+    [filterState, bbox]
+  )
 
   const noDateFilter = filterState.dateFilter.type === 'none'
   const presetWithoutBounds =
@@ -137,14 +173,22 @@ export function CrashLayer() {
   const { data, previousData, error, loading } = useQuery<GetCrashesQuery>(GET_CRASHES, {
     variables: { filter: queryFilter, limit: DISPLAY_LIMIT },
     notifyOnNetworkStatusChange: true,
+    // Skip InMemoryCache normalization for 3k-40k crash rows (saves ~4.7s main-thread TBT on mobile).
+    fetchPolicy: 'no-cache',
     skip: skipQuery,
   })
 
+  // Track last successful result so refetches with `no-cache` keep dots visible until new data arrives.
+  const [lastData, setLastData] = useState<GetCrashesQuery | undefined>(undefined)
+  if (data && !skipQuery && data !== lastData) {
+    setLastData(data)
+  }
+
   // During a loading refetch, data is undefined (cache miss on new bbox/variables).
-  // Fall back to previousData so the dots from the last result stay visible until
+  // Fall back to previousData/lastData so the dots from the last result stay visible until
   // the new response arrives — prevents the flash-to-empty on every map move.
   // When no date filter is active or preset bounds not yet loaded, clear the map.
-  const displayData = skipQuery ? undefined : (data ?? previousData)
+  const displayData = skipQuery ? undefined : (data ?? previousData ?? lastData)
 
   // Surface loading state for MapLoadingOverlay and the filter-button spinners.
   useEffect(() => {
@@ -311,40 +355,17 @@ export function CrashLayer() {
     )
   }, [displayData, loading, map])
 
+  const geojson = useMemo(
+    () => (displayData ? buildCrashGeoJson(displayData.crashes.items) : null),
+    [displayData]
+  )
+
   if (error) {
     console.error('CrashLayer query error:', error)
     return null
   }
 
-  if (!displayData) return null
-
-  const geojson: FeatureCollection<Point> = {
-    type: 'FeatureCollection',
-    features: displayData.crashes.items
-      .filter(
-        (crash: { latitude: number | null; longitude: number | null }) =>
-          crash.latitude != null && crash.longitude != null
-      )
-      .map((crash) => ({
-        type: 'Feature' as const,
-        geometry: {
-          type: 'Point' as const,
-          coordinates: [crash.longitude!, crash.latitude!],
-        },
-        properties: {
-          colliRptNum: crash.colliRptNum,
-          severity: crash.severity,
-          injuryType: crash.injuryType,
-          mode: crash.mode,
-          crashDate: crash.crashDate,
-          time: crash.time,
-          involvedPersons: crash.involvedPersons,
-          city: crash.city,
-          county: crash.county,
-          jurisdiction: crash.jurisdiction,
-        },
-      })),
-  }
+  if (!geojson) return null
 
   return (
     <Source id="crashes" type="geojson" data={geojson}>
