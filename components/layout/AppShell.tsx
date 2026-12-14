@@ -70,11 +70,11 @@ export function AppShell() {
     }
   }, [boundsData, dispatch])
 
-  // Call resize() after any panel transition so Mapbox recomputes canvas size.
+  // Call resize() after any panel or breakpoint transition so Mapbox recomputes canvas size.
   useEffect(() => {
     const id = setTimeout(() => mapRef.current?.resize(), 0)
     return () => clearTimeout(id)
-  }, [sidebarOpen, overlayOpen, infoPanelOpen, infoOverlayOpen])
+  }, [isDesktop, sidebarOpen, overlayOpen, infoPanelOpen, infoOverlayOpen])
 
   // Restore focus to trigger buttons when mobile overlays close.
   const prevOverlayOpenRef = useRef(false)

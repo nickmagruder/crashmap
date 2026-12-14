@@ -179,8 +179,11 @@ export function CrashLayer() {
   })
 
   // Track last successful result so refetches with `no-cache` keep dots visible until new data arrives.
+  // Clear on skipQuery or error so stale pre-skip/pre-error dots do not flash on a subsequent load.
   const [lastData, setLastData] = useState<GetCrashesQuery | undefined>(undefined)
-  if (data && !skipQuery && data !== lastData) {
+  if ((skipQuery || error) && lastData !== undefined) {
+    setLastData(undefined)
+  } else if (data && !skipQuery && !error && data !== lastData) {
     setLastData(data)
   }
 
