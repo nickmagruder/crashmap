@@ -1,27 +1,14 @@
 'use client'
 
 import { HttpLink } from '@apollo/client/link/http'
-import {
-  ApolloClient,
-  ApolloNextAppProvider,
-  InMemoryCache,
-} from '@apollo/client-integration-nextjs'
+import { ApolloClient, ApolloNextAppProvider } from '@apollo/client-integration-nextjs'
+import { makeApolloCache } from '@/lib/apollo-cache'
 
 function makeClient() {
   const httpLink = new HttpLink({ uri: '/api/graphql' })
 
   return new ApolloClient({
-    cache: new InMemoryCache({
-      typePolicies: {
-        Crash: { keyFields: ['colliRptNum'] },
-        CrashResult: { keyFields: false },
-        CrashStats: { keyFields: false },
-        FilterOptions: { keyFields: false },
-        ModeStat: { keyFields: false },
-        SeverityStat: { keyFields: false },
-        CountyStat: { keyFields: false },
-      },
-    }),
+    cache: makeApolloCache(),
     link: httpLink,
   })
 }
