@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.11
+**Version:** 0.7.12
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1035,3 +1035,8 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-07 — Catch Stale Version Bumps
 
 - CI's `check` job runs `npm run version-check` (`scripts/version-check.ts`, rules in `scripts/version-check-rules.ts`, 17 tests). When a PR changes the README version line (line 3) or adds a new "Bumped version to X", the line must be X and ahead of `main`; a moved or reworded older entry doesn't count as a new claim. A branch brought up to date after another changelog PR merges now fails until it bumps past it, instead of shipping a duplicate note (#271 and #278 each fixed one by hand); this automates the manual check #278 added. PRs that claim no bump, such as Dependabot's, pass. Bumped version to 0.7.10.
+
+### 2026-12-14 — Merge `Query.filterOptions` in Apollo Cache
+
+- Extracted `makeApolloCache()` into `lib/apollo-cache.ts` (shared by `app/apollo-provider.tsx` and `lib/apollo-client.ts`) and added `Query.fields.filterOptions: { merge: true }` so `GetFilterOptions`, `GetCounties`, and `GetCities` merge instead of overwriting each other (#272).
+- Added `lib/__tests__/apollo-cache.test.ts` and verified on the local dev server with Playwright across `/`, `/?county=King`, `/?county=King&city=Spokane`, and county/city dropdown switches: zero cache-loss or stopped-refetching warnings. Bumped version to 0.7.12.
