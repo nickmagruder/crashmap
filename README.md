@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.13
+**Version:** 0.7.14
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1045,3 +1045,7 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - Lazy-loaded non-initial-paint UI (`Sidebar`, `InfoSidePanel`, `FilterOverlay`, `InfoOverlay`, `ExportButton`, `CrashPopup`, and `Calendar`) with `next/dynamic`, and gated desktop-only panels behind `useIsDesktop` (`lib/useIsDesktop.ts`) so mobile (`<768px`) avoids mounting and hydrating hidden desktop panels on first load (#273).
 - Lifted `GET_FILTER_OPTIONS` date-bounds fetch into `AppShell.tsx`, added `fetchPolicy: 'no-cache'` on `GET_CRASHES` and `GET_CRASHES_EXPORT` to skip `InMemoryCache` normalization for thousands of read-only crash rows, and memoized GeoJSON/layer construction in `CrashLayer.tsx` (`buildCrashGeoJson`). Bumped version to 0.7.13.
+
+### 2026-12-15 — Ignore `@apollo/server` Majors in Dependabot
+
+- Ignored `@apollo/server` semver-major updates in `.github/dependabot.yml` and documented the `@apollo/server` v6 (#291) deferral in `PLAN.md` Phase 9.7 until `@as-integrations/next` ships v6 support (Part of #202). Bumped version to 0.7.14.
