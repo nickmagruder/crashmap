@@ -348,7 +348,7 @@ Tracked in #202 (upgrades), #203 (advisories), #204 (Sentry) and #205 (smoke tes
 
 - [ ] ESLint 10: wait until `eslint-config-next` declares ESLint 10 in its peer dependencies (vercel/next.js#91702); no `--legacy-peer-deps`
 - [ ] `graphql` 17: wait until Apollo Server 5 and graphql-codegen declare support for the final 17.x
-- [ ] `@apollo/server` 6 (#291): deferred alongside `graphql` 17 until `@as-integrations/next` ships `@apollo/server` v6 support (upstream `apollo-server-integrations/apollo-server-integration-next#357`; Apollo Server 5 is supported through June 2027)
+- [ ] `@apollo/server` 6 (#291): requires `graphql` 17 in the same upgrade (superseding the Server 5 wait in the `graphql` 17 item above) and is deferred until `@as-integrations/next` ships `@apollo/server` v6 support (upstream `apollo-server-integrations/apollo-server-integration-next#357`; Apollo Server 5 EOL is 2027-06-10)
 - [ ] `pg` 9 / `pg-connection-string` 3: `sslmode=require` will switch to weaker libpq semantics (`pg` already warns at runtime). Before that upgrade, change `DATABASE_URL` locally and on Render to `sslmode=verify-full` (and update the `AGENTS.md` note)
 - [ ] TypeScript 7 (native compiler): after 9.5, once Next.js and codegen work with it; try `npx tsgo --noEmit` first
 - [x] After all phases: `AGENTS.md` (Node 24 / TypeScript 6 / Vitest 5 in Stack; DayPicker, Sentry and staging gotchas), `ARCHITECTURE.md` §11, a Phase 9 chapter in `tutorial.md`, and README changelog entries per phase (2026-11-17 close-out)
