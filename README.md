@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.14
+**Version:** 0.7.15
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1049,3 +1049,8 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-15 — Ignore `@apollo/server` Majors in Dependabot
 
 - Ignored `@apollo/server` semver-major updates in `.github/dependabot.yml` and documented the `@apollo/server` v6 (#291) deferral in `PLAN.md` Phase 9.7 until `@as-integrations/next` ships v6 support (Part of #202). Bumped version to 0.7.14.
+
+### 2026-12-16 — Reconcile Close-Out Instructions
+
+- Use the clankers `close-out-session` skill with CrashMap-specific additions in
+  `AGENTS.md`; reduce `PROMPTS.md` to a pointer. Bumped version to 0.7.15.

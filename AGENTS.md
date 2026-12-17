@@ -141,7 +141,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `README.md`: overview, version (line 3), changelog (bottom)
 - `CLAUDE.md`: `@AGENTS.md` and the memory indexes, for Claude Code
 - `memory/MEMORY.md`: this project's memory index (`memory/local/` is gitignored)
-- `PROMPTS.md`: project prompts, including `Close-Out-Session`
+- `PROMPTS.md`: project prompts; the close-out pointer to the clankers skill.
 - `PLAN.md`: phases, design notes and bugs list; open items link to GitHub issues
 - `CONTRIBUTING.md`: coding standards and how changes are made (also read by PR reviewers)
 - `SECURITY.md`: vulnerability reporting and scope
@@ -193,12 +193,53 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 
 ## Close-out
 
-"Close out session" runs `Close-Out-Session` in `PROMPTS.md`, which replaces the generic clankers `close-out-session` skill for this repo. That is an explicit exception listed in the clankers registry until nickmagruder/clankers#46 reconciles the two. In brief:
+"Close out session" runs the clankers
+[`close-out-session` skill](https://github.com/nickmagruder/clankers/blob/main/skills/close-out-session/SKILL.md)
+with these CrashMap-specific additions.
 
-- After a data import, update the Data Ingestion Log and the data date range in `InfoPanelContent.tsx` (steps in `data-pipeline.md`).
-- Tick finished items in `PLAN.md`.
-- Production checks (CI, crashmap.io smoke test, Render logs, Sentry) run only when the session deployed.
-- Offer to ship; on Nick's yes, branch from `main`, commit and open a PR, but never merge.
+- **Memory:** use the tracked `memory/` instructions under Working rules;
+  never use tool-managed or sidecar memory for CrashMap.
+- **Docs and data imports:**
+  - Append a `### YYYY-MM-DD — Title` entry to the bottom of `README.md`
+    using the Pacific date. Bump the README version on line 3 for fixes and
+    docs, following Working rules → Version and changelog.
+  - Update `ARCHITECTURE.md` §11 for changed source behavior; update
+    `tutorial.md` only for significant feature or architecture milestones.
+  - After a data import, update the Data Ingestion Log, the data range in
+    `InfoPanelContent.tsx`, and the corresponding steps in `data-pipeline.md`.
+- **Plan:** keep phase status and verification notes in `PLAN.md`; track
+  loose ends as GitHub follow-up issues on the CrashMap board, following
+  Working rules → Tracking.
+- **Verify:** Node 24 is pinned in `.nvmrc`. Run
+  `npm run format:check` every session; it formats Markdown with Prettier,
+  and there is no markdownlint here. For code changes, run `npm run lint`,
+  `npm run typecheck`, `npm test`, and `npm run build`. GraphQL changes
+  also run `npm run codegen` and verify generated types are unchanged.
+  Follow the skill's Step 6 for the checks that fit the changes.
+- **CrashMap post-deploy checks:** when the skill's Step 6 condition is met,
+  check the merge commit's `check`, `deploy`, `lighthouse`, and `smoke`
+  jobs. Run the Working rules → Smoke testing checklist for anything beyond
+  the CI smoke path. To confirm `/api/graphql` and `/monitoring` status,
+  inspect `performance.getEntriesByType('resource')` and each entry's
+  `responseStatus`; Chrome's network capture can miss requests after a
+  reload. A Chrome 5xx alone is not proof: confirm it in Render request logs
+  before reporting it.
+- **Render and Sentry:** check errors and warnings from the new `crashmap`
+  instance since deploy (Render service `crashmap`); use the Render MCP tools
+  when available, otherwise the dashboard. If the dashboard shows a sign-in
+  page, report the check as unverified rather than signing in. A "Server
+  Reference ID did not match the expected format" error beside POSTs to `/`
+  and probes of `/.env` or `/.git/config` from one IP is scanner traffic,
+  not an app error. Check Sentry for new unresolved issues
+  (`is:unresolved`, org `magruderinfo`, project `4510937620873216`). Use
+  Sentry tools when available, otherwise the project issues page.
+- **Production changes:** don't change Render or Sentry settings, or resolve
+  or archive Sentry issues, without Nick's yes. Record production results in
+  `PLAN.md` beside the item they verify.
+- **Ship:** offer to ship. On Nick's yes, branch from current `main`, stage
+  only this session's files, commit and open a PR. Never push to `main`,
+  merge, or enable auto-merge; merging deploys to production, so Nick must
+  explicitly ask for it in chat.
 
 ## Docs kept in this repo
 
