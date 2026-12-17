@@ -212,12 +212,12 @@ with these CrashMap-specific additions.
   Working rules → Tracking.
 - **Verify:** Node 24 is pinned in `.nvmrc`. Run
   `npm run format:check` every session; it formats Markdown with Prettier,
-  and there is no markdownlint here. For code changes, run `npm run lint`,
+  and there is no markdownlint here. This project's Prettier-only Markdown rule overrides the skill's markdownlint fallback; don't add or run markdownlint. For code changes, run `npm run lint`,
   `npm run typecheck`, `npm test`, and `npm run build`. GraphQL changes
   also run `npm run codegen` and verify generated types are unchanged.
   Follow the skill's Step 6 for the checks that fit the changes.
-- **CrashMap post-deploy checks:** when the skill's Step 6 condition is met,
-  check the merge commit's `check`, `deploy`, `lighthouse`, and `smoke`
+- **CrashMap post-deploy checks:** run these only when work from this
+  session deployed to production; otherwise skip them. Check the merge commit's `check`, `deploy`, `lighthouse`, and `smoke`
   jobs. Run the Working rules → Smoke testing checklist for anything beyond
   the CI smoke path. To confirm `/api/graphql` and `/monitoring` status,
   inspect `performance.getEntriesByType('resource')` and each entry's
