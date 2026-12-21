@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.15
+**Version:** 0.7.16
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1054,3 +1054,9 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - Use the clankers `close-out-session` skill with CrashMap-specific additions in
   `AGENTS.md`; reduce `PROMPTS.md` to a pointer. Bumped version to 0.7.15.
+
+### 2026-12-21 — Raise the PR Size Warning to 1,000 Lines
+
+- Re-synced the change guards from clankers [#214](https://github.com/nickmagruder/clankers/pull/214): CI warns above 1,000 changed lines
+  instead of 400, since PR size is now set when issues and plans are
+  written. Updated `CONTRIBUTING.md` to match. Bumped version to 0.7.16.
