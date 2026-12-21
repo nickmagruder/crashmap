@@ -25,8 +25,10 @@ below, and [`AGENTS.md`](AGENTS.md) holds the agent-facing version.
   to get past a check. The change guards (`scripts/change-guards.ts`) fail
   on these; when a change really needs one, add a `Test-guard: <reason>`
   line to the commit message and explain it under "Tests changed? Why:" in
-  the PR. CI warns above about 400 changed lines (lockfiles and generated
-  code excluded): split such PRs where they divide cleanly.
+  the PR. PRs are sized at about 500 changed lines when issues and plans
+  are written; whoever writes the code asks the maintainer only before a
+  PR goes over 1,000, which is also where CI warns (lockfiles and
+  generated code excluded).
 - **Commit messages:** imperative summary of 72 characters or fewer ("Add
   1yr date preset", not "Added…"), no trailing period, a blank line before
   the body; a body explains why when it isn't obvious; one logical change per
