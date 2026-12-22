@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.16
+**Version:** 0.7.17
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1060,3 +1060,7 @@ This project is developed in the open. To report issues or suggest features, ple
 - Re-synced the change guards from clankers [#214](https://github.com/nickmagruder/clankers/pull/214): CI warns above 1,000 changed lines
   instead of 400, since PR size is now set when issues and plans are
   written. Updated `CONTRIBUTING.md` to match. Bumped version to 0.7.16.
+
+### 2026-12-21 — Override Prisma's `mysql2` for a SQL Injection Advisory
+
+- Added an npm `overrides` entry that lifts the `mysql2` pinned by the `prisma` CLI from 3.24.4 to 3.27.0 (GHSA-f763-mv98-7rv9, fixed in 3.25.0). CrashMap uses PostgreSQL and never connects through `mysql2`. Part of #203. Bumped version to 0.7.17.
