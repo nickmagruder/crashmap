@@ -71,8 +71,14 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
     steps:
+      # Fails on an HTTP error or no answer within 30 seconds. The response is
+      # dropped to keep it out of the log. No retry: each call can queue a deploy.
       - name: Deploy to Render (production)
-        run: curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_PRODUCTION }}"
+        run: >-
+          curl --request POST --fail --silent --show-error --max-time 30
+          --output /dev/null "$DEPLOY_HOOK_URL"
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_PRODUCTION }}
 
   # The deploy hook only queues a Render deploy. This waits until crashmap.io
   # reports this push's commit (or a newer one that contains it, if a later push

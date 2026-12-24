@@ -6080,10 +6080,14 @@ deploy:
 
   steps:
     - name: Deploy to Render (production)
-      run: curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_PRODUCTION }}"
+      run: >-
+        curl --request POST --fail --silent --show-error --max-time 30
+        --output /dev/null "$DEPLOY_HOOK_URL"
+      env:
+        DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_PRODUCTION }}
 ```
 
-The `needs: check` dependency means this job is skipped entirely if `check` fails. The `if:` guard means it only runs on direct pushes to `main` (i.e., when a PR is merged) — not on feature branch pushes.
+The `needs: check` dependency means this job is skipped entirely if `check` fails. The `if:` guard means it only runs on direct pushes to `main` (i.e., when a PR is merged) — not on feature branch pushes. `--fail` makes the step fail when Render answers with an HTTP error, which plain `curl` treats as success, and `--max-time` does the same for a hang.
 
 #### The Full Flow
 
