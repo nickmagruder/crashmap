@@ -75,6 +75,22 @@ describe('waitForDeploy', () => {
     expect(result).toEqual({ outcome: 'timeout', lastSeen: 'an error (HTTP 502)' })
   })
 
+  it('keeps an error on one line, so it cannot start a workflow command', async () => {
+    const { result } = await run([new Error('bad "x\n::warning::injected"')])
+    expect(result).toEqual({
+      outcome: 'timeout',
+      lastSeen: 'an error (bad "x ::warning::injected")',
+    })
+  })
+
+  it('names the live commit when comparing it keeps failing', async () => {
+    const { result } = await run([NEWER], { isNewer: () => Promise.reject(new Error('HTTP 403')) })
+    expect(result).toEqual({
+      outcome: 'timeout',
+      lastSeen: `${NEWER}, but comparing it failed (HTTP 403)`,
+    })
+  })
+
   it('times out on a build that never reports a commit', async () => {
     const { result } = await run([null])
     expect(result).toEqual({ outcome: 'timeout', lastSeen: 'a build that reports no commit' })

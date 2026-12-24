@@ -118,7 +118,9 @@ jobs:
 
   # Post-deploy smoke test against crashmap.io; a failure fails the main run,
   # which GitHub emails about. Runs after Lighthouse, so the two don't load the
-  # site at once, even if Lighthouse itself failed.
+  # site at once, even if Lighthouse itself failed. If a newer push replaced this
+  # deploy, this runs the older commit's spec on the newer build, so it can fail
+  # when that push changed the UI and the spec together; go by the newer run.
   smoke:
     needs: [wait-for-deploy, lighthouse]
     runs-on: ubuntu-latest

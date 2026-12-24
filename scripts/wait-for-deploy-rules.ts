@@ -70,7 +70,9 @@ export type WaitResult =
   | { outcome: 'superseded'; live: string }
   | { outcome: 'timeout'; lastSeen: string }
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+// One line only: the text goes into a workflow command, and a JSON parse error quotes the site's reply.
+const message = (error: unknown): string =>
+  (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ')
 
 /**
  * Polls until the site runs `expected` or a newer commit that contains it. The second case is a
@@ -85,8 +87,9 @@ export async function waitForDeploy(options: WaitOptions): Promise<WaitResult> {
 
   for (;;) {
     let seen: string
+    let live: string | null = null
     try {
-      const live = await getLiveCommit()
+      live = await getLiveCommit()
       if (live === expected) return { outcome: 'live' }
       seen = live ?? 'a build that reports no commit'
       if (live !== null && !notNewer.has(live)) {
@@ -94,7 +97,9 @@ export async function waitForDeploy(options: WaitOptions): Promise<WaitResult> {
         notNewer.add(live)
       }
     } catch (error) {
-      seen = `an error (${message(error)})`
+      seen = live
+        ? `${live}, but comparing it failed (${message(error)})`
+        : `an error (${message(error)})`
     }
     if (now() + intervalMs > deadline) return { outcome: 'timeout', lastSeen: seen }
     log(`waiting for ${expected}; last saw ${seen}`)
