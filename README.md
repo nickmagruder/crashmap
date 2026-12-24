@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.17
+**Version:** 0.7.18
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -251,7 +251,7 @@ Start command:
 node .next/standalone/server.js
 ```
 
-The health check endpoint (`GET /api/health`) returns `{"status":"ok"}` and is used by Render's Health & Alerts monitoring.
+The health check endpoint (`GET /api/health`) returns `{"status":"ok","commit":"<deployed SHA>"}` (`commit` is `null` outside Render), is never cached, and is used by Render's Health & Alerts monitoring and by CI to tell when a deploy is live.
 
 ---
 
@@ -1064,3 +1064,8 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-21 — Override Prisma's `mysql2` for a SQL Injection Advisory
 
 - Added an npm `overrides` entry that lifts the `mysql2` pinned by the `prisma` CLI from 3.24.4 to 3.27.0 (GHSA-f763-mv98-7rv9, fixed in 3.25.0). CrashMap uses PostgreSQL and never connects through `mysql2`. Part of #203. Bumped version to 0.7.17.
+
+### 2026-12-23 — Post-Deploy Checks Wait for the New Build
+
+- CI's Lighthouse and smoke jobs could check the previous build, because the wait before them only looked for an HTTP 200, which the old build also returns. A new `wait-for-deploy` job (`npm run wait-for-deploy`) polls `/api/health` until it names the pushed commit, or a newer one that contains it when a later push replaced the deploy. After 20 minutes it fails the run, naming the commit it last saw, and Lighthouse and smoke are skipped (#245).
+- `GET /api/health` also returns the deployed commit's SHA (`commit`, from Render's `RENDER_GIT_COMMIT`) and sends `Cache-Control: no-store`. Bumped version to 0.7.18.

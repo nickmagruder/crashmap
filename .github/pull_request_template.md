@@ -16,4 +16,4 @@ Closes #
 ## After merge
 
 Merging deploys to production. Smoke-test crashmap.io once the `main` CI run
-(check, deploy, Lighthouse) finishes.
+(check, deploy, wait-for-deploy, Lighthouse, smoke) finishes.
