@@ -74,9 +74,14 @@ jobs:
       - name: Deploy to Render (production)
         run: curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_PRODUCTION }}"
 
-  lighthouse:
+  # The deploy hook only queues a Render deploy. This waits until crashmap.io
+  # reports this push's commit (or a newer one that contains it, if a later push
+  # replaced the deploy), so the jobs below never check the previous build. On a
+  # timeout it fails the run and they are skipped.
+  wait-for-deploy:
     needs: deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 25 # above the script's own 20, which gives the clear error
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
     steps:
@@ -84,20 +89,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Wait for Render deployment
-        run: |
-          echo "Waiting for Render to finish deploying..."
-          sleep 180
-          for i in $(seq 1 10); do
-            status=$(curl -o /dev/null -s -w "%{http_code}" https://crashmap.io)
-            if [ "$status" = "200" ]; then
-              echo "Site returned 200"
-              exit 0
-            fi
-            echo "Attempt $i: HTTP $status — waiting 30s..."
-            sleep 30
-          done
-          echo "Site did not return 200 after 5 minutes post-sleep; running Lighthouse anyway"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # No `npm ci`: the script has no dependencies.
+      - name: Wait for this commit to be live
+        run: npm run wait-for-deploy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  lighthouse:
+    needs: wait-for-deploy
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run Lighthouse CI
         uses: treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008 # v13.9.0
@@ -107,13 +117,14 @@ jobs:
           temporaryPublicStorage: true
 
   # Post-deploy smoke test against crashmap.io; a failure fails the main run,
-  # which GitHub emails about. Runs after Lighthouse, which already waited for
-  # the deploy, even if Lighthouse itself failed. That wait only checks for
-  # HTTP 200, so a slow Render deploy can mean this tests the previous build.
+  # which GitHub emails about. Runs after Lighthouse, so the two don't load the
+  # site at once, even if Lighthouse itself failed. If a newer push replaced this
+  # deploy, this runs the older commit's spec on the newer build, so it can fail
+  # when that push changed the UI and the spec together; go by the newer run.
   smoke:
-    needs: [deploy, lighthouse]
+    needs: [wait-for-deploy, lighthouse]
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    if: ${{ !cancelled() && needs.wait-for-deploy.result == 'success' }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -977,7 +977,7 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 - `lib/graphql/typeDefs.ts` — Full GraphQL schema (SDL string)
 - `lib/graphql/resolvers.ts` — All resolvers with severity bucket mapping and `buildWhere` helper
 - `app/api/graphql/route.ts` — Apollo Server route handler; also contains the inline `depthLimitRule` validation rule (max depth: 5)
-- `app/api/health/route.ts` — Health check endpoint; `GET /api/health` returns `200 {"status":"ok"}`; `force-dynamic` prevents static caching; referenced by `healthCheckPath` in `render.yaml` and Render dashboard Health & Alerts
+- `app/api/health/route.ts` — Health check endpoint; `GET /api/health` returns `200 {"status":"ok","commit":"<SHA>"}` (`commit` from `RENDER_GIT_COMMIT`, `null` outside Render); `force-dynamic` prevents static caching and `no-store` any other; polled by CI's `wait-for-deploy` job (`scripts/wait-for-deploy.ts`) before Lighthouse and the smoke test; referenced by `healthCheckPath` in `render.yaml` and Render dashboard Health & Alerts
 - `lib/graphql/__generated__/types.ts` — Generated GraphQL types (committed; regenerated via `npm run codegen`, which runs codegen then pipes prettier to ensure output matches project style before commit)
 - `lib/rate-limit.ts` — In-memory sliding window rate limiter (60 req/min per IP); `getClientIp()` reads `x-forwarded-for` for Render's proxy; periodic `setInterval` sweep evicts idle IPs
 - `lib/graphql/__tests__/helpers.test.ts` — Unit tests for `rawToBucket`, `bucketsToRawValues`, `buildWhere`

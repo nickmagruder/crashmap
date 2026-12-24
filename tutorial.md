@@ -6380,6 +6380,8 @@ lighthouse:
 
 The job depends on `deploy`, so it only runs after a successful Render deployment. It waits 3 minutes (Render's typical build time), then polls for a 200 before running Lighthouse. The report link appears in the GitHub Actions step output.
 
+A 200 only proves that _some_ build is up: during a slow deploy, the previous build still answers. The repo's current `ci.yml` fixes that with a `wait-for-deploy` job, which polls the health check endpoint from Step 5 until it reports the pushed commit (`scripts/wait-for-deploy.ts`).
+
 No `assert` block means Lighthouse never fails CI — it's purely observational. For a map-heavy WebGL app you'd expect Performance scores in the 60–80 range depending on device/connection; Accessibility and Best Practices should be 90+.
 
 ### Step 5: Health Check Endpoint
