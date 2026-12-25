@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.19
+**Version:** 0.7.20
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1073,3 +1073,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-24 — Fail CI When the Deploy Hook Fails
 
 - CI's `deploy` job now fails when the Render deploy hook returns an HTTP error or doesn't answer within 30 seconds. Before, the error passed and only showed when `wait-for-deploy` timed out 20 minutes later. The hook's response no longer goes to the log (#305). Bumped version to 0.7.19.
+
+### 2026-12-25 — Re-sync the Change Guards and Review Skill
+
+- Re-synced the change guards from [clankers](https://github.com/nickmagruder/clankers/tree/main/templates/change-guards): they now also fail on `oxlint-disable` comments, and compare with the repo's default branch, which CI names in `GUARDS_BASE`, instead of a fixed `main`. The vendored `code-review` skill is re-synced too. Bumped version to 0.7.20.
