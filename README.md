@@ -1077,3 +1077,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-25 — Re-sync the Change Guards and Review Skill
 
 - Re-synced the change guards from [clankers](https://github.com/nickmagruder/clankers/tree/main/templates/change-guards): they now also fail on `oxlint-disable` comments, and compare with the repo's default branch, which CI names in `GUARDS_BASE`, instead of a fixed `main`. The vendored `code-review` skill is re-synced too. Bumped version to 0.7.20.
+
+### 2026-12-29 — Research: Crash Data Beyond Washington
+
+- Added `docs/crash-data-expansion-research.md`: publicly available bicycle and pedestrian crash data for Oregon, Idaho, British Columbia, the ten most populous US states, Ontario, Quebec and national sources, with ratings, republishing terms and the schema and pipeline changes expansion would need. No code or data changed.
