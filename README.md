@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.28
+**Version:** 0.7.29
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -170,14 +170,14 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. The GraphQL
 | `npm run typecheck`     | TypeScript type check (`tsc --noEmit`)         |
 | `npm run test`          | Run unit and integration tests (Vitest)        |
 | `npm run test:watch`    | Run tests in watch mode                        |
-| `npm run test:coverage` | Run tests with a coverage report               |
+| `npm run test:coverage` | Run tests; fail if coverage drops              |
 | `npm run codegen`       | Regenerate GraphQL TypeScript types            |
 | `npm run knip`          | Find unused files, exports and dependencies    |
 | `npm run guards`        | Check for weakened tests and lint suppressions |
 | `npm run version-check` | Check a version bump against `main`            |
 | `npm run smoke`         | Playwright smoke tests against the live site   |
 
-The full CI pipeline runs: **Lint → Knip → Change guards → Version check → Format check → Typecheck → Tests with coverage → Codegen drift check → Build**. On `main` it then runs **Deploy → Wait for deploy → Lighthouse and smoke tests**.
+The full CI pipeline runs: **Lint → Knip → Change guards → Version check → Format check → Typecheck → Tests with coverage thresholds → Codegen drift check → Build**. On `main` it then runs **Deploy → Wait for deploy → Lighthouse and smoke tests**.
 
 ---
 
@@ -1141,3 +1141,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Update the `minimatch` Copy Brought In by `shadcn`
 
 - Updated the `minimatch` that the `shadcn` CLI brings in (through `ts-morph`) from 11.0.9 to 11.0.28 in the lockfile, with the two packages it needs. This fixes GHSA-3924-r96c-gp9w and this copy's part of GHSA-p9q2-3w37-w9wr (#309 and #317 cover the rest). `minimatch` is a development dependency here; one of the two packages, `@isaacs/nonrecursive-glob-match`, is shared with Sentry's build tooling. Part of #203. Bumped version to 0.7.28.
+
+### 2026-12-30 — Coverage Thresholds
+
+- CI now fails when test coverage drops below 44% of statements, 43% of branches, 41% of functions or 45% of lines: today's level, rounded down, with functions one point lower because CI and local runs count it differently (`coverage.thresholds` in `vitest.config.mts`). `CONTRIBUTING.md` says when to raise them (#244). Bumped version to 0.7.29.
