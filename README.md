@@ -69,7 +69,7 @@ Every filter is encoded in the URL, so you can **share a filtered view** just by
 
 ### Data Export
 
-Export the crashes the map is showing as a **CSV file** for use in spreadsheets or GIS tools. The date, mode and severity filters always apply; the area depends on **Update search as map moves**:
+Export crash records as a **CSV file** for use in spreadsheets or GIS tools. The export uses the mode, severity and date filters you've set; the area depends on **Update search as map moves**:
 
 - **Off**: crashes in the selected state, county and city. The filename includes them, any custom date range, and the export date (e.g., `crashmap-washington-king-2026-12-30.csv`).
 - **On**: crashes in the visible map area, including the small margin the map loads around it, whatever county or city is selected. The filename leaves out the state, county and city (e.g., `crashmap-2026-12-30.csv`). The button is disabled until the map has loaded and its visible area is known.

@@ -121,7 +121,7 @@ export const initialState: FilterState = {
 
 // ── Reducer ───────────────────────────────────────────────────────────────────
 
-function filterReducer(filterState: FilterState, action: FilterAction): FilterState {
+export function filterReducer(filterState: FilterState, action: FilterAction): FilterState {
   switch (action.type) {
     case 'SET_MODE':
       return { ...filterState, mode: action.payload }
@@ -248,8 +248,11 @@ export function presetToDateRange(
 /**
  * Convert FilterState to CrashFilter GraphQL input variables.
  * Pass this directly as the `filter` variable to Apollo queries. The map and the CSV
- * export both use it, so they always cover the same crashes: the visible area when
+ * export both use it, so they send the same filter: the visible area when
  * "Update search as map moves" is on, otherwise the state, county and city.
+ *
+ * With that mode on and `viewport` still null, the result has no area limit at all, so
+ * callers that need one must check for a null viewport first, as ExportButton does.
  */
 export function toCrashFilter(filterState: FilterState): CrashFilterInput {
   const effectiveSeverity: string[] = [
