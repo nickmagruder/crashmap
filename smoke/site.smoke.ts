@@ -66,6 +66,30 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
   await expectPageNotToScroll(page, 'the filter overlay open')
 })
 
+test('search engines get a canonical URL, a sharing card, robots.txt and a sitemap', async ({
+  page,
+  request,
+}) => {
+  // A filtered URL must still name the bare home page as the original.
+  await page.goto('/?severity=death')
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    /^https:\/\/crashmap\.io\/?$/
+  )
+
+  const image = await page.locator('meta[property="og:image"]').getAttribute('content')
+  // The tag names crashmap.io; fetch the same path from the site under test.
+  const { pathname, search } = new URL(image ?? '')
+  const card = await request.get(pathname + search)
+  expect(card.status()).toBe(200)
+  expect(card.headers()['content-type']).toBe('image/png')
+
+  const robots = await request.get('/robots.txt')
+  expect(await robots.text()).toContain('Sitemap: https://crashmap.io/sitemap.xml')
+  const sitemap = await request.get('/sitemap.xml')
+  expect(await sitemap.text()).toContain('<loc>https://crashmap.io/</loc>')
+})
+
 test('the GraphQL API answers a filter-options query', async ({ request }) => {
   const res = await request.post('/api/graphql', {
     data: { query: '{ filterOptions { states minDate maxDate } }' },

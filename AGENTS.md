@@ -180,6 +180,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `render.yaml`: Render services (production + staging)
 - `.github/workflows/ci.yml`: lint, knip, change guards, version check, format, typecheck, test with coverage, codegen drift, build (the required `check` job), deploy hook, `wait-for-deploy`, Lighthouse, post-deploy `smoke`; actions pinned by SHA
 - `playwright.config.ts`, `smoke/site.smoke.ts`: post-deploy smoke tests against crashmap.io (`SMOKE_URL` overrides the target; files are `*.smoke.ts` so Vitest skips them)
+- `lib/siteMetadata.ts`: title, description, canonical address and JSON-LD for search engines; also feeds `app/robots.ts`, `app/sitemap.ts` and `app/opengraph-image.tsx`
 - `scripts/wait-for-deploy.ts` (rules in `scripts/wait-for-deploy-rules.ts`, tests in `scripts/__tests__/`): CI wait until crashmap.io runs the pushed commit or a newer one that contains it; fails after 20 minutes. Runs without `npm ci`, so Node built-ins only
 - `scripts/version-check.ts` (rules in `scripts/version-check-rules.ts`, tests in `scripts/__tests__/`): CI check that a claimed version bump matches the README version line and is ahead of `main`
 - `scripts/change-guards.ts` (rules in `scripts/change-guards-rules.ts`, tests in `scripts/__tests__/`): CI check for weakened tests, suppressions and PR size. Verbatim copies of clankers `templates/change-guards/`: change the rules there and re-sync; this repo's generated paths and test folders live in `scripts/change-guards.config.ts`
