@@ -4034,7 +4034,7 @@ import { GeographicFilter } from '@/components/filters/GeographicFilter'
 <GeographicFilter />
 ```
 
-Apollo Client deduplicates network requests — `GET_COUNTIES` and `GET_CITIES` are only sent once regardless of how many `GeographicFilter` instances are mounted (desktop sidebar and mobile overlay both mount it).
+Apollo Client deduplicates network requests — `GET_COUNTIES` and `GET_CITIES` are sent only one time each once the `merge: true` policy is in place, regardless of how many `GeographicFilter` instances are mounted (desktop sidebar and mobile overlay both mount it).
 
 ---
 
@@ -4061,9 +4061,9 @@ The `totalCount` returned by the query feeds back into context via `SET_TOTAL_CO
 
 #### Adding a Loading Indicator
 
-When filter variables change, Apollo's default behavior (`notifyOnNetworkStatusChange: false`) is to silently re-execute the query and update `data` when it completes. The component doesn't re-render during the wait. This means the SummaryBar shows the old count right up until the new result arrives — fine for fast responses, but confusing on slow connections.
+When filter variables change, `loading` turns `true` and `data` turns `undefined` right away. Apollo Client 4 also re-renders the component on network status changes by default. So `CrashLayer` already knows that a refetch is running; nothing tells the user yet, which is confusing on slow connections.
 
-We fix this by opting into network status notifications:
+We start by making that default explicit:
 
 ```tsx
 // CrashLayer.tsx
@@ -4073,7 +4073,7 @@ const { data, loading } = useQuery<GetCrashesQuery>(GET_CRASHES, {
 })
 ```
 
-With this flag, `loading` is `true` not just on the initial fetch but also while re-fetching after a variable change. `data` is `undefined` during that time, so the component needs `loading` to tell "still fetching" from "no result".
+`notifyOnNetworkStatusChange: true` is already the default in Apollo Client 4; writing it out shows that the component relies on it. `loading` is `true` on the initial fetch and again while re-fetching after a variable change. `data` is `undefined` during that time, so the component needs `loading` to tell "still fetching" from "no result".
 
 We surface this state through context by adding `isLoading` alongside `totalCount`:
 
@@ -4227,7 +4227,7 @@ This means we can't simply react to `data` changing. Every filter change causes 
 
 The complication is that **geographic filter changes and data arrival happen at different React render cycles**:
 
-1. User selects "Washington" → `filterState.state` changes → Apollo starts re-fetching (data still stale)
+1. User selects "Washington" → `filterState.state` changes → Apollo starts re-fetching (`data` is `undefined`; `displayData` still holds the previous result)
 2. Apollo finishes → `data` updates with Washington crashes → `loading` flips to `false`
 
 If we put both concerns in a single `useEffect`, we'd either zoom on stale data (bad) or miss the change entirely. The solution is to split them into two effects with a shared flag:
@@ -4747,7 +4747,7 @@ A few principles guided the choices here:
 
 - **Contextual placement** — Loading indicators live closest to what triggered them. The filter button spins because the user just clicked it. The location label spins because the dropdowns are loading.
 - **Non-blocking** — Nothing is disabled globally. Users can still open filters, scroll the map, or click while a fetch runs.
-- **Preserve existing state** — `SET_TOTAL_COUNT` only dispatches when `loading` is false, so the previous crash count stays visible in the SummaryBar rather than flashing back to `—` during a refetch. The map likewise keeps the previous crash circles visible while new data loads.
+- **Preserve existing state** — `SET_TOTAL_COUNT` only dispatches when `loading` is false, so the previous crash count stays visible in the SummaryBar rather than flashing back to `—` during a refetch. The map likewise keeps the previous crash circles visible while new data loads, once [`previousData`](#preventing-the-flash-with-previousdata) is added in a later step.
 - **Minimal noise** — Three small additions (spinner on button, spinner in bar, spinner by label) cover all the meaningful interaction points without cluttering the UI.
 
 ---
@@ -4969,7 +4969,7 @@ The existing `Loader2` spinner and `animate-pulse` on the count text handle subs
 | Skeleton        | Initial load — no content exists yet; user doesn't know what shape the data takes |
 | Spinner + pulse | Refetch — content exists; user knows what it looks like; just indicate "updating" |
 
-Using skeletons for refetches would cause the content to disappear and reappear on every filter change, which is jarring. The existing `notifyOnNetworkStatusChange: true` + previous-data-preservation approach is already correct for that case.
+Using skeletons for refetches would cause the content to disappear and reappear on every filter change, which is jarring. The existing `notifyOnNetworkStatusChange: true` + previous-data-preservation approach is already correct for that case (for the map, that relies on [`previousData`](#preventing-the-flash-with-previousdata), added later).
 
 ---
 
