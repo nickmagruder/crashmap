@@ -40,9 +40,29 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
       ? 'mapbox://styles/mapbox/dark-v11'
       : 'mapbox://styles/mapbox/light-v11'
 
-  // Internal ref for viewport capture/restore; forwarded externally for map.resize()
-  const internalMapRef = useRef<MapRef>(null)
+  // Internal ref for viewport capture/restore; forwarded externally for the map controls
+  const internalMapRef = useRef<MapRef | null>(null)
   useImperativeHandle(ref, () => internalMapRef.current!)
+
+  // Mapbox measures its container once, then again only when the window resizes. The desktop panels
+  // load separately and can narrow the container after that (#339).
+  const attachMap = useCallback((map: MapRef | null) => {
+    internalMapRef.current = map
+    if (!map) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // resize() clears the canvas and redraws it on the next frame. Observers run just before a paint,
+    // so resizing right here could paint the map blank once.
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer)
+      timer = setTimeout(() => map.resize(), 0)
+    })
+    observer.observe(map.getContainer())
+    return () => {
+      observer.disconnect()
+      clearTimeout(timer)
+      internalMapRef.current = null
+    }
+  }, [])
 
   const savedViewportRef = useRef<SavedViewport | null>(null)
   // Tracks programmatic flyTo animations so onMoveEnd ignores them.
@@ -148,7 +168,7 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
 
   return (
     <Map
-      ref={internalMapRef}
+      ref={attachMap}
       mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
       initialViewState={initialViewState}
       style={{ width: '100%', height: '100%' }}
