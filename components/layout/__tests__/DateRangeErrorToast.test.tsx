@@ -6,12 +6,21 @@ const mocks = vi.hoisted(() => ({
   dismiss: vi.fn(),
   filterState: {} as Record<string, unknown>,
   query: {} as { data?: unknown; error?: Error },
+  /** Each effect's dependencies from the last render, in call order. */
+  effectDeps: [] as (readonly unknown[] | undefined)[],
+  nextEffect: 0,
 }))
 
-// A static render skips effects, and the toast is raised in one, so run them right away.
+// A static render skips effects, and the toast is raised in one, so run them right away. Like React,
+// this skips an effect whose dependencies haven't changed since the last render.
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
-  useEffect: (effect: () => void) => effect(),
+  useEffect: (effect: () => void, deps?: readonly unknown[]) => {
+    const index = mocks.nextEffect++
+    const last = mocks.effectDeps[index]
+    mocks.effectDeps[index] = deps
+    if (!deps || !last || deps.some((dep, i) => !Object.is(dep, last[i]))) effect()
+  },
 }))
 vi.mock('sonner', () => ({
   toast: { error: mocks.error, dismiss: mocks.dismiss, warning: vi.fn() },
@@ -34,10 +43,11 @@ import { initialState } from '@/context/FilterContext'
 const bounds = { minDate: '2015-01-01', maxDate: '2026-10-31' }
 const preset = { type: 'preset', preset: '1y' }
 
-/** Renders the app shell and returns what it did with the date range toast. */
+/** Renders the app shell, as an update if the test already rendered it, and returns what it did with the date range toast. */
 function render(query: typeof mocks.query, state: Record<string, unknown> = {}) {
   mocks.error.mockClear()
   mocks.dismiss.mockClear()
+  mocks.nextEffect = 0
   mocks.query = query
   mocks.filterState = { ...initialState, dateFilter: preset, dataBounds: null, ...state }
   renderToStaticMarkup(<AppShell />)
@@ -52,6 +62,7 @@ const loaded = { data: { filterOptions: bounds } }
 
 describe('DateRangeErrorToast', () => {
   beforeEach(() => {
+    mocks.effectDeps = []
     // The timer in AppShell's map resize effect has nothing to do here.
     vi.stubGlobal('setTimeout', vi.fn())
     return () => vi.unstubAllGlobals()
@@ -81,6 +92,7 @@ describe('DateRangeErrorToast', () => {
     ['a custom range, which loads crashes without it', { type: 'range', ...bounds }],
     ['no dates, which has its own warning', { type: 'none' }],
   ])('clears for %s', (_, dateFilter) => {
+    expect(render(failed).shown).toHaveLength(1)
     expect(render(failed, { dateFilter })).toEqual({ shown: [], dismissed: true })
   })
 })
