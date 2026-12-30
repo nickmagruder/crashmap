@@ -31,7 +31,7 @@ export default function OpengraphImage() {
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <div style={{ fontSize: 128 }}>{SITE_NAME}</div>
         <div style={{ fontSize: 42, marginTop: 24, color: '#d4d4d8' }}>
-          Bike and pedestrian crashes in Washington State, mapped
+          Bike and pedestrian crashes in Washington State
         </div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column' }}>

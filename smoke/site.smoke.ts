@@ -66,6 +66,18 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
   await expectPageNotToScroll(page, 'the filter overlay open')
 })
 
+test('the GraphQL API answers a filter-options query', async ({ request }) => {
+  const res = await request.post('/api/graphql', {
+    data: { query: '{ filterOptions { states minDate maxDate } }' },
+  })
+  expect(res.status()).toBe(200)
+  const body = (await res.json()) as {
+    data?: { filterOptions?: { states: string[]; minDate: string; maxDate: string } }
+  }
+  expect(body.data?.filterOptions?.states).toContain('Washington')
+  expect(body.data?.filterOptions?.maxDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+})
+
 test('search engines get a canonical URL, a sharing card, robots.txt and a sitemap', async ({
   page,
   request,
@@ -88,16 +100,4 @@ test('search engines get a canonical URL, a sharing card, robots.txt and a sitem
   expect(await robots.text()).toContain('Sitemap: https://crashmap.io/sitemap.xml')
   const sitemap = await request.get('/sitemap.xml')
   expect(await sitemap.text()).toContain('<loc>https://crashmap.io/</loc>')
-})
-
-test('the GraphQL API answers a filter-options query', async ({ request }) => {
-  const res = await request.post('/api/graphql', {
-    data: { query: '{ filterOptions { states minDate maxDate } }' },
-  })
-  expect(res.status()).toBe(200)
-  const body = (await res.json()) as {
-    data?: { filterOptions?: { states: string[]; minDate: string; maxDate: string } }
-  }
-  expect(body.data?.filterOptions?.states).toContain('Washington')
-  expect(body.data?.filterOptions?.maxDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 })
