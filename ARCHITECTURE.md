@@ -485,7 +485,7 @@ The filter and info buttons open full-screen overlays (`FilterOverlay`, `InfoOve
 
 - The page is one viewport tall and never scrolls; the panels scroll internally. The desktop panels are flex siblings of the map, so opening or closing one resizes it; `AppShell` then calls `map.resize()`.
 - **Desktop panels:** `Sidebar.tsx` and the info panel are plain flex columns, not shadcn/ui `Sheet`s.
-- **Mobile overlays:** custom full-screen `div`s with `role="dialog"`. Focus moves to the close button on open and returns to the trigger on close; Escape closes them. They don't trap focus.
+- **Mobile overlays:** full-screen Radix dialogs (`MobileOverlay`). Focus moves to the close button on open, stays inside while open and returns to the trigger on close; Escape closes them.
 - Filters apply as soon as they change; there is no Apply button.
 - The **summary bar** shows the active filters as `Badge`s. The crash count is at the top of the filter panel.
 - Zoom and tilt are custom `Button`s in place of Mapbox's `NavigationControl`.
