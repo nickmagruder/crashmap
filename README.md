@@ -1163,4 +1163,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-30 — Map Fits Its Space on Desktop
 
-- The desktop map no longer loads wider than its space, which put its centre off to one side and hid part of it behind the filter panel. Mapbox could measure the space before the side panels had loaded; the map now adjusts whenever its space changes. The smoke test checks this (#339). Bumped version to 0.7.33.
+- The desktop map no longer loads wider than its space, which put its centre off to one side and hid part of it behind the filter panel. Mapbox could measure the space before the side panels had loaded; the map now adjusts whenever its space changes. The smoke test checks this (#339). Coverage rose a little, so two of its thresholds go up. Bumped version to 0.7.33.
