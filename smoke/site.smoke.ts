@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 // The critical path after a deploy: the page loads without uncaught errors,
 // the map renders, crashes load (the count appears), the page itself doesn't
-// scroll, and the public API answers. The full manual checklist stays in
-// AGENTS.md ("Smoke testing").
+// scroll, the public API answers, and search engines get the right
+// tags. The full manual checklist stays in AGENTS.md ("Smoke testing").
 
 async function expectPageNotToScroll(page: Page, state: string) {
   const { scrollHeight, innerHeight } = await page.evaluate(() => ({
@@ -66,7 +66,34 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
   await expectPageNotToScroll(page, 'the filter overlay open')
 })
 
-// Focus moves can't be unit tested here (Vitest runs without a DOM).
+// Mapbox only measures its space again by itself when the window resizes, but the desktop panels
+// load after the map and can shrink that space (#339).
+test('the map fits its space', async ({ page, isMobile }) => {
+  await page.goto('/')
+  const canvas = page.locator('canvas.mapboxgl-canvas')
+  const region = page.locator('#map-region')
+  await expect(canvas).toBeVisible({ timeout: 30_000 })
+  if (!isMobile) {
+    await expect(page.getByRole('heading', { name: 'Data Disclaimer' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
+  }
+
+  const width = (el: Element) => el.clientWidth
+  const expectMapToFit = async (state: string) => {
+    const regionWidth = await region.evaluate(width)
+    await expect.poll(() => canvas.evaluate(width), `map width ${state}`).toBe(regionWidth)
+  }
+  await expectMapToFit('after loading')
+
+  // Whether the panels arrive late depends on timing, so also shrink the space on purpose.
+  await region.evaluate((el) => {
+    el.style.maxWidth = '300px'
+  })
+  await expect.poll(() => region.evaluate(width)).toBe(300)
+  await expectMapToFit('after its space shrinks')
+})
+
+// Vitest runs without a DOM by default, so the panels' focus is checked here.
 test('keyboard focus follows the panels', async ({ page, isMobile }) => {
   await page.goto('/')
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
@@ -135,4 +162,30 @@ test('the GraphQL API answers a filter-options query', async ({ request }) => {
   }
   expect(body.data?.filterOptions?.states).toContain('Washington')
   expect(body.data?.filterOptions?.maxDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+})
+
+test('search engines get a canonical URL, a sharing card, robots.txt and a sitemap', async ({
+  page,
+  request,
+}) => {
+  // A filtered URL must still name the bare home page as the original.
+  await page.goto('/?severity=Death')
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    /^https:\/\/crashmap\.io\/?$/
+  )
+  // Production must stay indexable. Staging has this tag on purpose, so this fails there.
+  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0)
+
+  const image = await page.locator('meta[property="og:image"]').getAttribute('content')
+  // The tag names crashmap.io; fetch the same path from the site under test.
+  const { pathname, search } = new URL(image ?? '')
+  const card = await request.get(pathname + search)
+  expect(card.status()).toBe(200)
+  expect(card.headers()['content-type']).toBe('image/png')
+
+  const robots = await request.get('/robots.txt')
+  expect(await robots.text()).toContain('Sitemap: https://crashmap.io/sitemap.xml')
+  const sitemap = await request.get('/sitemap.xml')
+  expect(await sitemap.text()).toContain('<loc>https://crashmap.io/</loc>')
 })

@@ -86,12 +86,6 @@ export function AppShell() {
     }
   }, [boundsData, dispatch])
 
-  // Call resize() after any panel or breakpoint transition so Mapbox recomputes canvas size.
-  useEffect(() => {
-    const id = setTimeout(() => mapRef.current?.resize(), 0)
-    return () => clearTimeout(id)
-  }, [isDesktop, sidebarOpen, overlayOpen, infoPanelOpen, infoOverlayOpen])
-
   // Widening past the mobile width (e.g. rotating a tablet) closes the overlays for good, so they
   // don't reopen by themselves when it narrows again.
   if (isDesktop && (overlayOpen || infoOverlayOpen)) {

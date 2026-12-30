@@ -33,6 +33,7 @@ export interface FilterState {
   totalCount: number | null // populated by CrashLayer after query
   isLoading: boolean // true while a filter-triggered refetch is in flight
   dataBounds: { minDate: string; maxDate: string } | null // min/max CrashDate in DB
+  viewport: BBox | null // visible map area; set by CrashLayer while updateWithMovement is on
 }
 
 // The URL-serializable subset of FilterState (no derived fields).
@@ -64,8 +65,10 @@ export type FilterAction =
   | { type: 'SET_TOTAL_COUNT'; payload: number | null }
   | { type: 'SET_LOADING'; payload: boolean }
   | { type: 'SET_DATE_BOUNDS'; payload: { minDate: string; maxDate: string } }
-  | { type: 'RESET' }
+  | { type: 'SET_VIEWPORT'; payload: BBox }
   | { type: 'INIT_FROM_URL'; payload: UrlFilterState }
+
+export type BBox = { minLat: number; minLng: number; maxLat: number; maxLng: number }
 
 // Matches the CrashFilter GraphQL input shape (used as Apollo query variables).
 export type CrashFilterInput = {
@@ -78,7 +81,7 @@ export type CrashFilterInput = {
   dateTo?: string
   year?: number
   includeNoInjury?: boolean
-  bbox?: { minLat: number; minLng: number; maxLat: number; maxLng: number }
+  bbox?: BBox
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -112,11 +115,12 @@ export const initialState: FilterState = {
   totalCount: null,
   isLoading: false,
   dataBounds: null,
+  viewport: null,
 }
 
 // ── Reducer ───────────────────────────────────────────────────────────────────
 
-function filterReducer(filterState: FilterState, action: FilterAction): FilterState {
+export function filterReducer(filterState: FilterState, action: FilterAction): FilterState {
   switch (action.type) {
     case 'SET_MODE':
       return { ...filterState, mode: action.payload }
@@ -159,8 +163,8 @@ function filterReducer(filterState: FilterState, action: FilterAction): FilterSt
       return { ...filterState, isLoading: action.payload }
     case 'SET_DATE_BOUNDS':
       return { ...filterState, dataBounds: action.payload }
-    case 'RESET':
-      return initialState
+    case 'SET_VIEWPORT':
+      return { ...filterState, viewport: action.payload }
     case 'INIT_FROM_URL':
       return {
         ...filterState,
@@ -240,7 +244,12 @@ export function presetToDateRange(
 
 /**
  * Convert FilterState to CrashFilter GraphQL input variables.
- * Pass this directly as the `filter` variable to Apollo queries.
+ * Pass this directly as the `filter` variable to Apollo queries. The map and the CSV
+ * export both use it, so they send the same filter: the visible area when
+ * "Update search as map moves" is on, otherwise the state, county and city.
+ *
+ * With that mode on and `viewport` still null, the result has no area limit at all, so
+ * callers that need one must check for a null viewport first, as ExportButton does.
  */
 export function toCrashFilter(filterState: FilterState): CrashFilterInput {
   const effectiveSeverity: string[] = [
@@ -260,12 +269,20 @@ export function toCrashFilter(filterState: FilterState): CrashFilterInput {
     return {}
   })()
 
+  const geoVars = filterState.updateWithMovement
+    ? filterState.viewport
+      ? { bbox: filterState.viewport }
+      : {}
+    : {
+        ...(filterState.state ? { state: filterState.state } : {}),
+        ...(filterState.county ? { county: filterState.county } : {}),
+        ...(filterState.city ? { city: filterState.city } : {}),
+      }
+
   return {
     severity: effectiveSeverity,
     ...(filterState.mode ? { mode: filterState.mode } : {}),
-    ...(filterState.state ? { state: filterState.state } : {}),
-    ...(filterState.county ? { county: filterState.county } : {}),
-    ...(filterState.city ? { city: filterState.city } : {}),
+    ...geoVars,
     ...dateVars,
     includeNoInjury: filterState.includeNoInjury,
   }
