@@ -77,6 +77,29 @@ describe('date filter round-trip', () => {
   )
 })
 
+describe('custom range in the URL (#343)', () => {
+  const decodeRange = (dateFrom: string, dateTo: string) =>
+    decodeFilterParams(new URLSearchParams({ dateFrom, dateTo })).dateFilter
+
+  it.each([
+    ['an impossible month', '2025-13-01', '2025-13-02'],
+    ['an impossible day', '2025-02-30', '2025-02-31'],
+    ['February 29 outside a leap year', '2025-02-29', '2025-03-01'],
+    ['only the start impossible', '2025-02-30', '2025-03-01'],
+    ['only the end impossible', '2025-04-01', '2025-04-31'],
+  ])('falls back to the default preset for %s', (_, dateFrom, dateTo) => {
+    expect(decodeRange(dateFrom, dateTo)).toEqual({ type: 'preset', preset: DEFAULT_DATE_PRESET })
+  })
+
+  it('accepts a range that starts on a leap day', () => {
+    expect(decodeRange('2024-02-29', '2024-03-31')).toEqual({
+      type: 'range',
+      startDate: '2024-02-29',
+      endDate: '2024-03-31',
+    })
+  })
+})
+
 describe('severity with every box unchecked (#208)', () => {
   const emptyState = (): FilterState => ({
     ...makeState({ type: 'preset', preset: DEFAULT_DATE_PRESET }),
