@@ -1592,7 +1592,7 @@ With a working GraphQL API, we now need a way to query it from the browser. The 
 
 **Why Apollo Client?**
 
-Apollo Client is the natural companion to Apollo Server: consistent tooling, shared `graphql` peer dependency, and InMemoryCache for automatic deduplication (switching a filter back and forth reuses cached results). The alternative would be TanStack Query + `fetch`, which is lighter but adds its own abstraction layer.
+Apollo Client is the natural companion to Apollo Server: consistent tooling, shared `graphql` peer dependency, and InMemoryCache, which now holds only the filter options (state, county, city, year and date-range values). Crash queries skip it with `fetchPolicy: 'no-cache'`, so every filter change fetches again: normalizing thousands of rows blocked the main thread. The alternative would be TanStack Query + `fetch`, which is lighter but adds its own abstraction layer.
 
 #### The current package name
 
@@ -1660,7 +1660,7 @@ Crash: {
 }
 ```
 
-The aggregate and wrapper types (`CrashResult`, `CrashStats`, `FilterOptions`, etc.) have no natural ID — they're query-level response shapes, not individual entities. Setting `keyFields: false` tells Apollo to skip normalization for these types and store them inline in the parent query's cache entry. Without this, Apollo logs warnings about missing cache keys on every query.
+The aggregate and wrapper types (`CrashResult`, `CrashStats`, `FilterOptions`, etc.) have no natural ID — they're query-level response shapes, not individual entities. Setting `keyFields: false` tells Apollo to skip normalization for these types and store them inline in the parent query's cache entry. Apollo already does that for objects with no `id` or `_id`, so the setting mainly makes the intent explicit.
 
 #### Wire the provider into `app/layout.tsx`
 
@@ -3921,7 +3921,7 @@ type FilterOptions {
 }
 ```
 
-Both `GET_COUNTIES` and `GET_CITIES` are `filterOptions` queries — they just select different fields with different arguments. Apollo Client caches them separately by query name and variable hash.
+Both `GET_COUNTIES` and `GET_CITIES` are `filterOptions` queries — they just select different fields with different arguments. Apollo Client caches each field by its name and arguments, inside one shared `filterOptions` object. Without a `merge: true` policy on `Query.filterOptions`, each result replaces the last one and Apollo logs a cache-loss warning; [Later Changes](#later-changes) covers the fix.
 
 #### The GeographicFilter Component
 
@@ -4034,7 +4034,7 @@ import { GeographicFilter } from '@/components/filters/GeographicFilter'
 <GeographicFilter />
 ```
 
-Apollo Client deduplicates network requests — `GET_COUNTIES` and `GET_CITIES` are only sent once regardless of how many `GeographicFilter` instances are mounted (desktop sidebar and mobile overlay both mount it).
+Apollo Client deduplicates network requests — `GET_COUNTIES` and `GET_CITIES` are sent only one time each once the `merge: true` policy is in place, regardless of how many `GeographicFilter` instances are mounted (desktop sidebar and mobile overlay both mount it).
 
 ---
 
@@ -4055,15 +4055,15 @@ const { data, loading } = useQuery<GetCrashesQuery>(GET_CRASHES, {
 })
 ```
 
-Apollo Client performs a **deep equality comparison** on `variables` before each render. When `filterState` changes (a user picks a new year, county, severity, etc.), `toCrashFilter(filterState)` produces a different object, Apollo detects the change, and a new network request fires automatically. The old data stays visible on the map while the new request is in flight — no blank-flash.
+Apollo Client performs a **deep equality comparison** on `variables` before each render. When `filterState` changes (a user picks a new year, county, severity, etc.), `toCrashFilter(filterState)` produces a different object, Apollo detects the change, and a new network request fires automatically. `data` is `undefined` while the new request is in flight, so with this code alone the map goes blank until the result arrives; [`previousData`](#preventing-the-flash-with-previousdata) fixes that later.
 
 The `totalCount` returned by the query feeds back into context via `SET_TOTAL_COUNT`, which `AppShell` reads to populate `SummaryBar`. All of this was already wired when `FilterContext` was first introduced. The only thing genuinely missing was **loading feedback** — the user had no way to know a refetch was happening.
 
 #### Adding a Loading Indicator
 
-When filter variables change, Apollo's default behavior (`notifyOnNetworkStatusChange: false`) is to silently re-execute the query and update `data` when it completes. The component doesn't re-render during the wait. This means the SummaryBar shows the old count right up until the new result arrives — fine for fast responses, but confusing on slow connections.
+When filter variables change, `loading` turns `true` and `data` turns `undefined` right away. Apollo Client 4 also re-renders the component on network status changes by default. So `CrashLayer` already knows that a refetch is running; nothing tells the user yet, which is confusing on slow connections.
 
-We fix this by opting into network status notifications:
+We start by making that default explicit:
 
 ```tsx
 // CrashLayer.tsx
@@ -4073,7 +4073,7 @@ const { data, loading } = useQuery<GetCrashesQuery>(GET_CRASHES, {
 })
 ```
 
-With this flag, `loading` is `true` not just on the initial fetch but also while re-fetching after a variable change. Crucially, `data` is **not cleared** — it continues to hold the previous result, so the map keeps showing the old crash points while the new request is in flight.
+`notifyOnNetworkStatusChange: true` is already the default in Apollo Client 4; writing it out shows that the component relies on it. `loading` is `true` on the initial fetch and again while re-fetching after a variable change. `data` is `undefined` during that time, so the component needs `loading` to tell "still fetching" from "no result".
 
 We surface this state through context by adding `isLoading` alongside `totalCount`:
 
@@ -4113,7 +4113,7 @@ useEffect(() => {
 }, [data, loading, dispatch])
 ```
 
-The second `useEffect` is a small but important detail: if we dispatched `SET_TOTAL_COUNT` unconditionally, the count would stay correct (Apollo keeps old `data` during refetch). But making it conditional on `!loading` is explicit and makes the intent clear.
+The second `useEffect` is a small but important detail: if we dispatched `SET_TOTAL_COUNT` unconditionally, the count would reset to `null` on every filter change, because `data` is `undefined` during the refetch. Waiting for `!loading` keeps the old count visible until the new one arrives.
 
 Finally, `SummaryBar` accepts an `isLoading` prop and shows a `Loader2` spinner when a refetch is in flight. Note that crash count is **not** displayed in `SummaryBar` — it was moved to the filter panels (sidebar header and overlay header) so it stays visible while the filter controls are open:
 
@@ -4227,7 +4227,7 @@ This means we can't simply react to `data` changing. Every filter change causes 
 
 The complication is that **geographic filter changes and data arrival happen at different React render cycles**:
 
-1. User selects "Washington" → `filterState.state` changes → Apollo starts re-fetching (data still stale)
+1. User selects "Washington" → `filterState.state` changes → Apollo starts re-fetching (`data` is `undefined`; `displayData` still holds the previous result). `displayData` comes from [`previousData`](#preventing-the-flash-with-previousdata), added in a later step.
 2. Apollo finishes → `data` updates with Washington crashes → `loading` flips to `false`
 
 If we put both concerns in a single `useEffect`, we'd either zoom on stale data (bad) or miss the change entirely. The solution is to split them into two effects with a shared flag:
@@ -4291,7 +4291,7 @@ useEffect(() => {
 
 Effect 1's dependency array lists the three geo filter fields plus `filterState.updateWithMovement` individually so it only runs when those specific values change. The `eslint-disable` comment is needed because the rule sees `filterState` accessed inside the callback and expects the whole object in deps, but accessing the four subproperties inside the deps array is the correct pattern here.
 
-Effect 2 uses `displayData` rather than `data` because `CrashLayer` uses `data ?? previousData` to keep the previous result visible while a refetch is in flight. Using raw `data` would cause Effect 2 to miss the zoom when the result comes from the cache. Effect 2 also uses `useRef` for `zoomPendingRef` rather than `useState` — we don't want setting the flag to trigger a re-render, we just want to store state across render cycles.
+Effect 2 uses `displayData` rather than `data` because `CrashLayer` uses `data ?? previousData` to keep the previous result visible while a refetch is in flight. Effect 2 waits for `loading` to be `false`, and after a successful fetch both hold the new result, so it zooms to the same crashes the map draws. Effect 2 also uses `useRef` for `zoomPendingRef` rather than `useState` — we don't want setting the flag to trigger a re-render, we just want to store state across render cycles.
 
 #### Where This Lives
 
@@ -4747,7 +4747,7 @@ A few principles guided the choices here:
 
 - **Contextual placement** — Loading indicators live closest to what triggered them. The filter button spins because the user just clicked it. The location label spins because the dropdowns are loading.
 - **Non-blocking** — Nothing is disabled globally. Users can still open filters, scroll the map, or click while a fetch runs.
-- **Preserve existing state** — `SET_TOTAL_COUNT` only dispatches when `loading` is false, so the previous crash count stays visible in the SummaryBar rather than flashing back to `—` during a refetch. The map likewise keeps the previous crash circles visible while new data loads.
+- **Preserve existing state** — `SET_TOTAL_COUNT` only dispatches when `loading` is false, so the previous crash count stays visible in the SummaryBar rather than flashing back to `—` during a refetch. The map likewise keeps the previous crash circles visible while new data loads, once [`previousData`](#preventing-the-flash-with-previousdata) is added in a later step.
 - **Minimal noise** — Three small additions (spinner on button, spinner in bar, spinner by label) cover all the meaningful interaction points without cluttering the UI.
 
 ---
@@ -4969,7 +4969,7 @@ The existing `Loader2` spinner and `animate-pulse` on the count text handle subs
 | Skeleton        | Initial load — no content exists yet; user doesn't know what shape the data takes |
 | Spinner + pulse | Refetch — content exists; user knows what it looks like; just indicate "updating" |
 
-Using skeletons for refetches would cause the content to disappear and reappear on every filter change, which is jarring. The existing `notifyOnNetworkStatusChange: true` + previous-data-preservation approach is already correct for that case.
+Using skeletons for refetches would cause the content to disappear and reappear on every filter change, which is jarring. The existing `notifyOnNetworkStatusChange: true` + previous-data-preservation approach is already correct for that case (for the map, that relies on [`previousData`](#preventing-the-flash-with-previousdata), added later).
 
 ---
 
@@ -5780,7 +5780,9 @@ map?.flyTo({
 })
 ```
 
-`essential: true` marks the animation as non-interruptible by `prefers-reduced-motion` accessibility settings (appropriate here since it's user-initiated). The `!savedViewportRef.current` guard is what enables crash-to-crash navigation: the first click saves the original view; subsequent clicks while a popup is open skip the save, so the restore always returns to the true original.
+**Correction (0.7.25):** leave out `essential: true`, here and in the restore below. It makes the camera animate even when the user's system asks for reduced motion. Without it, Mapbox jumps straight to the target for those users.
+
+The `!savedViewportRef.current` guard is what enables crash-to-crash navigation: the first click saves the original view; subsequent clicks while a popup is open skip the save, so the restore always returns to the true original.
 
 #### Restore on close
 
@@ -5888,7 +5890,7 @@ Using `moveend` (not `move`) means the query only fires when the user finishes i
 
 #### Preventing the Flash with `previousData`
 
-When the bbox changes, Apollo receives new query variables it hasn't seen before — a **cache miss**. For a brief moment, `data` is `undefined` while the network request is in flight. Without a fix, the component hits `if (!data) return null` and unmounts all the crash dots, causing a jarring flash.
+When the bbox changes, the query variables change and Apollo sends a new request. Crash queries now use `no-cache` ([Later Changes](#later-changes)), so this happens even for a bbox it has fetched before. For a brief moment, `data` is `undefined` while the network request is in flight. Without a fix, the component hits `if (!data) return null` and unmounts all the crash dots, causing a jarring flash.
 
 Apollo's `useQuery` returns a `previousData` field that holds the last successful result. The fix is one line:
 
@@ -6579,7 +6581,7 @@ minDate: async () => {
 },
 ```
 
-On the client side, `dataBounds: { minDate: string; maxDate: string } | null` was added to `FilterState` (initialized to `null`). A `useQuery(GET_FILTER_OPTIONS)` call in `DateFilter` dispatches `SET_DATE_BOUNDS` when the data arrives. Since Apollo caches the result, this runs once per app load.
+On the client side, `dataBounds: { minDate: string; maxDate: string } | null` was added to `FilterState` (initialized to `null`). A `useQuery(GET_FILTER_OPTIONS)` call in `DateFilter` dispatches `SET_DATE_BOUNDS` when the data arrives. Once the `merge: true` policy is in place, Apollo keeps the result cached, so this runs once per app load.
 
 #### Toast validation errors
 
@@ -7398,6 +7400,8 @@ The skip link needs a target. Add `id="map-region"` and `role="main"` to the cen
 
 `role="main"` marks this as the primary content landmark — screen readers expose landmark regions in a navigation menu, so this lets users jump directly to the map area without using the skip link.
 
+**Correction (0.7.25):** react-map-gl doesn't put `aria-label` on the page, so the label below has no effect. `MapContainer.tsx` now names the canvas through Mapbox's `locale` prop (`Map.Title`).
+
 Add `aria-label="Crash data map"` to the `<Map>` element in `MapContainer.tsx`. Mapbox renders its own `<canvas>` internally; without a label, the map is an anonymous element from the screen reader's perspective:
 
 ```tsx
@@ -7436,6 +7440,8 @@ The County and City dropdowns in `GeographicFilter.tsx` were previously unlabele
 `Label` was already imported. Clicking the label text now activates the dropdown, and screen readers announce "County, button, collapsed" — giving full context.
 
 #### Mobile Overlay Accessibility
+
+**Correction (0.7.25):** the hand-built dialogs below don't keep keyboard focus inside them. Both overlays now use the Radix dialog in `components/overlay/MobileOverlay.tsx`, which handles the name, Escape and focus.
 
 Both mobile overlays (`FilterOverlay` and `InfoOverlay`) already had `role="dialog"` and `aria-modal="true"`, but were missing three things: a dialog name, keyboard dismissal, and focus management.
 
@@ -7543,7 +7549,7 @@ The copy-report-number button in `CrashPopup.tsx` used `title="Copy report numbe
 </button>
 ```
 
-When the user copies the report number, the `aria-label` changes to "Report number copied" — screen readers will re-read the button label, announcing the confirmation. The icons are marked `aria-hidden` because the button's accessible name already comes from the label.
+When the user copies the report number, the `aria-label` changes to "Report number copied" — screen readers may re-read the button label, but not all do. **Correction (0.7.25):** a hidden `role="status"` next to the button now announces the copy too. The icons are marked `aria-hidden` because the button's accessible name already comes from the label.
 
 The remaining high- and medium-priority fixes are listed in the README changelog (2026-11-20 and 2026-11-21).
 
