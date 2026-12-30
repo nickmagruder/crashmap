@@ -27,7 +27,7 @@ const MOBILE_VIEW = { longitude: -122.336, latitude: 47.6062, zoom: 10.25 }
 const TARGET_ZOOM = 15.5
 // Mapbox names the canvas itself, so an aria-label on <Map> never reaches the page.
 const MAP_LOCALE = { 'Map.Title': 'Crash data map' }
-// Mapbox ends every resize with a `moveend`, and passes on the browser event that caused it.
+// Mapbox fires `moveend` after resizing a still map, with the event that caused it if the caller passes one.
 const RESIZE_EVENTS = ['resize', 'orientationchange']
 
 export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {

@@ -37,7 +37,7 @@ let containerResized: () => void
 
 const props = () => rendered.props as MapProps
 
-// Like Mapbox: a resize ends with `moveend`, carrying the data the caller passed in.
+// Like Mapbox with a still map: a resize ends with `moveend`, carrying the data the caller passed in.
 const resize = (eventData = {}) => props().onMoveEnd(eventData)
 const flyTo = (target: Partial<View>) => {
   view = { ...view, ...target }
