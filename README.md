@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.24
+**Version:** 0.7.31
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1114,3 +1114,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Re-sync the Change Guards Test
 
 - Re-synced the change guards test from [clankers](https://github.com/nickmagruder/clankers/tree/main/templates/change-guards), which drops a type cast (nickmagruder/clankers#294). The app is unchanged. Bumped version to 0.7.24.
+
+### 2026-12-30 — Remove the Unused Reset Action
+
+- Removed the `RESET` action from the filter reducer in `context/FilterContext.tsx`: nothing dispatched it. `tutorial.md` no longer describes it. The app behaves the same (#334). Bumped version to 0.7.31.
