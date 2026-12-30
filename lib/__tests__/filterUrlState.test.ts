@@ -22,6 +22,7 @@ function makeState(dateFilter: DateFilter): FilterState {
     totalCount: null,
     isLoading: false,
     dataBounds: null,
+    viewport: null,
   }
 }
 

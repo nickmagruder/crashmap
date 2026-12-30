@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.25
+**Version:** 0.7.32
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -69,7 +69,10 @@ Every filter is encoded in the URL, so you can **share a filtered view** just by
 
 ### Data Export
 
-Export the currently filtered crash records as a **CSV file** for use in spreadsheets or GIS tools. The filename includes the state, county and city, any custom date range, and the export date (e.g., `crashmap-washington-king-2026-12-30.csv`).
+Export the crashes the map is showing as a **CSV file** for use in spreadsheets or GIS tools. The date, mode and severity filters always apply; the area depends on **Update search as map moves**:
+
+- **Off**: crashes in the selected state, county and city. The filename includes them, any custom date range, and the export date (e.g., `crashmap-washington-king-2026-12-30.csv`).
+- **On**: crashes in the visible map area, including the small margin the map loads around it, whatever county or city is selected. The filename leaves out the state, county and city (e.g., `crashmap-2026-12-30.csv`). The button is disabled until the map has loaded and its visible area is known.
 
 ### Light / Dark Mode
 
@@ -1121,3 +1124,7 @@ This project is developed in the open. To report issues or suggest features, ple
 - Screen readers get names for the map, the side panels, the filter groups and the date picker. They hear the crash count when no panel shows it, and hear when a report number is copied.
 - The map no longer animates its camera when the system asks for reduced motion.
 - The smoke test now checks that focus follows the panels. The findings, including colour and design choices left open, are on #200. Bumped version to 0.7.25.
+
+### 2026-12-30 — CSV Export Follows the Map
+
+- With "Update search as map moves" on, the CSV export now covers the visible map area, like the map and the crash count, instead of the selected state, county and city. Its filename leaves those out, and the button is disabled until the visible area is known. The map and the export now build their query in one place, `toCrashFilter` (#331). Bumped version to 0.7.32.
