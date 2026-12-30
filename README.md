@@ -1121,3 +1121,7 @@ This project is developed in the open. To report issues or suggest features, ple
 - Screen readers get names for the map, the side panels, the filter groups and the date picker. They hear the crash count when no panel shows it, and hear when a report number is copied.
 - The map no longer animates its camera when the system asks for reduced motion.
 - The smoke test now checks that focus follows the panels. The findings, including colour and design choices left open, are on #200. Bumped version to 0.7.25.
+
+### 2026-12-30 — Tests for the Crash Popup's Focus and Escape Behaviour
+
+- Added tests that a crash popup takes focus when it opens, gives it back to the map when it closes, closes on Escape only when nothing is open on top of it, and announces a copied report number (#321). They run in jsdom, a new dev dependency; the other tests still run in plain Node. The app is unchanged.
