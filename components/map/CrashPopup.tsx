@@ -149,7 +149,7 @@ export function CrashPopup({ crash, onClose }: CrashPopupProps) {
             </span>
             <button
               onClick={() => void handleCopyReportNum(crash.colliRptNum!)}
-              aria-label="Copy report number"
+              aria-label={copied ? 'Report number copied' : 'Copy report number'}
               style={{ color: 'var(--muted-foreground)', lineHeight: 1 }}
             >
               {copied ? (
