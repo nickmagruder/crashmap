@@ -1125,3 +1125,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Tests for the Crash Popup's Focus and Escape Behaviour
 
 - Added tests that a crash popup takes focus when it opens, gives it back to the map when it closes, closes on Escape only when nothing is open on top of it, and announces a copied report number (#321). They run in jsdom, a new dev dependency; the other tests still run in plain Node. The app is unchanged. Bumped version to 0.7.26.
+
+### 2026-12-30 — Correct the Tutorial's Caching Notes
+
+- `tutorial.md` now says that Apollo caches only the filter options, that crash queries fetch again on every filter change, and that `data` is empty while they do.
