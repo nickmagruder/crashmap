@@ -33,9 +33,10 @@ below, and [`AGENTS.md`](AGENTS.md) holds the agent-facing version.
   coverage drops below `coverage.thresholds` in `vitest.config.mts`. They are
   a ratchet, not a target: the measured percentages, rounded down to whole
   numbers. When a change raises a measure past the next whole number, raise
-  its threshold in the same PR. When a change drops below one, add tests
-  instead of lowering it. If the drop is right, for example because tested
-  code was deleted, lower it only as far as needed and say why in the PR.
+  its threshold in the same PR. When a change drops below one (new code
+  without tests lowers it too), add tests instead of lowering it. If the drop
+  is right, for example because tested code was deleted, lower it only as far
+  as needed and say why in the PR.
 - **Commit messages:** imperative summary of 72 characters or fewer ("Add
   1yr date preset", not "Added…"), no trailing period, a blank line before
   the body; a body explains why when it isn't obvious; one logical change per
