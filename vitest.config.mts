@@ -10,7 +10,7 @@ export default defineConfig({
     // rounded down to whole percents. Raise them when coverage rises; don't
     // lower them to get a change through (CONTRIBUTING.md). Functions are
     // one point lower, because losing a single covered one would fail them
-    // otherwise: 56% needs all 143 functions that CI covers (local Windows
+    // otherwise: 56% needs all 144 functions that CI covers (local Windows
     // runs cover one or two more statements and functions, cause unknown).
     coverage: {
       provider: 'v8',
@@ -22,7 +22,7 @@ export default defineConfig({
         'lib/**/*.{ts,tsx}',
       ],
       exclude: ['**/__tests__/**', '**/__generated__/**', 'lib/generated/**', 'components/ui/**'],
-      thresholds: { statements: 61, branches: 56, functions: 55, lines: 62 },
+      thresholds: { statements: 61, branches: 57, functions: 55, lines: 62 },
     },
   },
   resolve: {

@@ -1175,4 +1175,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-30 — No CSV Export Without Dates
 
-- The CSV export button is now disabled when no dates are selected, or while a date preset is waiting for the dataset's date range to load. The map shows no crashes then, but the export used to download every date. The map and the button now share one check, `skipsCrashQuery` (#338). Bumped version to 0.7.35.
+- The CSV export button is now disabled when no dates are selected, or while a date preset is waiting for the dataset's date range to load. The map shows no crashes then, but the export used to download every date. The map and the button now share one check, `skipsCrashQuery` (#338). The branch coverage threshold goes up to 57%. Bumped version to 0.7.35.
