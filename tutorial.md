@@ -998,8 +998,8 @@ All four queries share the same filter logic. Rather than repeating it, we extra
 - `mode`, `state`, `county`, `city` → simple equality filters on the mapped Prisma field names
 - `year` → shortcut that sets `crashDate >= Jan 1` and `crashDate <= Dec 31` of that year
 - `dateFrom` / `dateTo` → direct date range on `crashDate`
-- `bbox` → latitude/longitude range filters (hits the indexed columns)
-- `severity` (array of bucket names) → expands to raw DB values and filters with `IN`
+- `bbox` → latitude/longitude range filters
+- `severity` (array of bucket names) → expands to raw DB values and filters with `IN`; an empty array matches nothing
 - `includeNoInjury: false` (default) → excludes the `None` bucket raw values with `NOT IN`
 
 #### Query resolvers
@@ -1328,7 +1328,7 @@ No error is thrown — the cap is transparent. This is appropriate for a public 
 
 For the CrashMap use case, the map loads the full filtered dataset client-side so Mapbox can render and filter it. With a few thousand rows at launch and a ceiling of 40,000, a single request at full scale fits comfortably within the cap.
 
-> **Note:** The initial implementation set this cap at 5,000. It was raised to 40,000 in Phase 5 to match the display limit imposed by a Sonner warning toast shown to users when results exceed that threshold.
+> **Note:** The initial implementation set this cap at 5,000. It was raised to 40,000 in Phase 6 Step 16 to match the display limit imposed by a Sonner warning toast shown to users when results exceed that threshold.
 
 ---
 
@@ -1576,9 +1576,9 @@ steps:
     run: npm run build
 ```
 
-> **Note:** The Build step will gain a `SENTRY_AUTH_TOKEN` env variable when Sentry is added in Phase 5 — leave it out for now. The `deploy` and `lighthouse` jobs added in later phases also don't belong here yet.
+> **Note:** The Build step will gain a `SENTRY_AUTH_TOKEN` env variable when Sentry is added in Phase 6 Step 4 — leave it out for now. The `deploy` and `lighthouse` jobs added in later phases also don't belong here yet.
 
-**Deliverables for Phase 2:** Fully tested GraphQL API — all queries verified via `executeOperation()`, type-safe via codegen, depth-limited, rate-limited, and continuously validated by CI on every push.
+**Deliverables for Phase 2:** Fully tested GraphQL API — all queries verified via `executeOperation()`, type-safe via codegen, depth-limited, and continuously validated by CI on every push.
 
 ---
 
@@ -1734,9 +1734,9 @@ services:
 `sync: false` on env vars means they are declared here for documentation purposes but must be set manually in the Render dashboard — they are never committed to the repo.
 
 - **`branch: main`** — Render deploys from the `main` branch only; other branches do not trigger production deploys.
-- **`autoDeploy: false`** — disables Render's built-in auto-deploy on push. We trigger deploys from GitHub Actions after CI passes instead (configured in Step 10 of Phase 2). This prevents a broken commit from reaching production even if it passes Render's checks.
+- **`autoDeploy: false`** — disables Render's built-in auto-deploy on push. We trigger deploys from GitHub Actions after CI passes instead (configured in Phase 5 Step 12). This prevents a broken commit from reaching production even if it passes Render's checks.
 
-> **Phase 5 additions:** In Phase 5, a `crashmap-staging` service (tracking the `staging` branch with `autoDeploy: true`) and a `healthCheckPath: /api/health` field are added to both services. These are left out here to keep the initial deployment simple.
+> **Later additions:** Phase 5 Step 12 adds a `crashmap-staging` service (tracking the `staging` branch with `autoDeploy: true`), and Phase 6 Step 5 adds `healthCheckPath: /api/health` to both services. These are left out here to keep the initial deployment simple.
 
 The build command has three parts:
 
@@ -1763,7 +1763,7 @@ NEXT_PUBLIC_APP_URL="https://crashmap.io"
 
 > **Why `?sslmode=require`?** Render's PostgreSQL requires SSL connections. Without it, Prisma will refuse to connect in production. For local dev, include it in `.env` as well — Render's external connection string already includes SSL.
 >
-> **Why `NEXT_PUBLIC_APP_URL`?** Nothing reads it yet: the browser client uses a relative URL. A server-side Apollo Client would need it, because server-side `fetch` has no concept of a relative origin. See Step 1.
+> **`NEXT_PUBLIC_APP_URL` is optional.** Nothing reads it: the browser client uses a relative URL. You can leave it out here and in the later steps that list it.
 
 #### Verify the build locally
 
@@ -2656,7 +2656,7 @@ The Sun icon has `dark:hidden` (visible in light mode, hidden in dark). The Moon
 
 Two implementation details worth noting:
 
-- **`className` prop** — forwarded to the `Button` so callers can pass additional Tailwind classes (e.g., dark-mode border overrides like `dark:bg-zinc-900 dark:border-zinc-700`). This becomes useful in Phase 5 when buttons throughout `AppShell` receive consistent dark-mode styling.
+- **`className` prop** — forwarded to the `Button` so callers can pass additional Tailwind classes (e.g., dark-mode border overrides like `dark:bg-zinc-900 dark:border-zinc-700`). This becomes useful in Phase 6 Step 7, when buttons throughout `AppShell` receive consistent dark-mode styling.
 - **`suppressHydrationWarning`** — extensions like Dark Reader inject inline style attributes onto SVG icons, causing React hydration mismatches. Adding `suppressHydrationWarning` to the `<svg>` (which Lucide renders) tells React to skip the attribute check for that element.
 
 #### Wire `ThemeToggle` into `AppShell`
@@ -2749,7 +2749,7 @@ npm test        # all tests still pass
 
 ## Phase 3 (continued): Interactive Map with Data
 
-### Step: Add the GeoJSON Data Layer
+### Step 13: Add the GeoJSON Data Layer
 
 At this point the map renders a beautiful basemap but no crash data. The next step fetches crashes from our GraphQL API and renders them as circle points on the map.
 
@@ -2953,7 +2953,7 @@ The key diagnostic clue: CI (running on Linux) only failed on the one file with 
 
 ---
 
-## Step N: Style Crash Circles by Severity and Zoom
+### Step 14: Style Crash Circles by Severity and Zoom
 
 Raw circles on the map are a good start, but all crashes looking identical makes the data hard to read at a glance. The goal is a visual hierarchy where the most serious crashes — fatalities — are the most prominent, and severity diminishes visually as you move down the scale.
 
@@ -2968,7 +2968,7 @@ The design spec:
 
 All sizes also scale with zoom so circles stay legible at the state overview level and don't overwhelm the map at street level.
 
-### Mapbox Expression Language
+#### Mapbox Expression Language
 
 Mapbox GL JS uses a declarative **expression language** to drive data-driven styling. Instead of writing JavaScript that loops over features, you write JSON expressions that Mapbox evaluates per-feature on the GPU. This is what makes it fast enough to style thousands of circles in real time.
 
@@ -2977,7 +2977,7 @@ Two expressions you'll use here:
 - **`filter`** — a boolean expression that restricts which features a layer renders
 - **`interpolate`** — smoothly scale a value (like radius) as another value (like zoom level) changes
 
-### Four Layers for Correct Z-Ordering
+#### Four Layers for Correct Z-Ordering
 
 A naive approach would use a single layer with `match` expressions to set color/opacity/size per severity. That works visually, but there's a problem: **Mapbox renders all features in a layer in data order** — so a None dot that happens to come after a Death dot in the GeoJSON array will paint on top of it.
 
@@ -3007,7 +3007,7 @@ const deathLayer: LayerProps = {
 
 With severity isolated to one layer, `circle-color` and `circle-opacity` become static values — no `match` expression needed.
 
-### Zoom-Scaled Radius with `interpolate`
+#### Zoom-Scaled Radius with `interpolate`
 
 The radius scales with zoom using `interpolate`. The stops are intentionally exaggerated to maximize legibility at the extremes — very small dots when viewing the whole state (no visual clutter), large dots when on the street (easy to click):
 
@@ -3019,7 +3019,7 @@ The radius scales with zoom using `interpolate`. The stops are intentionally exa
 
 Between stops, Mapbox linearly interpolates the radius automatically.
 
-### Putting It Together in `CrashLayer`
+#### Putting It Together in `CrashLayer`
 
 All four layers share the same `<Source>` — they all filter from the same GeoJSON dataset:
 
@@ -3034,17 +3034,17 @@ All four layers share the same `<Source>` — they all filter from the same GeoJ
 
 The `severity` value in each feature's `properties` is the bucketed display value — the same `rawToBucket()` mapping applied by the GraphQL resolver, stored in the feature so Mapbox can use it without another round-trip.
 
-### Result
+#### Result
 
 At the state zoom level, only the largest clusters of dark-red Death circles are visible. Zooming into a city reveals the full spectrum — red fatalities, orange serious injuries, yellow minor ones. The visual hierarchy lets users immediately identify hotspots without reading any labels. And because Death is its own topmost layer, a fatal crash at the same location as a minor injury will always be visible.
 
 ---
 
-## Step N: Crash Detail Popup
+### Step 15: Crash Detail Popup
 
 With circles on the map, the next step is making them interactive. Clicking a circle should open a popup showing details about that crash: date, time, injury type, mode, location, and a link to the official collision report.
 
-### How react-map-gl Layer Clicks Work
+#### How react-map-gl Layer Clicks Work
 
 Mapbox GL JS handles click events at the map level, not the element level. To get feature data when a circle is clicked, you need to tell react-map-gl which layers are "interactive" (i.e., participate in click hit-testing):
 
@@ -3057,7 +3057,7 @@ Mapbox GL JS handles click events at the map level, not the element level. To ge
 
 With `interactiveLayerIds` set, the `onClick` handler receives an event whose `features` array contains any GeoJSON features from those layers that were under the click point. Without it, `e.features` is always empty.
 
-### Adding a Raw Injury Type Field to GraphQL
+#### Adding a Raw Injury Type Field to GraphQL
 
 The existing `severity` field returns a display bucket ("Death", "Major Injury", etc.). For the popup, we also want the raw `MostSevereInjuryType` value from the database ("Dead at Scene", "Suspected Serious Injury", etc.).
 
@@ -3081,7 +3081,7 @@ Because the generated types file is committed (and not regenerated automatically
 
 The popup uses `injuryType` as the label and `severity` for the color dot — giving users the precise raw value while still providing the visual color hierarchy.
 
-### Cursor Management with `useMap`
+#### Cursor Management with `useMap`
 
 The cursor should change to a pointer when hovering a crash circle. Since cursor state lives on the Mapbox canvas element, not a DOM element, you attach raw Mapbox event listeners via the `useMap` hook inside `CrashLayer`:
 
@@ -3114,7 +3114,7 @@ useEffect(() => {
 
 `useMap().current` gives you the `MapRef` of the enclosing `<Map>` component. The cleanup function is important — it removes the listeners when the component unmounts or when `map` changes.
 
-### The Click Handler
+#### The Click Handler
 
 In `MapContainer`, hold the selected crash in state:
 
@@ -3139,7 +3139,7 @@ const handleMapClick = useCallback((e) => {
 
 GeoJSON feature `properties` are serialized to plain values when stored — you need to cast them back to the correct types. Note that `involvedPersons` is a number in the Prisma model but comes back as `string | number | null` from GeoJSON properties depending on the runtime.
 
-### Rendering the Popup
+#### Rendering the Popup
 
 `Popup` from `react-map-gl/mapbox` is rendered as a child of `<Map>` — it knows to position itself in map coordinates:
 
@@ -3166,7 +3166,7 @@ GeoJSON feature `properties` are serialized to plain values when stored — you 
 
 `anchor="bottom"` positions the popup above the clicked point with the tail pointing down. `closeOnClick={false}` prevents accidental closure when the user clicks inside the popup (e.g., to copy the report number or follow the link). Clicking anywhere else on the map triggers `onClick` with an empty `features` array, which closes the popup via the handler.
 
-### Pitfall: `MapLayerMouseEvent` Is Not Exported from `react-map-gl/mapbox`
+#### Pitfall: `MapLayerMouseEvent` Is Not Exported from `react-map-gl/mapbox`
 
 You might reach for `MapLayerMouseEvent` to type the `onClick` handler — it's the correct type (it has the `features` property). But it's not exported from `react-map-gl/mapbox`, and importing it from `mapbox-gl` directly marks it as deprecated.
 
@@ -3180,15 +3180,15 @@ This is verbose but accurate and doesn't require any external type imports.
 
 ---
 
-## Step N: Filter State Context
+### Step 16: Filter State Context
 
 Filters are the core of CrashMap's UX — every UI control (mode toggle, severity checkboxes, date picker, geographic dropdowns) needs to read and write the same shared filter state, and every data fetch needs to consume it. This calls for a single shared state layer before building any filter UI.
 
-### Why `useReducer` Instead of Multiple `useState` Calls
+#### Why `useReducer` Instead of Multiple `useState` Calls
 
 With seven or more filter dimensions that interact with each other (selecting a state should reset county and city; severity and no-injury are interdependent), managing separate `useState` calls would scatter logic across components and make cascading resets easy to forget. `useReducer` centralizes all state transitions in one place with an explicit action vocabulary — and the reducer can be tested in isolation.
 
-### Defining the State Shape
+#### Defining the State Shape
 
 The full filter state lives in a single typed interface:
 
@@ -3207,7 +3207,7 @@ export interface FilterState {
 
 `totalCount` is stored here — even though it's query result data, not a user preference — because it needs to flow from `CrashLayer` (which owns the query) to `AppShell` (which renders `SummaryBar`) without prop drilling through the map container.
 
-### Actions and Cascading Resets
+#### Actions and Cascading Resets
 
 Each filter dimension gets its own action type. The key insight for cascading dropdowns is that the reducer — not the UI component — is responsible for the reset:
 
@@ -3223,7 +3223,7 @@ case 'SET_COUNTY':
 
 The UI fires `SET_STATE` and the downstream dropdowns are reset without the component knowing about them.
 
-### The `toCrashFilter` Helper
+#### The `toCrashFilter` Helper
 
 Converting `FilterState` to the GraphQL `CrashFilter` input object is non-trivial: `includeNoInjury` needs to merge with `severity`, and the `dateFilter` discriminated union needs unpacking. A pure helper function handles this so it can be called anywhere and tested independently:
 
@@ -3251,7 +3251,7 @@ export function toCrashFilter(filterState: FilterState): CrashFilterInput {
 }
 ```
 
-### The `getActiveFilterLabels` Helper
+#### The `getActiveFilterLabels` Helper
 
 The `SummaryBar` shows badge chips for each active (non-default) filter. A pure helper derives these from the state:
 
@@ -3268,7 +3268,7 @@ export function getActiveFilterLabels(filterState: FilterState): string[] {
 }
 ```
 
-### Wiring It Together
+#### Wiring It Together
 
 **`app/layout.tsx`** — wrap children inside `ApolloProvider`:
 
@@ -3306,11 +3306,11 @@ With this plumbing in place, every filter control only needs to call `dispatch` 
 
 ---
 
-## Step N+1: Mapbox Popup Dark Mode
+### Step 17: Mapbox Popup Dark Mode
 
 The crash detail popup looks fine in light mode but stays white in dark mode. There are two separate issues with different root causes.
 
-### Issue 1: The Popup Container Background
+#### Issue 1: The Popup Container Background
 
 Mapbox GL JS creates and owns the popup container element (`.mapboxgl-popup-content`) — it's appended to the map's DOM container by the library, not by React. Its default stylesheet sets:
 
@@ -3342,7 +3342,7 @@ The natural fix is a global CSS override targeting `.dark .mapboxgl-popup-conten
 
 This uses the shadcn/ui CSS variables (`--card`, `--card-foreground`) already defined on `:root` and `.dark`.
 
-### Issue 2: Muted Text Inside the Popup Doesn't Update
+#### Issue 2: Muted Text Inside the Popup Doesn't Update
 
 The popup content uses muted text for secondary info (time, location, report number). The Tailwind class `text-muted-foreground` doesn't respond to theme changes here.
 
@@ -3691,7 +3691,7 @@ export const PRESET_LABELS: Record<DatePreset, string> = {
 
 #### Loading Data Bounds
 
-Before the preset buttons can show meaningful date ranges, `DateFilter` needs to know the actual min/max dates in the database. We reuse the existing `GET_FILTER_OPTIONS` query — but now we also select `minDate` and `maxDate` fields that were added to `FilterOptions` in Phase 2:
+Before the preset buttons can show meaningful date ranges, `DateFilter` needs to know the actual min/max dates in the database. We reuse the existing `GET_FILTER_OPTIONS` query — but now we also select `minDate` and `maxDate` fields that are added to `FilterOptions` in Phase 6 Step 9:
 
 ```ts
 // lib/graphql/queries.ts — updated type
@@ -3729,6 +3729,8 @@ useEffect(() => {
   }
 }, [boundsData, dispatch])
 ```
+
+> **Later change:** this query now runs in `AppShell`, so the map doesn't wait for the filter panel to load.
 
 `dataBounds` in `FilterContext` is `null` until this resolves. `CrashLayer` skips the GraphQL query when `dateFilter.type === 'preset'` and `dataBounds === null` to avoid an unbounded initial query before we know the data range.
 
@@ -4697,6 +4699,8 @@ The filter button in the top-right corner is the most contextually appropriate p
 
 This applies to both the desktop sidebar button and the mobile overlay button. The button itself stays clickable during loading — no `disabled` state — so users can still open the filter panel while a fetch runs.
 
+> **Later change:** the spinner and the crash count have since left the SummaryBar. `MapLoadingOverlay.tsx` shows loading over the map, and the count is at the top of the filter panel. That also applies to the crash-count skeleton in Step 5.
+
 #### SummaryBar Spinner
 
 The SummaryBar at the bottom of the screen shows the crash count. We add an explicit spinner icon to the left of the count while loading, alongside the existing pulse:
@@ -4930,7 +4934,7 @@ if (optionsLoading) {
 }
 ```
 
-`h-9` matches shadcn's default `<SelectTrigger>` height, so the skeleton has the same footprint as the dropdowns it's replacing. Three stacked skeletons map to State, County, and City. Once `optionsLoading` flips to false, the component renders the real dropdowns as before.
+`h-9` matches shadcn's default `<SelectTrigger>` height, so the skeleton has the same footprint as the dropdowns it's replacing. Three stacked skeletons map to State, County, and City (two now, since the State selector was removed). Once `optionsLoading` flips to false, the component renders the real dropdowns as before.
 
 #### Skeleton for the crash count
 
@@ -5290,6 +5294,8 @@ const handleCopyReportNum = useCallback((num: string) => {
 }, [])
 ```
 
+> **Later change:** `CrashPopup.tsx` now calls `copyText()` from `lib/clipboard.ts` instead of `navigator.clipboard` directly.
+
 A few notes:
 
 - **`useCallback` with empty deps** — `handleCopyReportNum` never changes; wrapping it avoids re-creating the function on every render
@@ -5425,7 +5431,7 @@ export const GET_CRASHES_EXPORT = gql`
 `
 ```
 
-Using a separate query document means Apollo caches map data and export data independently — switching filters invalidates both caches correctly, and clicking Export twice with the same filters reuses the cached result without a new network request.
+Using a separate query document keeps the export's extra fields out of the map query. The export now uses `fetchPolicy: 'no-cache'`, so each click fetches fresh rows, with a limit of 40,000 instead of the 5,000 below.
 
 #### The ExportButton component
 
@@ -5636,6 +5642,8 @@ if (filterState.dateFilter.type === 'year') {
 if (!filterState.city && filterState.county) labels.push(filterState.county)
 if (filterState.city) labels.push(filterState.city)
 ```
+
+> **Later change:** county and city became independent filters (Step 11), so both badges now show. Labels are now objects (`{ icon, text, srText }`) so screen readers get words for the emoji.
 
 #### Crash count moved to filter panels
 
@@ -5902,7 +5910,7 @@ Previously, selecting a county would clear the city selection, and the city drop
 
 #### Removing the State Selector
 
-Since all data is from Washington, the State selector was removed from the Location filter UI. `state: 'Washington'` remains hardcoded in `toCrashFilter()` so the GraphQL query still filters by state for index efficiency, but users never see or interact with it.
+Since all data is from Washington, the State selector was removed from the Location filter UI. `state: 'Washington'` stays as the default in `initialState`, and `toCrashFilter()` passes it through, so the GraphQL query still filters by state, but users never see or interact with it.
 
 ---
 
@@ -6369,6 +6377,8 @@ export function GET() {
 
 `force-dynamic` tells Next.js not to statically cache this route. Without it, the build would pre-render the response and every request would receive the cached output — defeating the purpose of a live health check.
 
+> **Later change:** the route also returns the deployed commit (`RENDER_GIT_COMMIT`) and sends `Cache-Control: no-store`, so CI can wait for the new build before testing it.
+
 #### Declare it in render.yaml
 
 Add `healthCheckPath: /api/health` to both services:
@@ -6696,6 +6706,8 @@ Rather than a transient toast, render a conditional banner absolutely positioned
 
 `pointer-events-none` ensures the banner doesn't block map interactions.
 
+> **Later change:** this banner is now a persistent Sonner `toast.warning`, with a second one for when no severities are selected.
+
 ---
 
 ### Step 11: Date Filter — Named Preset Buttons
@@ -6822,7 +6834,7 @@ const { data, previousData } = useQuery(GET_CRASHES, { skip: skipQuery, ... })
 const displayData = skipQuery ? undefined : (data ?? previousData)
 ```
 
-This prevents the map from firing an unbounded query on initial render before the filter options query returns. In practice, `dataBounds` resolves quickly since `GET_FILTER_OPTIONS` is already fetched on app load for the cascading dropdowns.
+This prevents the map from firing an unbounded query on initial render before the filter options query returns. In practice, `dataBounds` resolves quickly since `GET_FILTER_OPTIONS` is fetched on app load.
 
 #### Part 4: Update `DateFilter.tsx`
 
@@ -7091,7 +7103,7 @@ The design philosophy:
 
 - **Stateless** — output is a portable `.sql` file; no DB connection in the pipeline
 - **Server-side fetching** — the backend calls WSDOT directly; no browser copy-paste
-- **Non-destructive** — all inserts use `ON CONFLICT DO NOTHING`; re-importing is always safe
+- **Non-destructive** — all inserts use `ON CONFLICT DO NOTHING`; re-importing is always safe (this later became a guarded upsert that picks up WSDOT's corrections; see `data-pipeline.md`)
 - **Minimal dependencies** — SQL generation uses only Python's standard library; only `requests` is added
 
 The full flow:
@@ -7338,7 +7350,7 @@ Then open CrashMap and confirm:
 
 ### What We Have
 
-At the end of Phase 8, CrashMap has a complete data ingestion pipeline:
+At the end of Phase 7, CrashMap has a complete data ingestion pipeline:
 
 - A Flask + React/Vite app ([esri-exporter](https://github.com/nickmagruder/esri-exporter)) that calls the WSDOT API directly, converts the double-encoded JSON response to batched SQL, and streams a `.sql` file download — no database credentials in the pipeline
 - A clean 16-column `crashdata` schema with the unused `CrashStatePlaneX/Y` columns removed
@@ -7533,13 +7545,7 @@ The copy-report-number button in `CrashPopup.tsx` used `title="Copy report numbe
 
 When the user copies the report number, the `aria-label` changes to "Report number copied" — screen readers will re-read the button label, announcing the confirmation. The icons are marked `aria-hidden` because the button's accessible name already comes from the label.
 
-### Step 2: High-Priority Fixes
-
-### Step 3: Medium-Priority Fixes
-
-### Step 4: Verification
-
-### Summary
+The remaining high- and medium-priority fixes are listed in the README changelog (2026-11-20 and 2026-11-21).
 
 ---
 
@@ -7565,7 +7571,7 @@ ESLint 10, `graphql` 17 and TypeScript 7 were deferred until the rest of the eco
 - **Node 20 → 24.** Earlier chapters set `node-version: 20` in CI and `nodeVersion: 20` in `render.yaml`. Both are now 24, and Render reads the version from `.nvmrc`.
 - **`vitest.config.ts` → `vitest.config.mts`.** Vitest started warning that the config is ESM loaded as CommonJS. Renaming it to `.mts` and using `import.meta.dirname` instead of `__dirname` fixes that.
 - **`react-day-picker` → `@daypicker/react`.** DayPicker 10 publishes under a new package name. The shadcn `Calendar` needs one class-name key renamed (`table` → `month_grid`), and its nav row needs `pointer-events-none` so the month/year dropdowns underneath stay clickable. The v9 first-click quirk described in Phase 4 still applies.
-- **Sentry `tunnelRoute` → managed tunnel.** The Phase 5 setup used `tunnelRoute: "/monitoring"` in `withSentryConfig`, which Next.js serves as an external rewrite. After the Next.js upgrade, that rewrite proxy logged a `MaxListenersExceededWarning` on every browser Sentry event. Sentry 11 replaces it: the browser sets `tunnel: '/monitoring'`, and the server and edge configs add `serveTunnelIntegration({ path: '/monitoring' })`, so the server SDK answers tunnel requests itself.
+- **Sentry `tunnelRoute` → managed tunnel.** The Phase 6 setup used `tunnelRoute: "/monitoring"` in `withSentryConfig`, which Next.js serves as an external rewrite. After the Next.js upgrade, that rewrite proxy logged a `MaxListenersExceededWarning` on every browser Sentry event. Sentry 11 replaces it: the browser sets `tunnel: '/monitoring'`, and the server and edge configs add `serveTunnelIntegration({ path: '/monitoring' })`, so the server SDK answers tunnel requests itself.
 - **Sentry `sendDefaultPii`/`enableLogs` → `dataCollection`.** Sentry 11 collects everything unless told otherwise, so `lib/sentryConfig.ts` now defines one explicit `dataCollection` shared by all three `Sentry.init` calls: no IP addresses, cookies, headers or request bodies. `enableLogs` is gone; `consoleLoggingIntegration` alone sends logs.
 
 ### Step 3: Clean Up the Error Noise
@@ -7628,6 +7634,20 @@ Because `DEFAULT_DATE_PRESET` is a single constant, making `1y` the default was 
 ### Summary
 
 The map opens on a full year of current data again, and the default no longer depends on the import schedule lining up with the calendar.
+
+---
+
+## Later Changes
+
+These came after the steps above and have no chapter of their own. The [README changelog](README.md#changelog) has the details.
+
+- **CI:** knip, the change guards and a version check run on every pull request. After a deploy, CI waits for the new build, then runs Lighthouse and the Playwright tests in `smoke/`.
+- **Dependencies:** Dependabot opens the update pull requests.
+- **Sentry:** events are split by environment, and health checks aren't traced.
+- **Map:** the default desktop view is now Seattle, like mobile (Phase 3 Step 11), and a loading overlay covers the map while a query runs.
+- **Filters:** a toast appears when no crashes match, and unchecking every severity shows none.
+- **Apollo:** the cache setup from Phase 3 Step 1 moved to `makeApolloCache()` in `lib/apollo-cache.ts`, which merges `filterOptions` results. Crash queries skip the cache.
+- **Mobile:** the filter and info panels load only when needed.
 
 ---
 

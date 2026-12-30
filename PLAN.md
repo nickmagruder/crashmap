@@ -147,9 +147,9 @@ From 2026-11-18, [GitHub issues](https://github.com/nickmagruder/crashmap/issues
 - [x] Link to Google Street View for location — "Open Street View" link at the bottom of the crash popup opens `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint={lat},{lng}` in a new tab; copy-to-clipboard button (Lucide `Copy`/`Check` icons, 2s confirmation) sits inline next to the report number
 - [x] copy report # and/or autofill report #
 - [x] Show a warning toast when the filters match zero crashes (#255), e.g. a county and a city that don't overlap; it keeps its current state while loading and is suppressed on errors, in "Update search as map moves" mode and when the no-dates or no-severity toast already explains the empty map. Verified on crashmap.io on 2026-12-06, with production at `9c59196` (which includes `20427de`), desktop and a Pixel 7 profile: King + Spokane shows it (0 crashes), King alone clears it (1,203), and unchecking every severity shows only the no-severity toast; CI passed, Sentry had no unresolved issues, and Render logged no app errors from the release (two "Server Reference ID" errors on 2026-12-06 came from a scanner probing `/.env` and `/.git/config`)
-- [ ] Accessibility audit (WCAG 2.1 AA): #198, #199, #200
+- [ ] Accessibility audit (WCAG 2.1 AA): #198 and #199 done, #200 open
 - [ ] Develop and implement SEO strategy: #201
-- [ ] **Stretch goal: Dashboard charts** (#210; see Section 11) — add Recharts/D3 visualizations for severity, mode, time trends, and geographic breakdowns
+- [ ] **Stretch goal: Dashboard charts** (#210; see `ARCHITECTURE.md` §10) — add Recharts/D3 visualizations for severity, mode, time trends, and geographic breakdowns
       Add comparative analysis features (year-over-year, area comparison)
 - [ ] **Stretch goal: Tour modes** (#211):
       Statewide, highlight dangerous streets and success stories.
@@ -168,7 +168,7 @@ From 2026-11-18, [GitHub issues](https://github.com/nickmagruder/crashmap/issues
 
 ## Bugs
 
-- [x] **Apollo InMemoryCache merge warning** (#272, reopened 2026-12-06, fixed 2026-12-14) — extracted shared `makeApolloCache()` in `lib/apollo-cache.ts` (used by both `app/apollo-provider.tsx` and `lib/apollo-client.ts`) with `Query.fields.filterOptions: { merge: true }`. Verified with `lib/__tests__/apollo-cache.test.ts` and Playwright against the local dev server (`/`, `/?county=King`, `/?county=King&city=Spokane`, and county/city dropdown switches): 0 "Cache data may be lost" or "stopped refetching" warnings, and county (39) and city (222) dropdowns populate and update cleanly.
+- [x] **Apollo InMemoryCache merge warning** (#272, reopened 2026-12-06, fixed 2026-12-14) — extracted shared `makeApolloCache()` in `lib/apollo-cache.ts` (used by both `app/apollo-provider.tsx` and `lib/apollo-client.ts`, since deleted in #243) with `Query.fields.filterOptions: { merge: true }`. Verified with `lib/__tests__/apollo-cache.test.ts` and Playwright against the local dev server (`/`, `/?county=King`, `/?county=King&city=Spokane`, and county/city dropdown switches): 0 "Cache data may be lost" or "stopped refetching" warnings, and county (39) and city (222) dropdowns populate and update cleanly.
 - [x] **Sidebar SheetContent missing `Description`** — resolved: `Sidebar.tsx` no longer uses `SheetContent` (the Sheet variant was removed in favor of a simple flex-column panel).
 - **Mapbox telemetry blocked by ad blockers** (won't fix; in `AGENTS.md` Gotchas) — `POST https://events.mapbox.com/events/v2` is blocked (`ERR_BLOCKED_BY_CLIENT`) by uBlock Origin and similar extensions. This is not a real bug — the request is Mapbox's optional usage telemetry and the map functions correctly without it. **Not worth fixing.** Document for future reference so it isn't investigated again.
 - [ ] **Dark Reader hydration mismatches on color spans** (#207) — fixed 2026-11-29, awaiting a check with Dark Reader on: `suppressHydrationWarning` added to the severity and map-key color dots, the icons listed below, and every other Lucide icon rendered on first load (AppShell controls, `Sidebar`/overlay close buttons, `DateFilter`, `ExportButton`, `GeographicFilter`, checkbox tick, select chevron) (not re-checked with Dark Reader installed; the test browsers have no extensions). Original note: Dark Reader injects `data-darkreader-inline-bgcolor` + CSS custom properties onto elements with inline `backgroundColor` styles (severity filter dots, map key dots). Also injects `data-darkreader-inline-stroke` onto Lucide SVG icons that don't yet have `suppressHydrationWarning`. Error disappears when Dark Reader is disabled. Fix: add `suppressHydrationWarning` to color dot `<span>` elements in `InfoPanelContent.tsx` and `SeverityFilter.tsx`, and to any Lucide icon SVGs in the affected tree (`X` in `InfoSidePanel.tsx`; `ExternalLink` icons in `InfoPanelContent.tsx`).
@@ -410,7 +410,7 @@ checks passed. The backup was dropped after validation.
 
 Tracked in #206.
 
-- [ ] Each month, re-fetch a rolling 12 months with the upsert (catches late reports and revisions); update `data-pipeline.md`'s Full Import Checklist to say so
+- [ ] Each month, re-fetch a rolling 12 months with the upsert (catches late reports and revisions); `data-pipeline.md`'s Full Import Checklist describes this
 - [ ] Optional: a monthly reminder, or later a scheduled job that runs the refresh
 
 ---
