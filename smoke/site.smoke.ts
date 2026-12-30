@@ -66,6 +66,65 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
   await expectPageNotToScroll(page, 'the filter overlay open')
 })
 
+// Vitest runs without a DOM by default, so the panels' focus is checked here.
+test('keyboard focus follows the panels', async ({ page, isMobile }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
+  const openFilters = page.getByRole('button', { name: 'Open filters' })
+  const closeFilters = page.getByRole('button', { name: 'Close filters' })
+
+  if (!isMobile) {
+    await closeFilters.press('Enter')
+    await expect(openFilters).toBeFocused()
+    await openFilters.press('Enter')
+    await expect(closeFilters).toBeFocused()
+
+    const infoPanel = page.getByRole('complementary', { name: 'CrashMap' })
+    const openAbout = page.getByRole('button', { name: 'Open about panel' })
+    await infoPanel.getByRole('button', { name: 'Close' }).press('Enter')
+    await expect(openAbout).toBeFocused()
+    await openAbout.press('Enter')
+    await expect(infoPanel.getByRole('button', { name: 'Close' })).toBeFocused()
+    await infoPanel.getByRole('button', { name: 'Support this App' }).press('Enter')
+    await expect(page.getByRole('group', { name: 'Support this app' })).toBeFocused()
+    return
+  }
+
+  await openFilters.press('Enter')
+  // The overlay's code loads on first use.
+  await expect(closeFilters).toBeFocused({ timeout: 15_000 })
+  // Shift+Tab from the first control wraps to the end of the overlay, not to the page behind it.
+  await page.keyboard.press('Shift+Tab')
+  const dialog = page.getByRole('dialog', { name: 'Filters' })
+  await expect(dialog.locator(':focus')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(openFilters).toBeFocused()
+})
+
+test('widening the window closes an open mobile overlay for good', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'The overlays are mobile only')
+  await page.goto('/')
+  await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
+  const { width, height } = page.viewportSize()!
+  const dialog = page.getByRole('dialog')
+
+  for (const name of ['Open filters', 'Open about']) {
+    const opener = page.getByRole('button', { name, exact: true })
+    await opener.press('Enter')
+    await expect(dialog).toBeVisible({ timeout: 15_000 })
+
+    await page.setViewportSize({ width: 1000, height })
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('#map-region')).toBeFocused()
+
+    await page.setViewportSize({ width, height })
+    await expect(page.getByRole('heading', { name: 'Filters' })).toHaveCount(0)
+    await expect(opener).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+  }
+})
+
 test('the GraphQL API answers a filter-options query', async ({ request }) => {
   const res = await request.post('/api/graphql', {
     data: { query: '{ filterOptions { states minDate maxDate } }' },

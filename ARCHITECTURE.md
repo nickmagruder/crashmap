@@ -8,11 +8,9 @@
 
 1. **Keep it simple.** A three-tier monolithic deployment — single Next.js app serving both the React frontend and GraphQL API, backed by one PostgreSQL table. No microservices, no Redis, no DataLoader, no complex auth. Add complexity only when measurements justify it.
 2. **PostGIS** for spatial queries — essential for mapping crash locations, and it handles your scale trivially.
-3. **Mapbox GL JS** with severity-based color/opacity gradient (dark red → orange → yellow → pale green) makes crash severity instantly readable, with subtle stroke differentiation for bicyclist vs. pedestrian.
-4. **Apollo Client's InMemoryCache** is your only caching layer — it's sufficient for low-traffic apps.
+3. **Mapbox GL JS** with severity-based color/opacity gradient (dark red → orange → yellow → pale green) makes crash severity instantly readable. Mode is a filter, not a visual distinction on the map.
+4. **No server-side cache.** Apollo Client's InMemoryCache holds only the filter options; crash and export queries use `fetchPolicy: 'no-cache'`, because normalizing tens of thousands of records blocked the main thread.
 5. **`prisma db pull`** to map your existing schema rather than migrating from scratch — work with the table you have.
-
-Start with Phase 1, verify PostGIS works on your Render database, validate the Prisma model against your real data, and build from there.
 
 ## 1. Overall Architecture
 
@@ -47,8 +45,8 @@ CrashMap follows a **classic three-tier architecture** (Client → Server → Da
 │   │       (Apollo Server)                                │   │
 │   │                                                      │   │
 │   │  ┌────────────┐  ┌─────────────────────────────┐     │   │
-│   │  │ Resolvers  │  │ Lightweight Auth / Rate      │     │   │
-│   │  │            │  │ Limiting (if needed later)   │     │   │
+│   │  │ Resolvers  │  │ Depth limit (5) + rate limit │     │   │
+│   │  │            │  │ (60 requests/min per IP)     │     │   │
 │   │  └──────┬─────┘  └─────────────────────────────┘     │   │
 │   │         │                                             │   │
 │   │  ┌──────▼──────────────────────┐                      │   │
@@ -74,34 +72,34 @@ CrashMap follows a **classic three-tier architecture** (Client → Server → Da
 
 ### Data Flow
 
-1. **User Interaction →** React components capture filter selections from the toggle panel (date range, state, county, city, severity, mode)
+1. **User Interaction →** React components capture filter selections from the toggle panel (date range, county, city, severity, mode)
 2. **GraphQL Query →** Apollo Client sends a query with variables to `/api/graphql`
-3. **Cache Check →** Apollo Client checks its in-memory cache first; serves from cache if fresh
+3. **Limits →** The route applies the rate limit and depth limit before any resolver runs
 4. **Resolution →** Apollo Server resolvers call Prisma ORM to build the database query
-5. **Database Query →** Prisma generates optimized SQL against the `crashdata` table, with PostGIS spatial queries on the `Latitude`/`Longitude` columns
-6. **Response →** Data flows back through resolvers → Apollo Client cache → React components re-render
-7. **Visualization →** Mapbox map renders using the cached/normalized data (dashboard charts too, if implemented)
+5. **Database Query →** Prisma generates optimized SQL against the `crashdata` table, with a plain range comparison on `Latitude`/`Longitude` for viewport queries
+6. **Response →** Data flows back through resolvers → Apollo Client → React components re-render
+7. **Visualization →** Mapbox map renders the crashes as GeoJSON (dashboard charts too, if implemented)
 
 ### Component Interaction Details
 
 #### Frontend (React + Next.js)
 
-- **Next.js App Router** handles SSR/SSG for SEO-friendly pages and fast initial loads
-- **Apollo Client** manages GraphQL state, caching, and optimistic updates
-- **shadcn/ui** provides the component library (Select, Checkbox, Button, Sheet, DatePicker, Popover) styled with Tailwind CSS. Components are copied into the project for full ownership and customization — critical for overlay/sidebar controls that sit on top of the Mapbox canvas.
-- **Mapbox GL JS** (via `react-map-gl`) powers the map with WebGL rendering. If the dashboard stretch goal is implemented, Recharts/D3 handle charts. Both bind directly to Apollo cache data.
-- **React Context** for local UI state (filter selections, view preferences, sidebar open/closed)
+- **Next.js App Router** serves the page shell; the map and its data load in the browser
+- **Apollo Client** runs the GraphQL queries (the API has no mutations)
+- **shadcn/ui** provides the component library (Select, Checkbox, Button, Calendar, Popover) styled with Tailwind CSS. Components are copied into the project for full ownership and customization — critical for overlay/sidebar controls that sit on top of the Mapbox canvas.
+- **Mapbox GL JS** (via `react-map-gl`) powers the map with WebGL rendering. If the dashboard stretch goal is implemented, Recharts/D3 handle charts.
+- **React Context** (`FilterContext`) for filter selections and the satellite and accessible-color preferences; `AppShell` keeps panel state and map tilt in `useState`; `next-themes` handles the theme
 
 #### API Layer (Apollo Server in Next.js)
 
 - Single `/api/graphql` endpoint handles all data queries
-- Resolvers are thin — they delegate to a service layer that uses Prisma
+- Resolvers are thin and call Prisma directly; there is no service layer
 - Since you have a single table, resolvers will be straightforward with no complex joins or N+1 concerns
 
 #### Data Layer (PostgreSQL + PostGIS on Render)
 
-- **PostGIS** extension enables spatial queries (e.g., "all pedestrian crashes within 5km of downtown")
-- **Prisma ORM** provides type-safe database access with migration support
+- **PostGIS** extension provides the generated `geom` column and its GIST index, ready for spatial queries (e.g., "all pedestrian crashes within 5km of downtown"); the app doesn't run any yet
+- **Prisma ORM** provides type-safe database access. The schema is introspected with `prisma db pull`; Prisma Migrate isn't used
 - Single `crashdata` table keeps things simple — at tens of thousands of rows, PostgreSQL handles this comfortably without any caching layer
 
 ---
@@ -147,35 +145,29 @@ CREATE TABLE public.crashdata
     "CityName" text,                       -- City
     "FullDate" text,                       -- Date as text (consider casting to DATE for queries)
     "FullTime" text,                       -- Time as text
-    "MostSevereInjuryType" text,           -- Injury severity (e.g., fatal, serious, minor)
+    "MostSevereInjuryType" text,           -- Injury severity (e.g., "Dead at Scene"); bucketed by the resolver
     "AgeGroup" text,                       -- Age group of involved person
     "InvolvedPersons" smallint,            -- Number of persons involved
     "Latitude" double precision,           -- GPS latitude (used for Mapbox)
     "Longitude" double precision,          -- GPS longitude (used for Mapbox)
     "Mode" text,                           -- "Bicyclist" or "Pedestrian"
     "CrashDate" date,                      -- Proper DATE column derived from FullDate
+    geom geometry(Point, 4326)             -- Generated from Longitude/Latitude (stored)
+        GENERATED ALWAYS AS (ST_SetSRID(ST_MakePoint("Longitude", "Latitude"), 4326)) STORED,
     PRIMARY KEY ("ColliRptNum")
 );
 ```
 
-### Recommended Indexes
+### Indexes
 
-These indexes cover the most common CrashMap query patterns — filtering by date, severity, mode, geography, and location name:
+These indexes exist in the database and cover the most common CrashMap query patterns — filtering by date, severity, mode, geography, and location name:
 
 ```sql
--- Spatial index for bounding-box and radius queries (requires PostGIS)
--- Option A: Create a generated geometry column and index it
-ALTER TABLE public.crashdata
-  ADD COLUMN geom geometry(Point, 4326)
-  GENERATED ALWAYS AS (ST_SetSRID(ST_MakePoint("Longitude", "Latitude"), 4326)) STORED;
+-- Spatial index on the generated geometry column (requires PostGIS)
 CREATE INDEX idx_crashdata_geom ON public.crashdata USING GIST (geom);
 
--- Option B: If you prefer not to add a column, index the raw lat/lng
--- (less efficient for spatial queries but simpler)
-CREATE INDEX idx_crashdata_lat_lng ON public.crashdata ("Latitude", "Longitude");
-
--- Filter indexes (idx_crashdata_date on "CrashDate" already exists)
--- CREATE INDEX idx_crashdata_date ON public.crashdata ("CrashDate");
+-- Filter indexes
+CREATE INDEX idx_crashdata_date ON public.crashdata ("CrashDate");
 CREATE INDEX idx_crashdata_severity ON public.crashdata ("MostSevereInjuryType");
 CREATE INDEX idx_crashdata_mode ON public.crashdata ("Mode");
 CREATE INDEX idx_crashdata_state ON public.crashdata ("StateOrProvinceName");
@@ -192,22 +184,30 @@ Map the existing table using Prisma's `@@map` and `@map` to preserve the existin
 ```prisma
 // schema.prisma
 model CrashData {
-  colliRptNum         String   @id @map("ColliRptNum")
-  jurisdiction        String?  @map("Jurisdiction")
-  stateOrProvinceName String?  @map("StateOrProvinceName")
-  regionName          String?  @map("RegionName")
-  countyName          String?  @map("CountyName")
-  cityName            String?  @map("CityName")
-  fullDate            String?  @map("FullDate")
-  fullTime            String?  @map("FullTime")
-  mostSevereInjury    String?  @map("MostSevereInjuryType")
-  ageGroup            String?  @map("AgeGroup")
-  involvedPersons     Int?     @map("InvolvedPersons") @db.SmallInt
-  latitude            Float?   @map("Latitude")
-  longitude           Float?   @map("Longitude")
-  mode                String?  @map("Mode")
-  crashDate           DateTime? @map("CrashDate") @db.Date
+  colliRptNum          String                   @id @map("ColliRptNum")
+  jurisdiction         String?                  @map("Jurisdiction")
+  stateOrProvinceName  String?                  @map("StateOrProvinceName")
+  regionName           String?                  @map("RegionName")
+  countyName           String?                  @map("CountyName")
+  cityName             String?                  @map("CityName")
+  fullDate             String?                  @map("FullDate")
+  fullTime             String?                  @map("FullTime")
+  mostSevereInjuryType String?                  @map("MostSevereInjuryType")
+  ageGroup             String?                  @map("AgeGroup")
+  involvedPersons      Int?                     @map("InvolvedPersons") @db.SmallInt
+  latitude             Float?                   @map("Latitude")
+  longitude            Float?                   @map("Longitude")
+  mode                 String?                  @map("Mode")
+  crashDate            DateTime?                @map("CrashDate") @db.Date
+  geom                 Unsupported("geometry")? @default(dbgenerated("st_setsrid(st_makepoint(\"Longitude\", \"Latitude\"), 4326)"))
 
+  @@index([crashDate], map: "idx_crashdata_date")
+  @@index([cityName], map: "idx_crashdata_city")
+  @@index([countyName], map: "idx_crashdata_county")
+  @@index([geom], map: "idx_crashdata_geom", type: Gist)
+  @@index([mode], map: "idx_crashdata_mode")
+  @@index([mostSevereInjuryType], map: "idx_crashdata_severity")
+  @@index([stateOrProvinceName], map: "idx_crashdata_state")
   @@map("crashdata")
 }
 ```
@@ -227,7 +227,8 @@ type Crash {
   date: String # Original FullDate text
   crashDate: String # Proper DATE column (YYYY-MM-DD)
   time: String
-  severity: String # Maps to MostSevereInjuryType
+  severity: String # Display bucket: Death | Major Injury | Minor Injury | None
+  injuryType: String # Raw MostSevereInjuryType value
   ageGroup: String
   involvedPersons: Int
   latitude: Float
@@ -236,14 +237,14 @@ type Crash {
 }
 
 input CrashFilter {
-  severity: [String] # Array for multi-select: ["Death", "Serious Injury"]; [] matches nothing, omitted excludes None
+  severity: [String] # Array for multi-select: ["Death", "Major Injury"]; [] matches nothing, omitted excludes None
   mode: String # "Bicyclist" or "Pedestrian"
   state: String
   county: String
   city: String
   dateFrom: String # e.g., "2023-01-01"
   dateTo: String # e.g., "2025-12-31"
-  year: String # Shortcut: "2024" (alternative to dateFrom/dateTo)
+  year: Int # Shortcut: 2024 (alternative to dateFrom/dateTo)
   bbox: BBoxInput # For map viewport queries
   includeNoInjury: Boolean # Default false — opt-in for None/Unknown
 }
@@ -269,11 +270,14 @@ type CrashStats {
 }
 
 type Query {
-  crashes(filter: CrashFilter, limit: Int = 50, offset: Int = 0): CrashResult!
+  crashes(filter: CrashFilter, limit: Int = 1000, offset: Int = 0): CrashResult!
   crash(colliRptNum: ID!): Crash
   crashStats(filter: CrashFilter): CrashStats!
+  filterOptions: FilterOptions! # See Section 4
 }
 ```
+
+The resolver caps `limit` at 40,000.
 
 ---
 
@@ -283,20 +287,20 @@ type Query {
 
 CrashMap's filter panel allows users to narrow the displayed crash data. All filters are combinable (AND logic) and update the map in real time. If the dashboard stretch goal is implemented, filters will update charts simultaneously.
 
-| Filter                | Control Type                                          | shadcn/ui Component                    | Maps To Column         | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| --------------------- | ----------------------------------------------------- | -------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Date Range / Year** | Named preset buttons + custom range picker            | `Button` (×5) + `Popover` + `Calendar` | `CrashDate`            | Five preset buttons, in this order: **90 Days** (max−90d → max), **YTD** (Jan 1 of max's year → max available), **1 Year** (labeled `1yr`; max−365d → max; the first-load default), **Last Year** (previous full calendar year), **3 Years** (max−36mo → max). All end-anchored to `dataBounds.maxDate` so they never exceed available data. Custom range picker below for arbitrary ranges. Active button stays highlighted on URL reload via named `DatePreset` type in filter state. |
-| **State**             | Dropdown (single-select)                              | `Select`                               | `StateOrProvinceName`  | Default: all states.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| **County**            | Dropdown (single-select, filtered by selected state)  | `Select`                               | `CountyName`           | Cascading: only shows counties within the selected state.                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| **City**              | Dropdown (single-select, filtered by selected county) | `Select`                               | `CityName`             | Cascading: only shows cities within the selected county.                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| **Mode**              | Toggle / segmented control                            | `ToggleGroup`                          | `Mode`                 | Options: Bicyclist / Pedestrian / All. Default: All.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| **Injury Severity**   | Multi-select checkboxes                               | `Checkbox` + `Label`                   | `MostSevereInjuryType` | Options: Death, Major Injury, Minor Injury, None. Default: Death + Major + Minor (None hidden by default but can be toggled on). UI displays 4 buckets; resolver maps each to its constituent raw DB values (see Section 5 data notes).                                                                                                                                                                                                                                                 |
+| Filter                | Control Type                               | shadcn/ui Component                    | Maps To Column         | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------ | -------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Date Range / Year** | Named preset buttons + custom range picker | `Button` (×5) + `Popover` + `Calendar` | `CrashDate`            | Five preset buttons, in this order: **90 Days** (max−90d → max), **YTD** (Jan 1 of max's year → max available), **1 Year** (labeled `1yr`; max−365d → max; the first-load default), **Last Year** (previous full calendar year), **3 Years** (max−36mo → max). All but Last Year (based on today's date) end at `dataBounds.maxDate`, so they never exceed available data. Custom range picker below for arbitrary ranges. Active button stays highlighted on URL reload via named `DatePreset` type in filter state. |
+| **State**             | None (fixed)                               | —                                      | `StateOrProvinceName`  | Defaults to Washington; there is no dropdown. `?state=none` in the URL shows all states.                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| **County**            | Dropdown (single-select)                   | `Select`                               | `CountyName`           | Lists every Washington county, independent of City. Disabled while "Update search as map moves" is on.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| **City**              | Dropdown (single-select)                   | `Select`                               | `CityName`             | Lists every Washington city, independent of County. Disabled while "Update search as map moves" is on.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| **Mode**              | Toggle / segmented control                 | `ToggleGroup`                          | `Mode`                 | Options: Bicyclist / Pedestrian / All. Default: All.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **Injury Severity**   | Multi-select checkboxes                    | `Checkbox` + native `<label>`          | `MostSevereInjuryType` | Options: Death, Major Injury, Minor Injury, None. Default: Death + Major + Minor (None hidden by default but can be toggled on). UI displays 4 buckets; resolver maps each to its constituent raw DB values (see Map Icon Design below).                                                                                                                                                                                                                                                                              |
 
-**Cascading dropdowns:** State → County → City should filter progressively. This requires either client-side filtering of a metadata lookup or a lightweight query. See the metadata view below.
+**County and City** are independent of each other: choosing one doesn't narrow the other's list, so a pair that doesn't overlap matches nothing (a toast says so). Both lists come from the metadata view below.
 
 ### Filter Metadata View
 
-To efficiently populate the cascading filter dropdowns without scanning the full `crashdata` table on every load, create a materialized view of distinct filter values:
+A materialized view of distinct values populates the filter dropdowns without scanning the full `crashdata` table on every load:
 
 ```sql
 CREATE MATERIALIZED VIEW filter_metadata AS
@@ -308,7 +312,7 @@ FROM public.crashdata
 WHERE "StateOrProvinceName" IS NOT NULL
 ORDER BY state, county, city;
 
--- Also useful: distinct years for the year dropdown
+-- Distinct years, for filterOptions.years (the UI has no year dropdown)
 CREATE MATERIALIZED VIEW available_years AS
 SELECT DISTINCT
     EXTRACT(YEAR FROM "CrashDate")::int AS year
@@ -321,14 +325,14 @@ REFRESH MATERIALIZED VIEW filter_metadata;
 REFRESH MATERIALIZED VIEW available_years;
 ```
 
-Add a corresponding GraphQL query to load filter options on app initialization:
+The `filterOptions` query serves them:
 
 ```graphql
 type FilterOptions {
   states: [String!]!
   counties(state: String): [String!]!
   cities(state: String, county: String): [String!]!
-  years: [String!]!
+  years: [Int!]!
   severities: [String!]!
   modes: [String!]!
   minDate: String # earliest CrashDate in DB (YYYY-MM-DD); used for date range validation
@@ -343,7 +347,7 @@ type Query {
 
 ### Map Icon Design
 
-Crash points use a **severity-based color and opacity gradient** on the Mapbox circle layer. Bicyclist and pedestrian icons use slightly different hues but follow the same gradient system.
+Crash points use a **severity-based color and opacity gradient** on the Mapbox circle layers. Bicyclist and pedestrian crashes look the same on the map.
 
 | Severity Bucket  | Raw DB Values                                          | Standard Color                | Accessible Color (Paul Tol Muted) | Opacity | Size (base) | Default Visibility   |
 | ---------------- | ------------------------------------------------------ | ----------------------------- | --------------------------------- | ------- | ----------- | -------------------- |
@@ -352,7 +356,7 @@ Crash points use a **severity-based color and opacity gradient** on the Mapbox c
 | **Minor Injury** | "Suspected Minor Injury", "Possible Injury"            | Yellow (`#FDD835`)            | Tan (`#DDCC77`)                   | ~55%    | 6px         | ✅ Shown             |
 | **None**         | "No Apparent Injury", "Unknown"                        | Pale Yellow-Green (`#C5E1A5`) | Teal (`#44AA99`)                  | ~50%    | 5px         | ❌ Hidden by default |
 
-The accessible palette is toggled via an Eye button in the top-right controls bar (also a Switch in Map Controls in the filter panel). The Paul Tol Muted scheme is distinguishable under all forms of color vision deficiency (protanopia, deuteranopia, tritanopia). Colors are centralized in `lib/crashColors.ts` and consumed by `CrashLayer.tsx`, `SeverityFilter.tsx`, and `InfoPanelContent.tsx`.
+The accessible palette is toggled via an Eye button in the top-right controls bar (also a Switch in Map Controls in the filter panel). The Paul Tol Muted scheme is distinguishable under all forms of color vision deficiency (protanopia, deuteranopia, tritanopia). Colors are centralized in `lib/crashColors.ts` and consumed by `CrashLayer.tsx`, `SeverityFilter.tsx`, and `InfoPanelContent.tsx`. `CrashPopup.tsx` has its own copy of the standard palette and doesn't switch.
 
 #### Contrast (checked 2026-11-21, #199)
 
@@ -367,116 +371,38 @@ WCAG 2.1 SC 1.4.11 asks for 3:1 between a meaningful graphic and what's next to 
 
 **Rationale and status:** the palettes were chosen to rank severity (a hue and opacity ramp, with the most severe painted on top) and, for the accessible palette, to stay distinguishable under color vision deficiency. Contrast against the base map wasn't a goal. Size also encodes severity, and the popup and filters name the bucket, so color isn't the only cue (SC 1.4.1). But 10 of the 16 combinations fall below 3:1, so low-vision users can miss dots. The fix (likely a contrasting outline) is tracked in #227.
 
-**Mapbox implementation** using data-driven styling:
+**Mapbox implementation:** `CrashLayer.tsx` renders one GeoJSON source with four circle layers, one per bucket, stacked so the most severe is painted on top: `crashes-none`, `crashes-minor`, `crashes-major`, `crashes-death`. Each layer has the same shape:
 
-```javascript
-// Circle layer with severity-based color, opacity, and size + zoom scaling
-map.addLayer({
-  id: 'crash-points',
-  type: 'circle',
-  source: 'crashes',
-  paint: {
-    // Size: scales by severity AND zoom level
-    'circle-radius': [
-      'interpolate',
-      ['linear'],
-      ['zoom'],
-      // At zoom 4 (state-level): small base sizes
-      4,
-      [
-        'match',
-        ['get', 'severity'],
-        'Death',
-        3,
-        'Major Injury',
-        2.5,
-        'Minor Injury',
-        2,
-        /* None/Unknown */ 1.5,
-      ],
-      // At zoom 10 (city-level): medium sizes
-      10,
-      [
-        'match',
-        ['get', 'severity'],
-        'Death',
-        8,
-        'Major Injury',
-        7,
-        'Minor Injury',
-        6,
-        /* None/Unknown */ 5,
-      ],
-      // At zoom 16 (street-level): large sizes
-      16,
-      [
-        'match',
-        ['get', 'severity'],
-        'Death',
-        14,
-        'Major Injury',
-        12,
-        'Minor Injury',
-        10,
-        /* None/Unknown */ 8,
-      ],
-    ],
-    'circle-color': [
-      'match',
-      ['get', 'severity'],
-      'Death',
-      '#B71C1C',
-      'Major Injury',
-      '#E65100',
-      'Minor Injury',
-      '#F9A825',
-      /* None/Unknown */ '#C5E1A5',
-    ],
-    'circle-opacity': [
-      'match',
-      ['get', 'severity'],
-      'Death',
-      0.85,
-      'Major Injury',
-      0.7,
-      'Minor Injury',
-      0.55,
-      /* None/Unknown */ 0.5,
-    ],
-    // Slight hue shift for mode differentiation
-    'circle-stroke-color': [
-      'match',
-      ['get', 'mode'],
-      'Bicyclist',
-      '#1565C0', // Blue stroke for bicyclists
-      'Pedestrian',
-      '#4A148C', // Purple stroke for pedestrians
-      '#666666',
-    ],
-    'circle-stroke-width': [
-      'interpolate',
-      ['linear'],
-      ['zoom'],
-      4,
-      0.5, // Thin stroke when zoomed out
-      10,
-      1.5, // Medium stroke at city level
-      16,
-      2.5, // Thicker stroke at street level
-    ],
-  },
-  // Filter out None/Unknown by default
-  filter: ['in', 'severity', 'Death', 'Major Injury', 'Minor Injury'],
-})
+```tsx
+<Layer
+  id="crashes-death"
+  type="circle"
+  filter={['==', ['get', 'severity'], 'Death']}
+  paint={{
+    'circle-color': colors['Death'], // from lib/crashColors.ts
+    'circle-opacity': 0.85, // 0.15 higher on satellite imagery
+    'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 10, 8, 15, 18],
+    'circle-stroke-width': 0,
+  }}
+/>
 ```
 
-> **Zoom-level scaling:** The `interpolate` expression smoothly scales circle radius between zoom stops, so icons grow continuously as the user zooms in — not in abrupt jumps. At state-level zoom (~4), deaths are 3px and minor injuries are 2px; at street-level zoom (~16), deaths are 14px and minor injuries are 10px. Tune these values based on your data density.
+| Layer          | Radius at zoom 5 / 10 / 15 | Opacity |
+| -------------- | -------------------------- | ------- |
+| Death          | 2.5 / 8 / 18 px            | 0.85    |
+| Major Injury   | 2 / 7 / 15 px              | 0.7     |
+| Minor Injury   | 1.5 / 6 / 12 px            | 0.55    |
+| None / Unknown | 1 / 5 / 9 px               | 0.5     |
+
+The map's query lists the checked severities, so None/Unknown crashes aren't fetched unless that box is checked; there is no layer filter for it.
+
+> **Zoom-level scaling:** The `interpolate` expression smoothly scales circle radius between zoom stops, so icons grow continuously as the user zooms in, not in abrupt jumps.
 >
 > **Severity sizing rationale:** Larger circles for more severe crashes ensures that fatalities remain visually prominent even in dense clusters, while minor injuries recede. Combined with the color/opacity gradient, this creates a clear visual hierarchy: deaths are large, dark red, and opaque; minor injuries are small, yellow, and semi-transparent.
 
 ### Map Auto-Zoom on Geographic Filter Change
 
-When a user selects a State, County, or City filter, the map automatically animates to frame all crashes matching that geographic selection. Non-geographic filter changes (severity, mode, date) do not trigger auto-zoom — the user may have manually panned and their viewport should be respected.
+When the County or City filter changes, or the URL sets a state, the map animates to frame all crashes matching that selection. The first load counts as a change too, because the state starts as Washington, and clearing County or City zooms back out to all matching crashes. This is off while "Update search as map moves" is on. Non-geographic filter changes (severity, mode, date) do not trigger auto-zoom — the user may have manually panned and their viewport should be respected.
 
 **Implementation:** Entirely client-side in `CrashLayer.tsx` using existing crash coordinate data. No new GraphQL query needed.
 
@@ -514,7 +440,7 @@ map.flyTo({ center: [lng, lat], zoom: 13, duration: 800 })
 | 0 crashes match filter                            | No zoom (guard exits early)                      |
 | 1 crash matches                                   | `flyTo` at zoom 13                               |
 | Many crashes across a wide area                   | `fitBounds` with 80px padding, capped at zoom 14 |
-| Geo filter cleared to null                        | Pending flag set false; no zoom                  |
+| State, county and city all null (`?state=none`)   | Pending flag set false; no zoom                  |
 | Severity/mode/date change while geo filter active | No re-zoom                                       |
 
 ### UI Layout — Mobile-First, Full-Viewport Map
@@ -525,99 +451,61 @@ CrashMap uses a **mobile-first** design where the map is always the primary elem
 
 ```text
 ┌──────────────────────────┐
-│  ┌──┐         ┌────────┐ │
-│  │☰ │         │ Legend  │ │  ← Floating controls overlaid on map
-│  └──┘         └────────┘ │
-│                          │
+│ (i) (♥)    (eye) (◐) (☰) │  ← Info and Support left; palette,
+│                          │    theme and filters right
 │                          │
 │      Full-Viewport Map   │
 │                          │
-│                          │
-│                          │
+│ (tilt)                   │
+│ (+) (−)                  │  ← Map controls, bottom left
 │  ┌────────────────────┐  │
-│  │ Summary Bar        │  │  ← Persistent: crash count, active filters
+│  │ Summary Bar        │  │  ← Active filter badges
 │  └────────────────────┘  │
-└──────────────────────────┘
-
-        ☰ tapped ↓
-
-┌──────────────────────────┐
-│ ┌──────────────────────┐ │
-│ │  ✕  Filters          │ │  ← Full-screen overlay or bottom sheet
-│ │                      │ │
-│ │  [2025][2024][2023]  │ │
-│ │  [2022]              │ │  ← Year quick-select buttons
-│ │  Date Range: ▾ — ▾   │ │  ← Custom range picker
-│ │  State ▾             │ │
-│ │  County ▾            │ │
-│ │  City ▾              │ │
-│ │  Mode: 🚲 🚶 All    │ │
-│ │  Severity: ☑☑☑☐     │ │
-│ │                      │ │
-│ │  [ Apply Filters ]   │ │
-│ └──────────────────────┘ │
 └──────────────────────────┘
 ```
 
-**Desktop (≥ 768px):**
+The filter and info buttons open full-screen overlays (`FilterOverlay`, `InfoOverlay`).
+
+**Desktop (≥ 768px):** both panels are open by default.
 
 ```text
-┌─────────────────────────────────────────────────────┐
-│  ┌──┐                                    ┌────┐    │
-│  │☰ │                                    │ ⚙  │    │  ← Toggle button
-│  └──┘                                    └────┘    │
-│                                                     │
-│                                                     │
-│              Full-Viewport Map                      │
-│                                                     │
-│                                                     │
-│                                                     │
-│                                                     │
-└─────────────────────────────────────────────────────┘
-
-        ⚙ clicked ↓
-
-┌─────────────────────────────────────┬───────────────┐
-│                                     │  ✕  Filters   │
-│                                     │               │
-│                                     │ [25][24][23]  │
-│           Map (resized)             │ [22]          │
-│                                     │ Range: ▾ — ▾  │
-│                                     │ State ▾       │
-│                                     │ County ▾      │
-│                                     │ City ▾        │
-│                                     │ Mode: 🚲🚶All│
-│                                     │ Severity:     │
-│                                     │  ☑☑☑☐        │
-│                                     │               │
-└─────────────────────────────────────┴───────────────┘
+┌──────────────┬──────────────────────────┬───────────────┐
+│ Info panel   │                          │ Filters    ✕  │
+│              │                          │ Crash count   │
+│              │                          │ Mode          │
+│              │      Map (resized)       │ Date          │
+│              │                          │ Severity      │
+│              │                          │ County, City  │
+│              │                          │ Map controls  │
+│              │   [Summary Bar] [CSV]    │ Export        │
+└──────────────┴──────────────────────────┴───────────────┘
 ```
 
 **Implementation notes:**
 
-- The map container should always be `width: 100vw; height: 100vh` (or `100dvh` on mobile to account for browser chrome). When the desktop sidebar opens, the map resizes — call `map.resize()` after the transition to avoid rendering artifacts.
-- **Desktop sidebar:** Use shadcn/ui's `Sheet` component (side="right") for the toggleable filter panel. It handles the slide-in animation, overlay backdrop, and close-on-escape out of the box.
-- **Mobile overlay:** Use shadcn/ui's `Dialog` (fullscreen variant) or `Sheet` (side="bottom", full height) for the mobile filter panel. Both manage focus trapping and scroll locking.
-- The **summary bar** (persistent on mobile) shows the current crash count and active filter chips (shadcn/ui `Badge` components) so users always know what they're looking at without opening the filter panel.
-- All floating controls (menu button, legend, zoom) should use `pointer-events: auto` on a container with `pointer-events: none` so they don't block map interactions. Use shadcn/ui `Button` with `variant="outline"` or `variant="secondary"` for floating map controls to maintain visual consistency.
-- Mapbox's built-in navigation controls (`NavigationControl`) and attribution should be repositioned to avoid overlapping your custom controls.
+- The page is one viewport tall and never scrolls; the panels scroll internally. The desktop panels are flex siblings of the map, so opening or closing one resizes it; `AppShell` then calls `map.resize()`.
+- **Desktop panels:** `Sidebar.tsx` and the info panel are plain flex columns, not shadcn/ui `Sheet`s.
+- **Mobile overlays:** full-screen Radix dialogs (`MobileOverlay`). Focus moves to the close button on open, stays inside while open and returns to the trigger on close; Escape closes them.
+- Filters apply as soon as they change; there is no Apply button.
+- The **summary bar** shows the active filters as `Badge`s. The crash count is at the top of the filter panel.
+- Zoom and tilt are custom `Button`s in place of Mapbox's `NavigationControl`.
 
 **Responsive breakpoints:**
 
 | Breakpoint               | Layout                                               | Filter Panel                                                      |
 | ------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------- |
-| < 768px (mobile)         | Full-viewport map, floating overlay controls         | Full-screen overlay (MVP); bottom sheet (Section 11 stretch goal) |
-| ≥ 768px (tablet/desktop) | Full-viewport map, toggleable right sidebar (~320px) | Right column, pushes or overlays map                              |
+| < 768px (mobile)         | Full-viewport map, floating overlay controls         | Full-screen overlay (MVP); bottom sheet (Section 10 stretch goal) |
+| ≥ 768px (tablet/desktop) | Full-viewport map, toggleable right sidebar (~320px) | Right column, resizes the map                                     |
 
 ---
 
 ## 5. Scalability & Performance
 
-> **Context:** Your dataset starts at a few thousand rows in a single table and may grow to tens of thousands. Daily active users will be low. This is a comfortable scale for PostgreSQL — the focus should be on clean indexes and efficient queries, not heavy caching infrastructure.
+> **Context:** The dataset is about 38,000 rows (November 2026) in a single table. Daily active users will be low. This is a comfortable scale for PostgreSQL — the focus should be on clean indexes and efficient queries, not heavy caching infrastructure.
 
 ### Query Efficiency
 
-- **PostGIS GIST Indexes:** If you add the generated `geom` column (recommended in Section 3), a GIST index on it enables fast geo-queries. Even at tens of thousands of rows, this ensures sub-millisecond spatial lookups. See the full index recommendations in Section 3 above.
+- **PostGIS GIST Indexes:** The generated `geom` column has a GIST index for spatial queries, but the app doesn't use it yet: the viewport filter compares `Latitude` and `Longitude` directly. See Section 3 for all indexes.
 
 - **Single Table = Simple Queries:** With one table and no joins, you avoid N+1 problems entirely. No DataLoader needed. Prisma's generated SQL will be straightforward `SELECT ... WHERE` with filters.
 
@@ -625,7 +513,7 @@ CrashMap uses a **mobile-first** design where the map is always the primary elem
 
   ```graphql
   type Query {
-    crashes(filter: CrashFilter, limit: Int = 50, offset: Int = 0): CrashResult!
+    crashes(filter: CrashFilter, limit: Int = 1000, offset: Int = 0): CrashResult!
   }
 
   type CrashResult {
@@ -634,17 +522,17 @@ CrashMap uses a **mobile-first** design where the map is always the primary elem
   }
   ```
 
-- **Query Complexity Limiting:** Still worth adding `graphql-query-complexity` as a lightweight guard against abuse, since this is a public-facing app.
+- **Query limits:** `limit` is capped at 40,000, and the route enforces a query depth of 5 and 60 requests per minute per IP. There is no query-complexity analysis.
 
 ### Caching Strategy
 
 At your scale, you don't need Redis or a multi-tier caching setup. Keep it simple:
 
-| Layer        | Technology                      | What to Cache                      | Notes                                                             |
-| ------------ | ------------------------------- | ---------------------------------- | ----------------------------------------------------------------- |
-| **Client**   | Apollo Client InMemoryCache     | Query results, normalized entities | This is your primary cache — handles repeat queries automatically |
-| **CDN/Edge** | Render's built-in CDN           | Static pages (landing, about)      | Provided by Render                                                |
-| **Database** | Standard PostgreSQL query cache | Recent query plans                 | Built-in, no configuration needed                                 |
+| Layer        | Technology                      | What to Cache      | Notes                                   |
+| ------------ | ------------------------------- | ------------------ | --------------------------------------- |
+| **Client**   | Apollo Client InMemoryCache     | Filter options     | Crash and export queries are `no-cache` |
+| **CDN/Edge** | Render's built-in CDN           | Static assets      | Provided by Render                      |
+| **Database** | Standard PostgreSQL query cache | Recent query plans | Built-in, no configuration needed       |
 
 **When to add more caching:** If you notice specific aggregation queries (e.g., dashboard summary stats) taking >500ms, create a PostgreSQL **materialized view** for those aggregations:
 
@@ -670,33 +558,8 @@ REFRESH MATERIALIZED VIEW crash_monthly_summary;
 
 Even with tens of thousands of points, Mapbox GL JS handles rendering well thanks to WebGL. Key optimizations:
 
-- **Built-in Clustering:** Enable Mapbox's GPU-accelerated clustering on your GeoJSON source to keep the map readable at low zoom levels:
-
-  ```javascript
-  map.addSource('crashes', {
-    type: 'geojson',
-    data: crashGeoJSON,
-    cluster: true,
-    clusterRadius: 50,
-    clusterMaxZoom: 14,
-  })
-  ```
-
-- **Layer Zoom Rules:** Use `minzoom` and `maxzoom` on layers to show heatmaps at low zoom and individual points at high zoom.
-
-- **Viewport-Based Queries (optional):** At tens of thousands of rows, you can likely load the full dataset as GeoJSON and let Mapbox handle it client-side. If performance feels sluggish, switch to viewport-based queries:
-
-  ```graphql
-  query CrashesInView($bbox: BBoxInput!) {
-    crashesInBoundingBox(bbox: $bbox) {
-      id
-      latitude
-      longitude
-      severity
-    }
-  }
-  ```
-
+- **Full dataset as GeoJSON:** every matching crash (up to the 40,000 cap) loads at once and Mapbox draws it client-side. There is no clustering, heatmap or zoom-based layer switching.
+- **Viewport queries (optional):** "Update search as map moves" adds `bbox` to the `crashes` filter and refetches as the map moves, with a 5% buffer around the viewport.
 - **Vector Tiles: Not Needed Yet.** Tools like `tippecanoe` and Mapbox Tiling Service are for datasets with hundreds of thousands to millions of points. You won't need them at your current scale.
 
 ---
@@ -705,18 +568,17 @@ Even with tens of thousands of points, Mapbox GL JS handles rendering well thank
 
 ### Authentication & Authorization
 
-Since this is a public-facing data visualization app with low traffic, you likely don't need user authentication for viewing data. Keep it simple:
+The app has no accounts, admin interface or API keys:
 
 - **Public read access:** All crash data queries are open — no login required to view the map
-- **Admin access (if needed):** If you have an admin interface for uploading/editing crash data, protect it with **NextAuth.js** using a single admin account or OAuth provider
-- **API key (optional):** If you want to track API usage or prevent scraping, add a lightweight API key check rather than full user auth
+- **No writes:** The API has no mutations; data is imported directly into the database (see `data-pipeline.md`)
 
 ### Data Protection
 
-- **Input Validation:** Use `zod` schemas to validate all GraphQL inputs before they reach resolvers
-- **Rate Limiting:** Add basic rate limiting middleware (e.g., `graphql-rate-limit`) to prevent abuse on the public API — a simple in-memory limiter is fine at low traffic
-- **SQL Injection Prevention:** Prisma parameterizes all queries by default — never use raw SQL with user input
-- **Query Depth Limiting:** Cap at 5–7 levels to prevent recursive abuse on the public endpoint
+- **Input Validation:** The GraphQL schema checks argument types; there is no separate validation library
+- **Rate Limiting:** `lib/rate-limit.ts`, an in-memory limiter of 60 requests per minute per IP
+- **SQL Injection Prevention:** Prisma parameterizes all queries. The few raw queries (`filterOptions`) use `$queryRaw` tagged templates, which are parameterized too; never build SQL from strings
+- **Query Depth Limiting:** 5 levels, set in `app/api/graphql/route.ts`
 
 ### Compliance Considerations
 
@@ -736,11 +598,10 @@ Since this is your own collected data (not sourced from a third-party API with u
 
 ### Infrastructure Security
 
-- Store secrets in environment variables managed by your hosting platform (Vercel, AWS SSM, etc.)
+- Store secrets in environment variables managed by Render, and GitHub secrets for CI
 - Enable PostgreSQL SSL connections (`sslmode=require`)
-- Use Content Security Policy headers in Next.js (`next.config.js`)
-- Set `output: 'standalone'` in `next.config.js` for optimal Render deployment
-- Set up Dependabot or Snyk for dependency vulnerability scanning
+- `next.config.ts` sets the Content Security Policy (see Section 11), `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy` on every route
+- Dependabot, dependency review, CodeQL and OpenSSF Scorecard run on GitHub; a pre-commit hook runs gitleaks
 
 ---
 
@@ -748,22 +609,22 @@ Since this is your own collected data (not sourced from a third-party API with u
 
 ### Development Challenges
 
-| Challenge                                        | Mitigation                                                                                                                                                                                            |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **GraphQL schema design for geospatial data**    | Use custom scalar types for coordinates; define clear `GeoJSON` types. Test with PostGIS early.                                                                                                       |
-| **N+1 query problems**                           | Not a concern with a single table. If you later add related tables (vehicles, injuries), adopt DataLoader at that point.                                                                              |
-| **Rendering tens of thousands of points on map** | Mapbox GL JS handles this natively with WebGL. Enable built-in clustering (`cluster: true`) and use zoom-level layer switching. Vector tiles and server-side clustering are not needed at this scale. |
-| **TypeScript type synchronization**              | Use `graphql-codegen` to auto-generate types from your schema. Run codegen in CI.                                                                                                                     |
-| **Schema evolution without breaking clients**    | Follow GraphQL deprecation patterns; never remove fields — deprecate then remove after migration window.                                                                                              |
+| Challenge                                        | Mitigation                                                                                                                       |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| **GraphQL schema design for geospatial data**    | Coordinates are plain `Float` fields; the client builds the GeoJSON.                                                             |
+| **N+1 query problems**                           | Not a concern with a single table. If you later add related tables (vehicles, injuries), adopt DataLoader at that point.         |
+| **Rendering tens of thousands of points on map** | Mapbox GL JS handles this natively with WebGL. Clustering, vector tiles and server-side clustering are not needed at this scale. |
+| **TypeScript type synchronization**              | `graphql-codegen` generates types from the schema; CI fails if they drift.                                                       |
+| **Schema evolution without breaking clients**    | Follow GraphQL deprecation patterns; never remove fields — deprecate then remove after migration window.                         |
 
 ### Deployment Challenges
 
-| Challenge                             | Mitigation                                                                                                                              |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| **PostGIS on managed hosting**        | Use Supabase (built-in PostGIS), Neon, or AWS RDS. Verify spatial extension availability before committing.                             |
-| **Cold starts**                       | Not an issue — paid web service instance types don't spin down (the free type does).                                                    |
-| **Database migrations in production** | Use Prisma Migrate with a CI/CD pipeline. Always test migrations against a staging copy of production data.                             |
-| **CORS and API security**             | Configure Apollo Server CORS to only allow your domain (`https://crashmap.io` and the Render subdomain). Use CSRF tokens for mutations. |
+| Challenge                             | Mitigation                                                                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **PostGIS on managed hosting**        | Render's PostgreSQL supports it once `CREATE EXTENSION postgis;` has been run.                                               |
+| **Cold starts**                       | Not an issue — paid web service instance types don't spin down (the free type does).                                         |
+| **Database migrations in production** | No Prisma Migrate: apply the SQL by hand, then run `prisma db pull` and `prisma generate`.                                   |
+| **CORS and API security**             | The route allows `https://crashmap.io`, `https://crashmap.onrender.com` and `http://localhost:3000`. There are no mutations. |
 
 ### Render-Specific Considerations
 
@@ -774,7 +635,7 @@ The web service runs on a **paid instance type**, with the **Basic PostgreSQL pl
 - **No spin-down:** The web service's paid instance type keeps it running 24/7 — no cold starts, no UptimeRobot hacks needed. This comes from the instance type, not the workspace plan. It eliminates the biggest UX problem low-traffic apps face on Render.
 - **Persistent database:** Basic plan with 5GB storage has no expiration. At your data scale (tens of thousands of rows with text and coordinate fields), 5GB is more than sufficient — you'd need hundreds of thousands of rows before storage becomes a concern. Back up regularly with `pg_dump` as standard practice.
 - **Internal networking:** Render services in the same region can communicate over a private network, meaning your Next.js app connects to PostgreSQL with minimal latency and no public internet exposure. Use the internal database URL, whose hostname is the bare database ID (`postgresql://...@dpg-xxx-a/...`), rather than the external one (`dpg-xxx-a.oregon-postgres.render.com`). Private network traffic also doesn't count against bandwidth.
-- **Simplified deployment:** One platform for all services, one dashboard to monitor, one billing account. Auto-deploy from GitHub works well.
+- **Simplified deployment:** One platform for all services, one dashboard to monitor, one billing account. Render's own auto-deploy is off (`autoDeploy: false`); see Deployment pipeline below.
 - **Environment variable management:** Render's environment groups let you share variables (like `DATABASE_URL`) across services.
 
 **Potential issues to watch for:**
@@ -782,51 +643,50 @@ The web service runs on a **paid instance type**, with the **Basic PostgreSQL pl
 | Issue                            | Details                                                                                                                                                                                               | Mitigation                                                                                                                                 |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | **PostGIS availability**         | Render's managed PostgreSQL supports PostGIS, but you need to manually enable it: `CREATE EXTENSION postgis;` via a direct connection. Verify this works early in Phase 1.                            | Test PostGIS immediately after provisioning the database.                                                                                  |
-| **No edge/serverless functions** | Unlike Vercel, Render runs your Next.js app as a standard Node.js server, not serverless. This actually _helps_ you — persistent database connections, no Prisma serverless overhead, no cold starts. | Run Next.js in standalone mode: set `output: 'standalone'` in `next.config.js` for optimal Docker builds on Render.                        |
+| **No edge/serverless functions** | Unlike Vercel, Render runs your Next.js app as a standard Node.js server, not serverless. This actually _helps_ you — persistent database connections, no Prisma serverless overhead, no cold starts. | `next.config.ts` sets `output: 'standalone'`, run by Render's native Node runtime (`runtime: node`, no Docker).                            |
 | **Build times**                  | Next.js + Prisma generate + codegen can be slow.                                                                                                                                                      | Cache `node_modules` and Prisma client in Render's build settings. Use `npm ci` instead of `npm install`.                                  |
 | **No built-in analytics**        | Render doesn't include web analytics like Vercel Analytics.                                                                                                                                           | Add Plausible, Fathom, or a self-hosted analytics solution. Or just rely on Lighthouse CI in your CI/CD pipeline for performance tracking. |
 
-### Smoke-Test Deployment
+### Deployment pipeline
 
-**Deploy early — before frontend work begins.** Before building the map and filters, do a smoke-test deploy: create `render.yaml`, set `DATABASE_URL` in the Render dashboard (remove it from the tracked `.env` file), push to `main`, and verify the GraphQL endpoint responds at `https://<app>.onrender.com/api/graphql`. Catching deployment blockers (Prisma adapter issues, missing env vars, build failures) before Phase 3 is complete saves significant rework.
+Every push, on any branch, runs the `check` job: lint, knip, change guards, version check, format check, typecheck, tests with coverage, codegen drift and build. A push to `main` runs `check` again, then:
 
-Set `output: 'standalone'` in `next.config.ts` for optimal builds on Render (already called out in the issues table above).
+1. `deploy` calls Render's deploy hook.
+2. `wait-for-deploy` polls `/api/health` until it reports the pushed commit or a newer one.
+3. `lighthouse` audits the live site.
+4. `smoke` runs the Playwright tests in `smoke/` against it, even if Lighthouse failed.
+
+`render.yaml` also defines a staging service for a `staging` branch, which doesn't currently exist.
 
 ### Testing Challenges
 
-| Challenge                          | Mitigation                                                                                                                                                             |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Testing GraphQL resolvers**      | Use `apollo-server-testing` or `graphql-yoga`'s test utilities with in-memory Prisma (or test containers).                                                             |
-| **Geospatial query testing**       | Seed test database with known geometries; assert distance/containment with PostGIS functions.                                                                          |
-| **Performance regression testing** | Use k6 or Artillery for load testing; set query response time budgets (e.g., p95 < 200ms).                                                                             |
-| **Visual regression testing**      | Chromatic or Percy for chart snapshots. For Mapbox maps, snapshot testing is unreliable due to WebGL — use integration tests with `@mapbox/mapbox-gl-js-mock` instead. |
+| Challenge                          | Mitigation                                                                                           |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| **Testing GraphQL resolvers**      | Vitest runs them through Apollo Server's `executeOperation` with a mocked Prisma client.             |
+| **Geospatial query testing**       | None yet; the app runs no PostGIS queries.                                                           |
+| **Performance regression testing** | Lighthouse CI after each deploy; no load testing.                                                    |
+| **Visual regression testing**      | None. The post-deploy Playwright smoke tests check that the map renders and the page doesn't scroll. |
 
 ## 8. Recommended Tools & Resources
 
 ### Core Stack Libraries
 
-| Purpose          | Library                           | Why                                                                                         |
-| ---------------- | --------------------------------- | ------------------------------------------------------------------------------------------- |
-| GraphQL Server   | `@apollo/server`                  | Mature, well-documented, great tracing                                                      |
-| ORM              | `prisma`                          | Type-safe, great migrations                                                                 |
-| GraphQL Client   | `@apollo/client`                  | Best cache, React hooks                                                                     |
-| Type Generation  | `@graphql-codegen/cli`            | Keeps types in sync                                                                         |
-| UI Components    | `shadcn/ui` (Radix UI + Tailwind) | Copy-paste ownership, fully customizable, built-in dark mode theming, same author as `vaul` |
-| CSS Framework    | `tailwindcss`                     | Utility-first, pairs with shadcn/ui, built into Next.js scaffolding                         |
-| Validation       | `zod`                             | Schema validation + TypeScript inference                                                    |
-| Auth (if needed) | `next-auth`                       | Built for Next.js — add when you build admin features                                       |
+| Purpose         | Library                           | Why                                                                                         |
+| --------------- | --------------------------------- | ------------------------------------------------------------------------------------------- |
+| GraphQL Server  | `@apollo/server`                  | Mature, well-documented, great tracing                                                      |
+| ORM             | `prisma`                          | Type-safe, introspects the existing table                                                   |
+| GraphQL Client  | `@apollo/client`                  | React hooks, Next.js integration                                                            |
+| Type Generation | `@graphql-codegen/cli`            | Keeps types in sync                                                                         |
+| UI Components   | `shadcn/ui` (Radix UI + Tailwind) | Copy-paste ownership, fully customizable, built-in dark mode theming, same author as `vaul` |
+| CSS Framework   | `tailwindcss`                     | Utility-first, pairs with shadcn/ui, built into Next.js scaffolding                         |
 
 ### Visualization Libraries
 
-| Purpose                        | Library                               | Why                                                                     |
-| ------------------------------ | ------------------------------------- | ----------------------------------------------------------------------- |
-| Maps                           | `react-map-gl` (Mapbox GL JS wrapper) | Your chosen map platform; React-friendly, WebGL-powered                 |
-| Map Clustering                 | `supercluster`                        | Fast geospatial point clustering, pairs with Mapbox                     |
-| Map Utilities                  | `@mapbox/mapbox-gl-geocoder`          | Address search / geocoding integration                                  |
-| Deck.gl Layers (optional)      | `@deck.gl/mapbox`                     | Overlay advanced viz (e.g., arc layers, 3D) on Mapbox basemap if needed |
-| Charts (stretch goal)          | `recharts` or `@visx/visx`            | React-native, composable                                                |
-| Advanced Charts (stretch goal) | `d3`                                  | Maximum flexibility for custom viz                                      |
-| Geospatial Utilities           | `turf.js`                             | Client-side spatial operations                                          |
+| Purpose                        | Library                               | Why                                                     |
+| ------------------------------ | ------------------------------------- | ------------------------------------------------------- |
+| Maps                           | `react-map-gl` (Mapbox GL JS wrapper) | Your chosen map platform; React-friendly, WebGL-powered |
+| Charts (stretch goal)          | `recharts` or `@visx/visx`            | React-native, composable                                |
+| Advanced Charts (stretch goal) | `d3`                                  | Maximum flexibility for custom viz                      |
 
 ### Development & DevOps
 
@@ -859,7 +719,7 @@ Set `output: 'standalone'` in `next.config.ts` for optimal builds on Render (alr
 
 | Metric                                | Target                                                      | Tool                      |
 | ------------------------------------- | ----------------------------------------------------------- | ------------------------- |
-| **GraphQL query response time (p95)** | < 200ms for filtered queries, < 500ms for full aggregations | Prisma query logging      |
+| **GraphQL query response time (p95)** | < 200ms for filtered queries, < 500ms for full aggregations | Sentry traces             |
 | **Time to Interactive (TTI)**         | < 3s on 3G                                                  | Lighthouse CI             |
 | **Largest Contentful Paint (LCP)**    | < 2.5s                                                      | Web Vitals                |
 | **Map initial render**                | < 2s with full dataset loaded                               | Browser performance marks |
@@ -897,7 +757,7 @@ Add a data dashboard alongside the map (accessible via a tab or toggle in the si
 
 All charts should respond to the same active filters as the map, powered by the `crashStats` GraphQL query. On desktop, charts can live in the sidebar below the filters or in a dedicated tab. On mobile, charts would display in a scrollable section within the filter overlay.
 
-**Libraries:** Use `recharts` for standard chart types (bar, line, pie) — it's React-native and composable. Reach for `d3` only if you need highly custom visualizations. Both are listed in the tools section (Section 9).
+**Libraries:** Use `recharts` for standard chart types (bar, line, pie) — it's React-native and composable. Reach for `d3` only if you need highly custom visualizations. Both are listed in the tools section (Section 8).
 
 ### Mobile Bottom Sheet
 
@@ -921,35 +781,9 @@ The MVP uses a full-screen overlay for the mobile filter panel (~1 day to implem
 
 **Recommendation:** Use **`vaul`** or **`react-modal-sheet`** — they're literally built for this use case and eliminate the gesture plumbing. If you need custom behavior beyond what they offer, drop down to framer-motion. Only reach for react-spring if bundle size is a hard constraint or you want maximum control over the physics feel.
 
-### Light/Dark Mode
+### Screen Reader Navigation
 
-- shadcn/ui has **built-in dark mode support** via CSS custom properties and Tailwind's `dark:` variant — this is the primary reason dark mode is a realistic stretch goal rather than a major effort
-- Use `next-themes` (recommended by shadcn/ui docs) to manage theme state, `localStorage` persistence, and `prefers-color-scheme` detection
-- Mapbox supports dark basemaps out of the box — swap between `mapbox://styles/mapbox/light-v11` and `mapbox://styles/mapbox/dark-v11`
-- Chart libraries (Recharts/D3) can read CSS variables for axis colors, backgrounds, and text
-- The severity color palette (red → orange → yellow → green) works well on both light and dark backgrounds
-
-```typescript
-// Theme toggle example
-const themes = {
-  light: {
-    mapStyle: 'mapbox://styles/mapbox/light-v11',
-    background: '#FFFFFF',
-    text: '#1A1A1A',
-    cardBg: '#F5F5F5',
-  },
-  dark: {
-    mapStyle: 'mapbox://styles/mapbox/dark-v11',
-    background: '#121212',
-    text: '#E0E0E0',
-    cardBg: '#1E1E1E',
-  },
-}
-```
-
-## 10. Screen Reader Navigation
-
-### Concept
+#### Concept
 
 - To be able to navigate the map using a screen reader using directional commands.
 - Broadly, the user will give an address, city, or city and neighborhood. Using an AI tool, a description of the location will be read. They will then will be able to navigate the map with arrow keys or "move north, move east, move west, move south" commands. With each movement, the next closest crash/neighborhood/city will be selected, the movement to the new location is described (how far, direction), an AI description of the streetscape is read, and the full details of that crash/neighborhood/city will be read. Further directional commands can be given, or an options menu can be opened. If options selected, the user can change mode (crash/neighborhood/city) or adjust filters, etc. Streetscape description can be turned on or off, or switched between detailed and brief descriptions.
@@ -968,7 +802,7 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 
 ### Key Files in Detail
 
-- `ARCHITECTURE.md` — Full architecture document with data model, GraphQL schema, Prisma model, SQL indexes, action plan, and all technical details
+- `ARCHITECTURE.md` — Full architecture document with data model, GraphQL schema, Prisma model, SQL indexes, and all technical details
 - `tutorial.md` — Step-by-step tutorial draft for blog post
 - `README.md` — Project readme with changelog at the bottom
 - `data-pipeline.md` — Operator guide for routine monthly data ingestion: fetch → generate → import → refresh → validate; includes Data Ingestion Log and Full Import Checklist
@@ -987,12 +821,12 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 - `lib/__tests__/sentryConfig.test.ts` — Unit tests for `isMapboxRequest` (Mapbox hosts and subdomains match; same-origin, look-alike and unparseable URLs don't), `isHealthCheckTarget` (the health check with or without a query; other paths don't) and `resolveSentryEnvironment` (Render production/staging, dev server, local production build)
 - `lib/apollo-cache.ts` — Shared `makeApolloCache()` factory used by `app/apollo-provider.tsx`; configures `Crash` `keyFields`, `keyFields: false` on unnormalized wrapper/stat types, and `Query.fields.filterOptions: { merge: true }` so `GetFilterOptions`, `GetCounties`, and `GetCities` merge cleanly
 - `lib/__tests__/apollo-cache.test.ts` — Unit test verifying `Query.filterOptions` merges across `GetFilterOptions`, `GetCounties`, and `GetCities` with zero cache-loss warnings
-- `vitest.config.mts` — Vitest configuration (ESM) with `@` path alias
+- `vitest.config.mts` — Vitest configuration (ESM) with `@` path alias; tests run in Node, and a file that needs a DOM opts in with `// @vitest-environment jsdom` on its first line (e.g. `components/map/__tests__/crashPopupFocus.test.tsx`)
 - `components/theme-provider.tsx` — thin `NextThemesProvider` wrapper (`attribute="class"`, `defaultTheme="system"`, `enableSystem`)
 - `components/ui/theme-toggle.tsx` — Sun/Moon icon button; CSS-driven icon swap via `dark:hidden`/`hidden dark:block`
 - `context/FilterContext.tsx` — React `useReducer` filter state; `FilterProvider`, `useFilterContext()`, `toCrashFilter()`, `getActiveFilterLabels()` (returns `FilterBadgeLabel[]`: `icon` is decorative emoji, hidden from screen readers; `text` is shown; `srText` is read but not shown, for icon-only badges such as the mode badge); exports `UrlFilterState` type, `CrashFilterInput` type (includes `bbox`), `DatePreset` type (`'90d' | 'ytd' | '1y' | 'last-year' | '3y'`), `DEFAULT_DATE_PRESET` (`'1y'`), `PRESET_LABELS` record, `presetToDateRange(preset, dataBounds)` utility, and `INIT_FROM_URL` / `SET_UPDATE_WITH_MOVEMENT` / `SET_DATE_BOUNDS` / `SET_DATE_PRESET` actions; default `initialState` (exported for tests): `state: 'Washington'`, `dateFilter: { type: 'preset', preset: DEFAULT_DATE_PRESET }` (1 year), `mode: null`, `updateWithMovement: false`; county and city are decoupled (neither resets the other); `dataBounds: { minDate: string; maxDate: string } | null` holds the DB min/max CrashDate fetched on app load; preset ranges anchored to `dataBounds.maxDate` (YTD starts Jan 1 of maxDate's year, not today's, so early January before new data arrives never yields start > end; 90d, 1y = maxDate−365d, 3y) or previous full calendar year (last-year)
 - `lib/filterUrlState.ts` — Pure encode/decode utilities: `encodeFilterParams(FilterState) → URLSearchParams` (omits defaults) and `decodeFilterParams(URLSearchParams) → UrlFilterState` (falls back to defaults for absent/invalid params); URL schema: `?mode`, `?severity` (CSV, `None` doubles as `includeNoInjury`), `?date=90d|ytd|last-year|3y|none` (preset; `DEFAULT_DATE_PRESET` (`1y`) omitted), `?year` (legacy — still decoded for backward compat), `?dateFrom`/`?dateTo` (custom range), `?state` (`none` = all states), `?county`, `?city`, `?movement=1` (updateWithMovement); county/city are decoupled in both encode and decode
-- `components/filters/GeographicFilter.tsx` — Location filter UI; county and city selects (both load all Washington options, decoupled from each other); "Map Controls" section with "Update search as map moves" and "Satellite view" Switch toggles; selectors disabled when `updateWithMovement` is on
+- `components/filters/GeographicFilter.tsx` — Location filter UI; county and city selects (both load all Washington options, decoupled from each other); "Map Controls" section with "Update search as map moves", "Satellite view" and "Accessible colors" Switch toggles; selectors disabled when `updateWithMovement` is on
 - `components/FilterUrlSync.tsx` — Invisible `'use client'` bridge rendered inside `<Suspense>` within `FilterProvider`; Effect 1 (mount): reads URL → `INIT_FROM_URL`; Effect 2 (filterState dep): encodes state → `router.replace` using `usePathname()` so sub-routes are preserved; `skipFirstSyncRef` prevents initial state from overwriting incoming shared URL; early-return guard (`if (search === searchParams.toString()) return`) prevents spurious same-URL navigations that would trigger redundant RSC fetches and downstream Mapbox worker errors
 - `components/ErrorBoundary.tsx` — Reusable React class-based error boundary; `fallback` prop accepts any ReactNode; logs caught errors via `componentDidCatch`
 - `app/error.tsx` — Next.js route-level error page (client component); calls `Sentry.captureException`; shows "Something went wrong" with a `reset()` button
@@ -1004,26 +838,29 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 - `sentry.edge.config.ts` — Edge-runtime `Sentry.init`; same environment, `enabled`, integrations and `dataCollection` as the server config
 - `lib/sentryConfig.ts` — Shared Sentry settings: `SENTRY_TUNNEL_PATH` (`/monitoring`), `SENTRY_DATA_COLLECTION` (no user info/IPs, cookies, HTTP headers or bodies, or DB query data; URL query params kept), `isHealthCheckTarget(target)` (true for `/api/health`, with or without a query), `isMapboxRequest(url)` (true for `mapbox.com` and its subdomains; tested in `lib/__tests__/sentryConfig.test.ts`), `MAPBOX_WORKER_SERIALIZE_ERROR`, and the environment settings: `resolveSentryEnvironment(env)` (`production`/`staging` only when Render's `RENDER` variable is set, by `RENDER_SERVICE_NAME`; `development` for `next dev`; otherwise `local`), which `next.config.ts` runs at build time and inlines as `NEXT_PUBLIC_SENTRY_ENVIRONMENT`; `SENTRY_ENVIRONMENT` reads it back; `SENTRY_ENABLED` is false for `local`, so local production builds (`next build` + `next start`) send nothing
 - `.lighthouserc.json` — Lighthouse CI config; targets `https://crashmap.io`; uploads to temporary public storage (report-only, never fails CI)
-- `lib/crashColors.ts` — `STANDARD_COLORS` and `ACCESSIBLE_COLORS` as `Record<SeverityBucket, string>`; Paul Tol Muted palette for the accessible variant; imported by `CrashLayer.tsx`, `SeverityFilter.tsx`, and `InfoPanelContent.tsx` so all three locations always stay in sync
+- `lib/crashColors.ts` — `STANDARD_COLORS` and `ACCESSIBLE_COLORS` as `Record<SeverityBucket, string>`; Paul Tol Muted palette for the accessible variant; imported by `CrashLayer.tsx`, `SeverityFilter.tsx`, and `InfoPanelContent.tsx` so those three stay in sync (`CrashPopup.tsx` keeps its own standard palette)
 - `lib/csv-export.ts` — `generateCsv(CrashRow[]) → string` (with BOM for Excel) and `downloadCsv(content, filename)` (Blob + anchor click); no external dependencies
 - `lib/clipboard.ts` — `copyText(text, clipboard?) → Promise<boolean>`: awaits `navigator.clipboard.writeText` and resolves `false` instead of rejecting when the clipboard is missing or the write is denied
 - `lib/useIsDesktop.ts` — `useIsDesktop()` hook (`useSyncExternalStore` on `DESKTOP_MEDIA_QUERY = '(min-width: 768px)'`, returning `false` during SSR) so mobile first load skips mounting desktop-only panels; tested in `lib/__tests__/useIsDesktop.test.ts`
+- `lib/usePanelFocus.ts` — `usePanelFocus()` hook for the desktop side panels: focuses the close button when the user opens a panel (it may mount later, being lazy-loaded) but not on page load, and returns focus to the opener on close
 - `lib/zeroResultsToast.ts` — Zero-results toast (#255): `zeroResultsToastAction({ loading, hasError, skipped, followsMap, totalCount })` returns show/dismiss/keep; it shows only for a successful empty result (`totalCount === 0`), never in "Update search as map moves" mode (`followsMap`, where an empty viewport is the cause), keeps its state while a query loads (no flicker), and dismisses on errors and skipped queries so it never stacks with the no-dates or no-severity toasts. `applyZeroResultsToast` calls Sonner with the fixed id `no-crashes-match` and `duration: Infinity`; `CrashLayer` runs it on every query state change and on unmount. Tested in `lib/__tests__/zeroResultsToast.test.ts` (Sonner mocked)
 - `components/export/ExportButton.tsx` — Self-contained export button; uses `useLazyQuery(GET_CRASHES_EXPORT, { fetchPolicy: 'no-cache' })` with current filter state; two variants: `icon` (for SummaryBar, desktop-only) and `full` (for Sidebar/FilterOverlay); builds descriptive filename from active geo/date filters
-- `components/layout/AppShell.tsx` — `'use client'` layout orchestrator; fetches `GET_FILTER_OPTIONS` date bounds on mount so `CrashLayer` does not wait for `Sidebar`/`DateFilter`; uses `useIsDesktop()` to mount desktop `Sidebar` and `InfoSidePanel` (and `ExportButton` in `SummaryBar`) only at `>=768px`, and lazy-loads `Sidebar`, `InfoSidePanel`, `FilterOverlay`, `InfoOverlay`, and `ExportButton` via `next/dynamic` (`ssr: false`); flex container managing `sidebarOpen`, `infoPanelOpen`, `overlayOpen`, `infoOverlayOpen`, and `infoPanelView: 'info' | 'support'` state; Info (ℹ) and Heart (❤) buttons top-left open the left panel in the respective view; both panels default open on desktop; `map.resize()` fires (0ms timeout) on all panel state changes; wraps `MapContainer` and panels in `ErrorBoundary`; top-right buttons: Eye (accessible colors toggle, `variant="default"` when active), ThemeToggle, SlidersHorizontal; all use `dark:bg-zinc-900 dark:border-zinc-700` for solid dark-mode appearance; renders a persistent top-center "No dates selected" warning banner (`TriangleAlert` icon) when `filterState.dateFilter.type === 'none'`, and a "No severities selected" one when `hasNoSeverity(filterState)` (every severity box unchecked; `CrashLayer` then skips the query and reports 0 crashes, #208); bottom-left controls: Box (tilt toggle, `variant="default"` when pitch > 0, calls `map.easeTo({ pitch: 0|45 })`), Plus (`map.zoomIn()`), Minus (`map.zoomOut()`), positioned at `absolute bottom-14 left-4 md:bottom-6`; `tilted` local state tracks button appearance; center map div has `id="map-region"` + `role="main"` (skip-link target) and holds `MapLoadingOverlay`; the filter-toggle buttons swap their icon for a small spinner while loading; `filterTriggerRef` + `infoTriggerRef` hold refs to mobile trigger buttons; `prevOverlayOpenRef`/`prevInfoOverlayOpenRef` track prior open state so focus restores to the correct trigger when overlays close
-- `components/map/MapContainer.tsx` — `'use client'` Mapbox map filling parent container; `aria-label="Crash data map"` for screen readers; map style driven by `filterState.satellite` (satellite-streets-v12) and `resolvedTheme` (dark/light); clicking a crash zooms + tilts the map and restores the original viewport on popup close (saved in `savedViewportRef`; `useImperativeHandle` forwards the internal map ref externally); lazy-loads `<CrashPopup>` via `next/dynamic` (`ssr: false`) when a crash is selected; click zoom is metered: `newZoom = (savedViewport.zoom + TARGET_ZOOM) / 2` so the map always flies halfway to 15.5 rather than jumping there directly; Mapbox `padding` (mobile: top 200/bottom 70, desktop: top 150) offsets the center so the popup clears the top UI buttons, reset to zero on popup close; `flyingRef` prevents `onMoveEnd` from recording programmatic `flyTo` positions; `handleMoveEnd` updates `savedViewportRef` (center, zoom, bearing, pitch) on user-initiated camera moves so closing the popup returns to wherever the user navigated
+- `components/layout/AppShell.tsx` — `'use client'` layout orchestrator; fetches `GET_FILTER_OPTIONS` date bounds on mount so `CrashLayer` does not wait for `Sidebar`/`DateFilter`; uses `useIsDesktop()` to mount desktop `Sidebar` and `InfoSidePanel` (and `ExportButton` in `SummaryBar`) only at `>=768px`, and lazy-loads `Sidebar`, `InfoSidePanel`, `FilterOverlay`, `InfoOverlay`, and `ExportButton` via `next/dynamic` (`ssr: false`); flex container managing `sidebarOpen`, `infoPanelOpen`, `overlayOpen`, `infoOverlayOpen`, and `infoPanelView: 'info' | 'support'` state; Info (ℹ) and Heart (❤) buttons top-left open the left panel in the respective view; both panels default open on desktop; `map.resize()` fires (0ms timeout) on all panel state changes; wraps `MapContainer` and panels in `ErrorBoundary`; top-right buttons: Eye (accessible colors toggle, `variant="default"` when active), ThemeToggle, SlidersHorizontal; all use `dark:bg-zinc-900 dark:border-zinc-700` for solid dark-mode appearance; shows a persistent Sonner `toast.warning`, "No dates selected", when `filterState.dateFilter.type === 'none'`, and a "No severities selected" one when `hasNoSeverity(filterState)` (every severity box unchecked; `CrashLayer` then skips the query and reports 0 crashes, #208); bottom-left controls: Box (tilt toggle, `variant="default"` when pitch > 0, calls `map.easeTo({ pitch: 0|45 })`), Plus (`map.zoomIn()`), Minus (`map.zoomOut()`), positioned at `absolute bottom-14 left-4 md:bottom-6`; `tilted` local state tracks button appearance; center map div has `id="map-region"` + `role="main"` (skip-link target) and holds `MapLoadingOverlay`; the filter-toggle buttons swap their icon for a small spinner while loading; `filterTriggerRef` + `infoOpenerRef` hold refs to mobile trigger buttons; `prevOverlayOpenRef`/`prevInfoOverlayOpenRef` track prior open state so focus restores to the correct trigger when overlays close; widening to the desktop width closes the mobile overlays and focuses `#map-region`, since the triggers are hidden there; `usePanelFocus()` (once per panel) handles focus for the desktop side panels
+- `components/map/MapContainer.tsx` — `'use client'` Mapbox map filling parent container; the canvas is named "Crash data map" through Mapbox's `locale`; camera moves are not `essential`, so they jump instead of animating under `prefers-reduced-motion`; map style driven by `filterState.satellite` (satellite-streets-v12) and `resolvedTheme` (dark/light); clicking a crash zooms + tilts the map and restores the original viewport on popup close (saved in `savedViewportRef`; `useImperativeHandle` forwards the internal map ref externally); lazy-loads `<CrashPopup>` via `next/dynamic` (`ssr: false`) when a crash is selected; click zoom is metered: `newZoom = (savedViewport.zoom + TARGET_ZOOM) / 2` so the map always flies halfway to 15.5 rather than jumping there directly; Mapbox `padding` (mobile: top 200/bottom 70, desktop: top 150) offsets the center so the popup clears the top UI buttons, reset to zero on popup close; `flyingRef` prevents `onMoveEnd` from recording programmatic `flyTo` positions; `handleMoveEnd` updates `savedViewportRef` (center, zoom, bearing, pitch) on user-initiated camera moves so closing the popup returns to wherever the user navigated
 - `components/map/CrashLayer.tsx` — Queries `GET_CRASHES` with `fetchPolicy: 'no-cache'` (using `lastData` state alongside `previousData` to avoid flashing empty on refetch) and skips `InMemoryCache` normalization for thousands of read-only crash rows; memoizes `queryFilter`, four severity layers (`noneLayer`, `minorLayer`, `majorLayer`, `deathLayer`), and `buildCrashGeoJson(items)` (exported and unit-tested in `components/map/__tests__/CrashLayer.test.ts`); manages auto-zoom on geo-filter changes, `updateWithMovement` bbox queries, display-limit toast, and zero-results toast
 - `components/map/MapLoadingOverlay.tsx` — Centered loading overlay rendered by `AppShell` inside `#map-region` (absolute, `z-[1]` so the z-10 controls stay above it, `pointer-events-none` so the map stays pannable); driven by `filterState.isLoading` (set by `CrashLayer`); `useDelayedFlag` shows it only after 300ms so fast or cached responses don't flash it (its timer logic is the exported, fake-timer-tested `scheduleDelayedFlag`); when shown, a `bg-black/25` (dark: `/45`) scrim with a 48px `Loader2` (`motion-safe:animate-spin`) on a solid `bg-background/90` disc, so it keeps contrast over any basemap, and no visible text (Nick's call) but an sr-only "Loading crashes…"; `app/globals.css` gives `.mapboxgl-popup` `z-index: 2` so an open crash popup stays above the scrim; the outer `role="status"` region always renders so screen readers announce the sr-only text when it appears (#253). `MapLoadingOverlayView` is the stateless markup, tested with `renderToStaticMarkup`
-- `components/map/CrashPopup.tsx` — Crash detail popup component; receives `crash: SelectedCrash` + `onClose` props; renders Mapbox `Popup` with date, time, injury type (color dot), mode, city/county, jurisdiction, involved persons, report number (with copy-to-clipboard), Apple Maps link, and Google Street View link; owns `copied` state internally; copies with `copyText` (`lib/clipboard.ts`) and sets `copied` only when the write succeeds, otherwise shows an 8-second `toast.error` with the number; the 2s "copied" reset timer lives in a ref, restarts on each click and is cleared on unmount; copy button uses `aria-label={copied ? 'Report number copied' : 'Copy report number'}` (no `title`); both icon variants have `aria-hidden="true"`; exports `SelectedCrash` type
-- `components/sidebar/Sidebar.tsx` — Filter panel; flex column (desktop only) with title + X close button; shows crash count at top of filter content
-- `components/overlay/FilterOverlay.tsx` — Full-screen filter overlay (mobile, <768px); `role="dialog"` + `aria-modal="true"` + `aria-labelledby="filter-overlay-title"`; Escape key closes; focus moves to close button on open; shows crash count in header below "Filters" title
+- `components/map/CrashPopup.tsx` — Crash detail popup component; receives `crash: SelectedCrash` + `onClose` props; renders Mapbox `Popup` with date, time, injury type (color dot), mode, city/county, jurisdiction, involved persons, report number (with copy-to-clipboard), Apple Maps link, and Google Street View link; owns `copied` state internally; copies with `copyText` (`lib/clipboard.ts`) and sets `copied` only when the write succeeds, otherwise shows an 8-second `toast.error` with the number; the 2s "copied" reset timer lives in a ref, restarts on each click and is cleared on unmount; for those 2s the copy button's name changes from "Copy report number" to "Report number copied", and an sr-only status announces the same text; opening it focuses the details (a named group), and Escape closes it; both icon variants have `aria-hidden="true"`; exports `SelectedCrash` type
+- `components/sidebar/Sidebar.tsx` — Filter panel; an `<aside>` named by its heading; flex column (desktop only) with title + X close button; shows crash count at top of filter content
+- `components/overlay/FilterOverlay.tsx` — Full-screen filter overlay (mobile, <768px); rendered in `MobileOverlay`, named by its `Dialog.Title`; shows crash count in header below "Filters" title
+- `components/overlay/MobileOverlay.tsx` — Shared full-screen modal for the mobile overlays, built on Radix `Dialog`: focus starts on the close button and stays inside, Escape closes it (after any open select or calendar), and the page behind is hidden from screen readers. `AppShell` returns focus to the button that opened it
+- `components/info/InfoPanelBody.tsx` — Scroll area shared by `InfoSidePanel` and `InfoOverlay`; shows `InfoPanelContent` or `SupportPanelContent`, and moves focus to itself (a named group) when the view changes; exports the `InfoPanelView` type
 - `components/info/InfoPanelContent.tsx` — Info panel content: dedication, data description + WSDOT link + GitHub link, map key, data disclaimer, Get Involved links, "❤️ Support this App" nav button; accepts `onSwitchView` callback
-- `components/info/InfoOverlay.tsx` — Mobile full-screen info overlay (`md:hidden`); `role="dialog"` + `aria-modal="true"` + `aria-labelledby="info-overlay-title"`; Escape key closes; focus moves to close button on open; accepts `view` and `onSwitchView` props; renders `InfoPanelContent` or `SupportPanelContent` based on view
-- `components/info/InfoSidePanel.tsx` — Left panel; flex column (desktop only) with title + X close button; accepts `view?: 'info' | 'support'` and `onSwitchView`; exports `InfoPanelView` type; `PanelBody` helper selects content component; the scroll area is `relative` so absolutely positioned `sr-only` text inside it is clipped (the same applies to the scroll areas in `InfoOverlay`, `Sidebar` and `FilterOverlay`; see #234)
+- `components/info/InfoOverlay.tsx` — Mobile full-screen info overlay (`md:hidden`); rendered in `MobileOverlay`, named by its `Dialog.Title`; accepts `view` and `onSwitchView` props; content comes from `InfoPanelBody`
+- `components/info/InfoSidePanel.tsx` — Left panel; flex column (desktop only) with title + X close button; accepts `view?: 'info' | 'support'` and `onSwitchView`; an `<aside>` named by its heading; content comes from `InfoPanelBody`; the scroll area is `relative` so absolutely positioned `sr-only` text inside it is clipped (the same applies to the scroll areas in `InfoOverlay`, `Sidebar` and `FilterOverlay`; see #234)
 - `components/info/SupportPanelContent.tsx` — Support panel content: "Support this App" heading, hosting blurb, PayPal/CashApp/Venmo links, contact link, "← Back to Info" nav button; accepts `onSwitchView` callback
 - `components/info/PanelCredit.tsx` — Shared author credit block rendered at the top of both info and support panel contents; "Created by Nick Magruder" (linked) + tagline
-- `components/summary/SummaryBar.tsx` — Mobile: fixed full-width strip flush against viewport bottom with active filter badges (an sr-only "Active filters:" intro, then a `<ul role="list">` of `FilterBadgeLabel` badges with emoji `aria-hidden` and any `srText` as sr-only text; index keys, since county and city can share a name); Desktop: floating centered `rounded-md` bar near the bottom edge. Crash count removed (moved to filter panels); `actions` slot (export button) shown on desktop only; no loading spinner (moved to `MapLoadingOverlay`, #253)
-- `components/filters/DateFilter.tsx` — Date filter UI; reads `dataBounds` populated by `AppShell` and lazy-loads shadcn `Calendar` (`@daypicker/react` v10) via `next/dynamic` (`ssr: false`) only when the custom-range popover opens; five named preset buttons in `QUICK_PRESETS` order (90d, YTD, 1yr, Last Year, 3yrs) backed by `DatePreset` type; pressing an active preset toggles it off (`CLEAR_DATE`); custom range popover (`Popover` + `Calendar`) shows computed date range in its trigger label when a preset is active; popover contains a single-month shadcn `Calendar` (`mode="range"`, `captionLayout="dropdown"`) with month/year dropdowns bounded by `dataBounds` (`startMonth`/`endMonth`); controlled `month`/`setMonth` state seeded from active preset range start on open; DayPicker (v10, `@daypicker/react`) first-click quirk patched: `from === to` on first click is intercepted and treated as start-only; commits immediately when both dates are selected, popover auto-closes; Clear wipes selection and keeps popover open; `dateFilter.type === 'none'` skips the GraphQL query in `CrashLayer` and shows a warning banner on the map; Sonner `toast.error` fires for out-of-range dates
+- `components/summary/SummaryBar.tsx` — Mobile: fixed full-width strip flush against viewport bottom with active filter badges (an sr-only "Active filters:" intro, then a `<ul role="list">` of `FilterBadgeLabel` badges with emoji `aria-hidden` and any `srText` as sr-only text; index keys, since county and city can share a name); Desktop: floating centered `rounded-md` bar near the bottom edge. The visible crash count is in the filter panels; when none is open, an sr-only status here announces it (`announcedCount`); `actions` slot (export button) shown on desktop only; no loading spinner (moved to `MapLoadingOverlay`, #253)
+- `components/filters/DateFilter.tsx` — Date filter UI; reads `dataBounds` populated by `AppShell` and lazy-loads shadcn `Calendar` (`@daypicker/react` v10) via `next/dynamic` (`ssr: false`) only when the custom-range popover opens; five named preset buttons in `QUICK_PRESETS` order (90d, YTD, 1yr, Last Year, 3yrs) backed by `DatePreset` type; pressing an active preset toggles it off (`CLEAR_DATE`); custom range popover (`Popover` + `Calendar`) shows computed date range in its trigger label when a preset is active; popover contains a single-month shadcn `Calendar` (`mode="range"`, `captionLayout="dropdown"`) with month/year dropdowns bounded by `dataBounds` (`startMonth`/`endMonth`); controlled `month`/`setMonth` state seeded from active preset range start on open; DayPicker (v10, `@daypicker/react`) first-click quirk patched: `from === to` on first click is intercepted and treated as start-only; commits immediately when both dates are selected, popover auto-closes; Clear wipes selection and keeps popover open; `dateFilter.type === 'none'` skips the GraphQL query in `CrashLayer` and `AppShell` shows a persistent warning toast; Sonner `toast.error` fires for out-of-range dates
 - `components/ui/input.tsx` — shadcn Input component
 - `components/ui/sonner.tsx` — shadcn Sonner toast wrapper; `<Toaster />` rendered in `app/layout.tsx`; `position="top-center"`, `offset={32}` (desktop), `mobileOffset={{ top: 80, right: 16, left: 16, bottom: 16 }}` (mobile ≤600px, full-width, below top buttons); `toast.error(msg)` from `sonner` used for date validation errors in `DateFilter`; `toast.warning(..., { id, duration: Infinity })` used in `CrashLayer` for the 40,000-crash display-limit warning and, via `lib/zeroResultsToast.ts`, the "No crashes match your filters" warning
 - `lib/generated/prisma/` — Generated Prisma client (gitignored; regenerated via `postinstall: prisma generate`)
@@ -1063,8 +900,9 @@ Set via `headers()` in `next.config.ts`.
 
 - `'unsafe-inline'` in `script-src`/`style-src`: Next.js hydration scripts plus Tailwind/Mapbox inline styles
 - `'unsafe-eval'` in development only (Next.js HMR)
-- `blob:` in both `img-src` and `worker-src`: Mapbox GL spawns workers from blob URLs
-- `connect-src` and `img-src` allow `https://*.mapbox.com` (and `events.mapbox.com` for telemetry)
+- `default-src 'self'` and `font-src 'self'`: `next/font` self-hosts Geist at build time
+- `worker-src blob:`: Mapbox GL spawns workers from blob URLs; `img-src` also allows `data:` and `blob:`
+- `connect-src` and `img-src` allow `https://*.mapbox.com`; `connect-src` also allows `events.mapbox.com` (telemetry) and Sentry's ingest hosts, `https://*.ingest.sentry.io` and `https://*.ingest.us.sentry.io`
 - `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`
 
 #### CORS on the GraphQL Route Handler
@@ -1075,6 +913,13 @@ Copy the response headers into a fresh `Headers` instance rather than mutating a
 async function withCors(response: Response, request: NextRequest): Promise<NextResponse> {
   const headers = new Headers(response.headers)
   headers.set('Access-Control-Allow-Origin', getCorsOrigin(request))
-  return new NextResponse(response.body, { status: response.status, headers })
+  for (const [key, value] of Object.entries(CORS_HEADERS)) {
+    headers.set(key, value)
+  }
+  return new NextResponse(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
 }
 ```

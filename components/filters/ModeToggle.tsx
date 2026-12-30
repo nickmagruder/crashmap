@@ -1,10 +1,12 @@
 'use client'
 
+import { useId } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useFilterContext, type ModeFilter } from '@/context/FilterContext'
 
 export function ModeToggle() {
   const { filterState, dispatch } = useFilterContext()
+  const labelId = useId()
 
   const value = filterState.mode ?? 'all'
 
@@ -19,8 +21,16 @@ export function ModeToggle() {
 
   return (
     <div className="space-y-1">
-      <p className="text-sm font-medium">Mode</p>
-      <ToggleGroup type="single" variant="outline" value={value} onValueChange={handleChange}>
+      <p id={labelId} className="text-sm font-medium">
+        Mode
+      </p>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        value={value}
+        onValueChange={handleChange}
+        aria-labelledby={labelId}
+      >
         <ToggleGroupItem value="all" aria-label="All modes">
           All
         </ToggleGroupItem>

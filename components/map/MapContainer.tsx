@@ -25,6 +25,8 @@ type SavedViewport = {
 const DESKTOP_VIEW = { longitude: -122.336, latitude: 47.6062, zoom: 10.5 }
 const MOBILE_VIEW = { longitude: -122.336, latitude: 47.6062, zoom: 10.25 }
 const TARGET_ZOOM = 15.5
+// Mapbox names the canvas itself, so an aria-label on <Map> never reaches the page.
+const MAP_LOCALE = { 'Map.Title': 'Crash data map' }
 
 export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768
@@ -62,6 +64,11 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
   }, [])
 
   const closePopup = useCallback(() => {
+    // The popup takes the focused element with it, so hand focus back to the map.
+    const focused = document.activeElement
+    if (focused === document.body || focused?.closest('.mapboxgl-popup')) {
+      internalMapRef.current?.getMap().getCanvas().focus({ preventScroll: true })
+    }
     setSelectedCrash(null)
     const saved = savedViewportRef.current
     if (saved && internalMapRef.current) {
@@ -76,7 +83,6 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
         pitch: saved.pitch,
         padding: { top: 0, bottom: 0, left: 0, right: 0 },
         duration: 800,
-        essential: true,
       })
       savedViewportRef.current = null
     }
@@ -135,7 +141,6 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
         pitch: 45,
         padding,
         duration: 800,
-        essential: true,
       })
     },
     [closePopup]
@@ -151,7 +156,7 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
       interactiveLayerIds={INTERACTIVE_LAYER_IDS}
       onClick={handleMapClick}
       onMoveEnd={handleMoveEnd}
-      aria-label="Crash data map"
+      locale={MAP_LOCALE}
     >
       <CrashLayer />
       {selectedCrash && <CrashPopup crash={selectedCrash} onClose={closePopup} />}
