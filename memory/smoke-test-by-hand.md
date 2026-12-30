@@ -8,21 +8,19 @@ Learned smoke-testing Phase 9.2 on 2026-11-16, checked against the code on
 2026-12-30. When and where to test, and the checklist, are in `AGENTS.md` →
 Working rules → Smoke testing.
 
-**Before testing:** check that the PR merged and its deploy finished
-(`gh pr view <n>`, `gh run list --branch main`). A Render log with no "Your
-service is live" line is still deploying.
-
 **Steps**
 
 - The count text ("N crashes") and the URL params (`mode`, `date`, `county`,
-  `dateFrom`/`dateTo`) update on each filter change, so read those instead of
-  taking screenshots.
+  `city`, `dateFrom`/`dateTo`) update on each filter change, so read those
+  instead of taking screenshots. Defaults are omitted: picking the `1yr`
+  preset removes `date`.
 - The county and city selects are Radix: open one, type the name ("King",
   "Seattle") and press Enter. King → Seattle with Pedestrian and YTD gives a
   small, quick set (8 crashes on 2026-11-16).
 - Choosing a county zooms the map to it. Clicking a dot opens the popup.
 - The copy button's accessible name changes to "Report number copied", so it
-  can be checked without reading the clipboard.
+  can be checked without reading the clipboard. It changes only if the copy
+  succeeds (otherwise an error toast shows) and resets after 2 seconds.
 - The theme toggle is at the top right of the map. "Accessible colors" is a
   switch under Map Controls in the filter panel, and an eye button beside the
   theme toggle. Set both back afterwards.
