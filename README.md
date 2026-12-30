@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.25
+**Version:** 0.7.26
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1124,4 +1124,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-30 — Tests for the Crash Popup's Focus and Escape Behaviour
 
-- Added tests that a crash popup takes focus when it opens, gives it back to the map when it closes, closes on Escape only when nothing is open on top of it, and announces a copied report number (#321). They run in jsdom, a new dev dependency; the other tests still run in plain Node. The app is unchanged.
+- Added tests that a crash popup takes focus when it opens, gives it back to the map when it closes, closes on Escape only when nothing is open on top of it, and announces a copied report number (#321). They run in jsdom, a new dev dependency; the other tests still run in plain Node. The app is unchanged. Bumped version to 0.7.26.
