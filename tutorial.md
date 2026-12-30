@@ -2424,6 +2424,8 @@ The Sheet sidebar animates open/closed with a CSS transition (~300ms). Calling `
 
 > **Phase 5 note:** When the Sheet sidebar was replaced with a pinnable flex-column panel (which has no CSS animation), the timeout was reduced to `0` — just enough to defer past the synchronous state update. The pattern is the same; only the delay changes.
 
+> **Later note:** The effect below only runs when panel state changes, so it missed panels that finished loading after Mapbox had measured the map, and the map stayed too wide. `MapContainer` now watches the map's container with a `ResizeObserver` and calls `map.resize()` whenever its size changes, and the effect in `AppShell` is gone (#339).
+
 #### Convert `MapContainer` to `forwardRef`
 
 The `Map` component from `react-map-gl/mapbox` accepts a `ref` that exposes the underlying `MapRef` instance. We need to surface this ref to `AppShell`, which means converting `MapContainer` from a plain function to a `forwardRef` component:
@@ -5590,6 +5592,8 @@ useEffect(() => {
 }, [sidebarOpen, overlayOpen, infoPanelOpen, infoOverlayOpen])
 ```
 
+> **Later note:** `MapContainer` now does this itself with a `ResizeObserver`, so `AppShell` no longer calls `map.resize()` (#339).
+
 Both panels default to open on desktop. The Info/Heart/Sliders buttons reopen their respective panels after the user closes them with the X button.
 
 #### Emoji favicon
@@ -5715,7 +5719,7 @@ When a user clicks a crash dot, the map should zoom in and tilt toward that loca
 
 There are three sub-problems to solve:
 
-1. **Accessing the map imperatively** — `MapContainer` uses `forwardRef` to expose its `MapRef` to `AppShell` (for `map.resize()`). We need an internal ref for `flyTo()` calls without breaking the external one.
+1. **Accessing the map imperatively** — `MapContainer` uses `forwardRef` to expose its `MapRef` to `AppShell` (for the zoom and tilt buttons). We need an internal ref for `flyTo()` calls without breaking the external one.
 2. **Saving viewport state without extra renders** — the "before" view (center, zoom, pitch, bearing) only needs to be restored once; storing it in a `ref` instead of `useState` avoids unnecessary re-renders.
 3. **Crash-to-crash navigation** — if the user clicks a second crash while one popup is open, the map should fly to the new crash but restore all the way back to the _original_ viewport, not the already-zoomed first crash.
 

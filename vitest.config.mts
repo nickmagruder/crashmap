@@ -8,11 +8,11 @@ export default defineConfig({
     // `npm run test:coverage` (and CI) report coverage and fail below the
     // thresholds: a ratchet, not a target. They are the measured values
     // rounded down to whole percents. Raise them when coverage rises; don't
-    // lower them to get a change through (CONTRIBUTING.md). Branches and
-    // functions are one point lower, because losing a single covered one would
-    // fail them otherwise: 50% needs all 354 branches that CI covers, and 45%
-    // needs all 114 functions (local Windows runs cover 115 or 116, cause
-    // unknown).
+    // lower them to get a change through (CONTRIBUTING.md). Statements and
+    // branches are one point lower, because losing a single covered one would
+    // fail them otherwise: 52% needs all 523 statements that CI covers, and
+    // 50% needs all 355 branches (local Windows runs cover one or two more
+    // statements and functions, cause unknown).
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'json-summary'],
@@ -23,7 +23,7 @@ export default defineConfig({
         'lib/**/*.{ts,tsx}',
       ],
       exclude: ['**/__tests__/**', '**/__generated__/**', 'lib/generated/**', 'components/ui/**'],
-      thresholds: { statements: 51, branches: 49, functions: 44, lines: 52 },
+      thresholds: { statements: 51, branches: 49, functions: 45, lines: 53 },
     },
   },
   resolve: {

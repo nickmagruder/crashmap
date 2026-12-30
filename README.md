@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.32
+**Version:** 0.7.33
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1160,3 +1160,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — CSV Export Follows the Map
 
 - With "Update search as map moves" on, the CSV export now covers the visible map area, like the map and the crash count, instead of the selected state, county and city. Its filename leaves those out, and the button is disabled until the visible area is known. The map and the export now build their query in one place, `toCrashFilter` (#331). The new tests raise coverage, so its thresholds go up too. Bumped version to 0.7.32.
+
+### 2026-12-30 — Map Fits Its Space on Desktop
+
+- The desktop map no longer loads wider than its space, which put its centre off to one side and hid part of it behind the filter panel. Mapbox could measure the space before the side panels had loaded; the map now adjusts whenever its space changes. The smoke test checks this (#339). Coverage rose a little, so two of its thresholds go up. Bumped version to 0.7.33.
