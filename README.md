@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.24
+**Version:** 0.7.30
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1114,3 +1114,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Re-sync the Change Guards Test
 
 - Re-synced the change guards test from [clankers](https://github.com/nickmagruder/clankers/tree/main/templates/change-guards), which drops a type cast (nickmagruder/clankers#294). The app is unchanged. Bumped version to 0.7.24.
+
+### 2026-12-30 — Refresh the CI Build Cache When Nested Source Files Change
+
+- CI's Next.js build cache key now covers source files in every folder. Its patterns matched only files at the top of the repo, so a change in `app/`, `components/` or `lib/` kept the old key and the updated cache was never saved. The key leaves out source files in `node_modules`; the two copies of the step in `tutorial.md` match (#333). Bumped version to 0.7.30.
