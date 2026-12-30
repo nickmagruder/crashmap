@@ -1159,4 +1159,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-30 — CSV Export Follows the Map
 
-- With "Update search as map moves" on, the CSV export now covers the visible map area, like the map and the crash count, instead of the selected state, county and city. Its filename leaves those out, and the button is disabled until the visible area is known. The map and the export now build their query in one place, `toCrashFilter` (#331). Bumped version to 0.7.32.
+- With "Update search as map moves" on, the CSV export now covers the visible map area, like the map and the crash count, instead of the selected state, county and city. Its filename leaves those out, and the button is disabled until the visible area is known. The map and the export now build their query in one place, `toCrashFilter` (#331). The new tests raise coverage, so its thresholds go up too. Bumped version to 0.7.32.
