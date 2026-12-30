@@ -5848,6 +5848,7 @@ Add `updateWithMovement: boolean` to `FilterState` and `UrlFilterState`, along w
 When `updateWithMovement` is on:
 
 - The crash query replaces `state`/`county`/`city` with a `bbox` input computed from the map viewport
+- The CSV export covers the same area, leaves the state, county and city out of its filename, and is disabled until the viewport is known
 - The county and city selectors in the UI are disabled and greyed out
 - Auto-zoom on geographic filter change is suppressed (the user is navigating manually)
 - The active filter badge shows "📍 Viewport" instead of a county/city name
@@ -5858,7 +5859,7 @@ In `CrashLayer`, when `updateWithMovement` turns on:
 
 1. Immediately capture the current viewport as the initial bbox
 2. Register a `moveend` listener that re-captures on each pan/zoom-end
-3. The bbox is local state (`useState`) in `CrashLayer` — it drives a new query variable, triggering Apollo to refetch
+3. Dispatch it to `FilterContext` as `viewport` (`viewport: BBox | null` in `FilterState`, set by a `SET_VIEWPORT` action). `toCrashFilter` turns it into the `bbox` query variable, triggering Apollo to refetch. Keeping it in context rather than in `CrashLayer` lets the CSV export cover the same area as the map
 
 ```ts
 useEffect(() => {
@@ -5870,18 +5871,21 @@ useEffect(() => {
     const ne = map.unproject([canvas.clientWidth, 0])
     const latBuf = (ne.lat - sw.lat) * 0.05
     const lngBuf = (ne.lng - sw.lng) * 0.05
-    setBbox({
-      minLat: sw.lat - latBuf,
-      minLng: sw.lng - lngBuf,
-      maxLat: ne.lat + latBuf,
-      maxLng: ne.lng + lngBuf,
+    dispatch({
+      type: 'SET_VIEWPORT',
+      payload: {
+        minLat: sw.lat - latBuf,
+        minLng: sw.lng - lngBuf,
+        maxLat: ne.lat + latBuf,
+        maxLng: ne.lng + lngBuf,
+      },
     })
   }
 
   captureBbox() // seed immediately
   map.on('moveend', captureBbox)
   return () => map.off('moveend', captureBbox)
-}, [map, filterState.updateWithMovement])
+}, [map, filterState.updateWithMovement, dispatch])
 ```
 
 Using `moveend` (not `move`) means the query only fires when the user finishes interacting, not on every animation frame.

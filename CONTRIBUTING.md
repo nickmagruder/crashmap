@@ -32,9 +32,10 @@ below, and [`AGENTS.md`](AGENTS.md) holds the agent-facing version.
 - **Coverage only goes up.** `npm run test:coverage` (and CI) fails when
   coverage drops below `coverage.thresholds` in `vitest.config.mts`. They
   are a ratchet, not a target: the measured percentages, rounded down to
-  whole numbers (functions is one point lower; the comment there says
-  why). When a change raises a measure past the next whole number, raise
-  its threshold in the same PR, using the figures from the CI `check` log.
+  whole numbers (branches and functions are one point lower; the comment
+  there says why). When a change raises a measure past the next whole
+  number, raise its threshold in the same PR, using the figures from the
+  CI `check` log.
   When a change drops below one (new code without tests lowers it too),
   add tests instead of lowering it. If the drop is right, for example
   because tested code was deleted, lower it only as far as needed and say

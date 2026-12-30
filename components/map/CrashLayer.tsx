@@ -7,12 +7,7 @@ import type { LayerProps } from 'react-map-gl/mapbox'
 import type { FeatureCollection, Point } from 'geojson'
 import { toast } from 'sonner'
 import { GET_CRASHES } from '@/lib/graphql/queries'
-import {
-  useFilterContext,
-  toCrashFilter,
-  hasNoSeverity,
-  type CrashFilterInput,
-} from '@/context/FilterContext'
+import { useFilterContext, toCrashFilter, hasNoSeverity } from '@/context/FilterContext'
 import { STANDARD_COLORS, ACCESSIBLE_COLORS } from '@/lib/crashColors'
 import { applyZeroResultsToast } from '@/lib/zeroResultsToast'
 
@@ -134,10 +129,6 @@ export function CrashLayer() {
     return { noneLayer: none, minorLayer: minor, majorLayer: major, deathLayer: death }
   }, [colors, opacityOffset])
 
-  // Viewport bbox — only used when updateWithMovement is on.
-  type BBox = NonNullable<CrashFilterInput['bbox']>
-  const [bbox, setBbox] = useState<BBox | undefined>(undefined)
-
   // Two-ref pattern for geo-filter-triggered auto-zoom.
   // Effect 1 sets a pending flag when state/county/city changes.
   // Effect 2 executes the zoom once fresh data arrives.
@@ -148,20 +139,7 @@ export function CrashLayer() {
   })
   const zoomPendingRef = useRef(false)
 
-  // Build the query filter: when updateWithMovement, use bbox and drop geo text fields.
-  const queryFilter: CrashFilterInput = useMemo(
-    () =>
-      filterState.updateWithMovement
-        ? {
-            ...toCrashFilter(filterState),
-            state: undefined,
-            county: undefined,
-            city: undefined,
-            bbox: bbox ?? undefined,
-          }
-        : toCrashFilter(filterState),
-    [filterState, bbox]
-  )
+  const queryFilter = useMemo(() => toCrashFilter(filterState), [filterState])
 
   const noDateFilter = filterState.dateFilter.type === 'none'
   const presetWithoutBounds =
@@ -277,7 +255,8 @@ export function CrashLayer() {
   }, [map])
 
   // When updateWithMovement is on: capture the current viewport and listen for moveend.
-  // The bbox state drives a query re-run on each pan/zoom-end.
+  // The viewport drives a query re-run on each pan/zoom-end. It lives in the filter context
+  // so the CSV export covers the same area (#331).
   useEffect(() => {
     if (!map || !filterState.updateWithMovement) return
 
@@ -294,11 +273,14 @@ export function CrashLayer() {
       // Add 5% buffer so crashes near the edge load before the user pans to them.
       const latBuf = (ne.lat - sw.lat) * 0.05
       const lngBuf = (ne.lng - sw.lng) * 0.05
-      setBbox({
-        minLat: sw.lat - latBuf,
-        minLng: sw.lng - lngBuf,
-        maxLat: ne.lat + latBuf,
-        maxLng: ne.lng + lngBuf,
+      dispatch({
+        type: 'SET_VIEWPORT',
+        payload: {
+          minLat: sw.lat - latBuf,
+          minLng: sw.lng - lngBuf,
+          maxLat: ne.lat + latBuf,
+          maxLng: ne.lng + lngBuf,
+        },
       })
     }
 
@@ -308,7 +290,7 @@ export function CrashLayer() {
     return () => {
       map.off('moveend', captureBbox)
     }
-  }, [map, filterState.updateWithMovement])
+  }, [map, filterState.updateWithMovement, dispatch])
 
   // Effect 1: detect geographic filter changes and set pending zoom flag.
   // Skip auto-zoom when updateWithMovement is on (map position is user-driven).
