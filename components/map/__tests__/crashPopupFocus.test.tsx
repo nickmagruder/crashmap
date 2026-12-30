@@ -226,7 +226,7 @@ describe('crash popup Escape', () => {
 })
 
 describe('crash popup copy', () => {
-  it('announces a copied report number', async () => {
+  it('announces a copied report number and names the button after it', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     await render(<MapContainer />)
@@ -234,10 +234,10 @@ describe('crash popup copy', () => {
     const status = details()?.querySelector('[role="status"]')
     expect(status?.textContent).toBe('')
 
-    await act(async () =>
-      details()?.querySelector<HTMLElement>('[aria-label="Copy report number"]')?.click()
-    )
+    const copy = details()?.querySelector<HTMLElement>('[aria-label="Copy report number"]')
+    await act(async () => copy?.click())
     expect(writeText).toHaveBeenCalledWith('E123456')
     expect(status?.textContent).toBe('Report number copied')
+    expect(copy?.getAttribute('aria-label')).toBe('Report number copied')
   })
 })
