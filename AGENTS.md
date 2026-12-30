@@ -37,7 +37,7 @@ rules; this project's only exceptions are the ones listed for it under
 - **Tracking:** clankers `standards/github.md`. crashmap facts: issues go on the [CrashMap board](https://github.com/users/nickmagruder/projects/2) (`gh project item-add 2 --owner nickmagruder --url <url>`) with a phase milestone where it fits; `PLAN.md` keeps phases, design notes and results and links to the issues.
 - **Version and changelog:** the version is on line 3 of `README.md` and the changelog is at the bottom, newest last. `package.json`'s version (0.1.0) isn't used, so neither it nor `package-lock.json` changes on a bump. PRs from Nick and his agents bump it; outside contributors don't. Right before merging, and when resolving a conflict with `main`, compare `main`'s version with the PR's: if another PR has taken that version, bump again and fix the entry's "Bumped version" line (#261 and #262 both claimed 0.7.6, #271 and #275 both 0.7.8). CI's `npm run version-check` (`scripts/version-check.ts`) enforces this on every push: a PR that changes line 3 or adds a new "Bumped version to X" (moving or rewording an older entry doesn't count) fails unless line 3 is X and is ahead of `main`.
 - **Prisma:** the table already exists. Use `prisma db pull` to introspect; never run `prisma migrate dev`.
-- **Smoke testing:** PRs merge straight to `main` and deploy to production. After each deploy, CI waits until `/api/health` reports the pushed commit (or a newer one that contains it), then runs automated Playwright smoke tests (`npm run smoke`, `smoke/site.smoke.ts`) on https://crashmap.io: page loads with no uncaught errors, map renders, crash count appears, the page itself doesn't scroll (desktop with both panels open, mobile with the info and filter overlays open), API answers. For anything beyond that critical path, smoke-test by hand once the `main` CI run (check, deploy, wait-for-deploy, Lighthouse, smoke) finishes. `crashmap-staging.onrender.com` doesn't serve anything. Checklist: map loads, filters and date presets, custom date range, county/city selects, crash popup + copy, URL round-trip on reload, light/dark and accessible palette, mobile overlays (<768px), CSV export, the page doesn't scroll (desktop, info panel open: `document.documentElement.scrollHeight === innerHeight`), no console errors, `/api/graphql` and `/monitoring` return 200. The site sends `frame-ancestors 'none'`, so it can't be framed at a narrow width; when the browser can't resize below 768px, check mobile with a Playwright script on the `Pixel 7` device profile (the repo's `playwright` dependency). Space scripted page loads: more than 60 GraphQL requests a minute from one IP returns 429 (`lib/rate-limit.ts`).
+- **Smoke testing:** PRs merge straight to `main` and deploy to production. After each deploy, CI waits until `/api/health` reports the pushed commit (or a newer one that contains it), then runs automated Playwright smoke tests (`npm run smoke`, `smoke/site.smoke.ts`) on https://crashmap.io: page loads with no uncaught errors, map renders, crash count appears, the page itself doesn't scroll (desktop with both panels open, mobile with the info and filter overlays open), API answers. For anything beyond that critical path, smoke-test by hand once the `main` CI run (check, deploy, wait-for-deploy, Lighthouse, smoke) finishes. `crashmap-staging.onrender.com` doesn't serve anything. Checklist: map loads, filters and date presets, custom date range, county/city selects, crash popup + copy, URL round-trip on reload, light/dark and accessible palette, mobile overlays (<768px), CSV export, the page doesn't scroll (desktop, info panel open: `document.documentElement.scrollHeight === innerHeight`), no console errors, `/api/graphql` and `/monitoring` return 200. The site sends `frame-ancestors 'none'`, so it can't be framed at a narrow width; when the browser can't resize below 768px, check mobile with a Playwright script on the `Pixel 7` device profile (the repo's `@playwright/test` dependency). Space scripted page loads: more than 60 GraphQL requests a minute from one IP returns 429 (`lib/rate-limit.ts`).
 
 ## Data model
 
@@ -85,16 +85,16 @@ CREATE TABLE public.crashdata
 
 ### Scale and intentional simplifications
 
-A few thousand rows, possibly tens of thousands; low traffic; no real-time data. So: single table (no joins, no N+1), no auth on public queries, offset pagination, no Redis, no DataLoader, Apollo InMemoryCache as the only cache. The full filtered dataset loads client-side as GeoJSON (display cap: 40,000 crashes, with a warning toast).
+About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-time data. So: single table (no joins, no N+1), no auth on public queries, offset pagination, no Redis, no DataLoader, no server-side cache. Apollo's InMemoryCache serves only the filter options; crash and export queries are `no-cache`. The full filtered dataset loads client-side as GeoJSON (display cap: 40,000 crashes, with a warning toast).
 
 ### Filters (all AND-combined, live)
 
 | Filter                                                                 | Component                          | Column                                            |
 | ---------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------- |
 | Date presets (90 Days, YTD, 1 Year, Last Year, 3 Years) + custom range | `Button`s + `Popover` + `Calendar` | `CrashDate`                                       |
-| State / County / City                                                  | `Select`                           | `StateOrProvinceName` / `CountyName` / `CityName` |
+| County / City (state is Washington; no selector)                       | `Select`                           | `StateOrProvinceName` / `CountyName` / `CityName` |
 | Mode                                                                   | `ToggleGroup`                      | `Mode`                                            |
-| Injury severity (multi-select)                                         | `Checkbox` + `Label`               | `MostSevereInjuryType`                            |
+| Injury severity (multi-select)                                         | `Checkbox` + native `<label>`      | `MostSevereInjuryType`                            |
 
 - Defaults: state Washington, 1-year preset (`DEFAULT_DATE_PRESET`; the 365 days ending at the newest crash), all modes, None/Unknown injuries hidden.
 - County and city are decoupled from each other; changing state clears both.
@@ -131,7 +131,7 @@ A few thousand rows, possibly tens of thousands; low traffic; no real-time data.
 - **Apollo Client v4 imports:** hooks from `@apollo/client/react`, `HttpLink` from `@apollo/client/link/http`, `gql` from `@apollo/client`.
 - **react-map-gl v8:** import `Map`, `MapRef`, etc. from `react-map-gl/mapbox`.
 - **Skipped queries:** `previousData` isn't cleared when `skip` turns on; override the display data explicitly (see `CrashLayer.tsx`).
-- **Map-anchored banners:** render inside AppShell's `flex-1 relative` map div with `pointer-events-none` so they don't block the map.
+- **Map-anchored overlays:** render inside AppShell's `flex-1 relative` map div with `pointer-events-none` so they don't block the map. Persistent warnings are Sonner toasts, not overlays.
 - **`sr-only` and other absolute elements in scroll areas:** an `overflow-y-auto` area clips absolutely positioned descendants only if it, or an ancestor of that element inside it, is positioned. Keep panel scroll areas `relative`; otherwise `sr-only` text below the fold escapes and makes the page scroll (#234).
 
 ## Key files
@@ -154,7 +154,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `lib/graphql/resolvers.ts`: resolvers, severity bucket mapping, `buildWhere`
 - `lib/graphql/queries.ts`: client-side GraphQL documents
 - `lib/graphql/__generated__/types.ts`: codegen output (committed; `npm run codegen`; CI drift check)
-- `lib/graphql/__tests__/`: helper unit tests and resolver integration tests (Vitest); `lib/__tests__/`: other `lib/` unit tests (e.g. `sentryConfig.test.ts`, `filterUrlState.test.ts`); `context/__tests__/`: `presetToDateRange` and `getActiveFilterLabels` tests; `components/summary/__tests__/`: `SummaryBar` render tests (`renderToStaticMarkup`, no DOM)
+- `lib/graphql/__tests__/`: helper unit tests and resolver integration tests (Vitest); `lib/__tests__/`: other `lib/` unit tests (e.g. `sentryConfig.test.ts`, `filterUrlState.test.ts`); `context/__tests__/`: `presetToDateRange` and `getActiveFilterLabels` tests; `components/summary/__tests__/`: `SummaryBar` render tests (`renderToStaticMarkup`, no DOM); `components/map/__tests__/` and `app/api/health/__tests__/`: map component and health route tests
 - `app/api/graphql/route.ts`: Apollo route handler, CORS, depth limit (5)
 - `app/api/health/route.ts`: `GET /api/health` for Render health checks; returns the deployed commit (`RENDER_GIT_COMMIT`), which CI's `wait-for-deploy` polls
 - `lib/rate-limit.ts`: in-memory 60 req/min per-IP limiter
@@ -162,7 +162,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `context/FilterContext.tsx`: filter reducer, presets, `toCrashFilter`, badge labels
 - `lib/filterUrlState.ts`: URL encode/decode of filter state
 - `components/FilterUrlSync.tsx`: syncs filter state with the URL
-- `components/layout/AppShell.tsx`: layout orchestrator, panels, map controls, banners
+- `components/layout/AppShell.tsx`: layout orchestrator, panels, map controls, warning toasts
 - `components/map/MapContainer.tsx`: Mapbox map, styles, popup camera behavior
 - `components/map/CrashLayer.tsx`: crash query, GeoJSON layers, auto-zoom, display cap
 - `components/map/CrashPopup.tsx`: crash detail popup
@@ -177,6 +177,9 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `lib/crashColors.ts`: standard and accessible severity palettes
 - `components/ErrorBoundary.tsx`, `app/error.tsx`, `app/global-error.tsx`: error boundaries
 - `instrumentation.ts`, `instrumentation-client.ts`, `sentry.*.config.ts`, `lib/sentryConfig.ts`: Sentry setup (shared tunnel path, `dataCollection` and environment in `lib/sentryConfig.ts`)
+- `next.config.ts`: CSP and other security headers, standalone output, Sentry build options
+- `prisma.config.ts`, `codegen.ts`: Prisma CLI (loads `.env`) and GraphQL codegen config
+- `lib/useIsDesktop.ts`: desktop/mobile breakpoint hook
 - `render.yaml`: Render services (production + staging)
 - `.github/workflows/ci.yml`: lint, knip, change guards, version check, format, typecheck, test with coverage, codegen drift, build (the required `check` job), deploy hook, `wait-for-deploy`, Lighthouse, post-deploy `smoke`; actions pinned by SHA
 - `playwright.config.ts`, `smoke/site.smoke.ts`: post-deploy smoke tests against crashmap.io (`SMOKE_URL` overrides the target; files are `*.smoke.ts` so Vitest skips them)

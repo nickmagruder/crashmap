@@ -65,11 +65,11 @@ All filters combine with AND logic and update the map in real time:
 
 ### URL-Based State
 
-Every filter combination is encoded in the URL, so you can **share a filtered view** just by copying the address bar. Opening a shared link loads the exact same filters.
+Every filter is encoded in the URL, so you can **share a filtered view** just by copying the address bar. Opening a shared link loads the same filters. The map position and display settings (satellite view, accessible colors, theme) are not part of the link.
 
 ### Data Export
 
-Export the currently filtered crash records as a **CSV file** for use in spreadsheets or GIS tools. The filename includes your active filters (e.g., `crashmap-washington-king-2025-2026-02-20.csv`).
+Export the currently filtered crash records as a **CSV file** for use in spreadsheets or GIS tools. The filename includes the state, county and city, any custom date range, and the export date (e.g., `crashmap-washington-king-2026-12-30.csv`).
 
 ### Light / Dark Mode
 
@@ -124,20 +124,21 @@ This also runs `prisma generate` automatically via the `postinstall` script, gen
 Copy the example env file and fill in your values:
 
 ```bash
-cp .env.example .env.local
+cp .env.example .env
 ```
 
 | Variable                   | Description                                                         |
 | -------------------------- | ------------------------------------------------------------------- |
 | `DATABASE_URL`             | PostgreSQL connection string (append `?sslmode=require` for Render) |
 | `NEXT_PUBLIC_MAPBOX_TOKEN` | Your Mapbox public access token                                     |
-| `NEXT_PUBLIC_APP_URL`      | The public URL of your app (e.g., `http://localhost:3000`)          |
+| `NEXT_PUBLIC_SENTRY_DSN`   | Optional: Sentry DSN for error reporting                            |
+| `SENTRY_AUTH_TOKEN`        | Optional: lets the build upload source maps to Sentry               |
 
-> **Note:** Never commit `.env.local` — it is gitignored. See `.env.example` for the full list of required variables.
+> **Note:** Use `.env` rather than `.env.local`: the Prisma CLI reads only `.env`. Never commit either file; both are gitignored.
 
 ### 4. Set Up the Database
 
-CrashMap uses `prisma db pull` to introspect an existing database — **do not run `prisma migrate dev`**. Your database must have the `crashdata` table and PostGIS extension already in place.
+CrashMap uses `prisma db pull` to introspect an existing database — **do not run `prisma migrate dev`**. Your database must already have the PostGIS extension, the `crashdata` table, and the `filter_metadata` and `available_years` materialized views, which the filter options come from (see [ARCHITECTURE.md](ARCHITECTURE.md)).
 
 To pull the current schema:
 
@@ -158,20 +159,25 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. The GraphQL
 
 ## Development Commands
 
-| Command                | Description                             |
-| ---------------------- | --------------------------------------- |
-| `npm run dev`          | Start the Next.js development server    |
-| `npm run build`        | Production build                        |
-| `npm run start`        | Start the production server             |
-| `npm run lint`         | Run ESLint                              |
-| `npm run format`       | Format all files with Prettier          |
-| `npm run format:check` | Check formatting without writing        |
-| `npm run typecheck`    | TypeScript type check (`tsc --noEmit`)  |
-| `npm run test`         | Run unit and integration tests (Vitest) |
-| `npm run test:watch`   | Run tests in watch mode                 |
-| `npm run codegen`      | Regenerate GraphQL TypeScript types     |
+| Command                 | Description                                    |
+| ----------------------- | ---------------------------------------------- |
+| `npm run dev`           | Start the Next.js development server           |
+| `npm run build`         | Production build                               |
+| `npm run start`         | Start the production server                    |
+| `npm run lint`          | Run ESLint                                     |
+| `npm run format`        | Format all files with Prettier                 |
+| `npm run format:check`  | Check formatting without writing               |
+| `npm run typecheck`     | TypeScript type check (`tsc --noEmit`)         |
+| `npm run test`          | Run unit and integration tests (Vitest)        |
+| `npm run test:watch`    | Run tests in watch mode                        |
+| `npm run test:coverage` | Run tests with a coverage report               |
+| `npm run codegen`       | Regenerate GraphQL TypeScript types            |
+| `npm run knip`          | Find unused files, exports and dependencies    |
+| `npm run guards`        | Check for weakened tests and lint suppressions |
+| `npm run version-check` | Check a version bump against `main`            |
+| `npm run smoke`         | Playwright smoke tests against the live site   |
 
-The full CI pipeline runs: **Lint → Format check → Typecheck → Tests → Codegen drift check → Build → Deploy** (on `main`).
+The full CI pipeline runs: **Lint → Knip → Change guards → Version check → Format check → Typecheck → Tests with coverage → Codegen drift check → Build**. On `main` it then runs **Deploy → Wait for deploy → Lighthouse and smoke tests**.
 
 ---
 
@@ -189,7 +195,7 @@ crashmap/
 │   ├── filters/            # Date, severity, mode, and location filter components
 │   ├── info/               # Info and Support side panels
 │   ├── layout/             # AppShell — the top-level layout orchestrator
-│   ├── map/                # MapContainer, CrashLayer, CrashPopup
+│   ├── map/                # MapContainer, CrashLayer, CrashPopup, MapLoadingOverlay
 │   ├── overlay/            # Mobile full-screen filter overlay
 │   ├── sidebar/            # Desktop filter sidebar
 │   ├── summary/            # SummaryBar (active filter badges + export)
@@ -197,6 +203,7 @@ crashmap/
 ├── context/
 │   └── FilterContext.tsx   # Global filter state (useReducer)
 ├── lib/
+│   ├── apollo-cache.ts     # Apollo Client cache and type policies
 │   ├── crashColors.ts      # Shared severity color constants
 │   ├── csv-export.ts       # CSV generation and download utilities
 │   ├── filterUrlState.ts   # URL encode/decode for shareable filter links
@@ -206,13 +213,18 @@ crashmap/
 │   │   ├── queries.ts      # Apollo Client query documents
 │   │   └── __generated__/  # Codegen output (committed)
 │   ├── prisma.ts           # PrismaClient singleton
-│   └── rate-limit.ts       # In-memory sliding-window rate limiter
+│   ├── rate-limit.ts       # In-memory sliding-window rate limiter
+│   └── sentryConfig.ts     # Shared Sentry settings
 ├── prisma/
 │   └── schema.prisma       # Introspected schema (do not migrate)
+├── scripts/                # CI checks and Git hook scripts
+├── smoke/                  # Post-deploy Playwright smoke tests
 ├── AGENTS.md               # Agent context (canonical; CLAUDE.md imports it)
 ├── ARCHITECTURE.md         # Full architecture reference
 ├── CLAUDE.md               # `@AGENTS.md` import for Claude Code
 ├── PLAN.md                 # Phased plan checklist and bugs list
+├── data-pipeline.md        # Monthly data import runbook
+├── render.yaml             # Render service definitions
 └── tutorial.md             # Step-by-step build tutorial (blog post draft)
 ```
 
@@ -222,11 +234,14 @@ crashmap/
 
 The GraphQL API is available at `/api/graphql`. Key queries:
 
-| Query                            | Description                                                      |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `crashes(filter, limit, offset)` | Paginated crash records with full filter support                 |
-| `crashStats(filter)`             | Aggregate count of matching crashes                              |
-| `filterOptions`                  | Available counties, cities, and date bounds for filter dropdowns |
+| Query                            | Description                                                         |
+| -------------------------------- | ------------------------------------------------------------------- |
+| `crashes(filter, limit, offset)` | Paginated crash records (`limit` defaults to 1,000, maximum 40,000) |
+| `crash(colliRptNum)`             | One crash by its collision report number                            |
+| `crashStats(filter)`             | Totals, fatal count, and breakdowns by mode, severity and county    |
+| `filterOptions`                  | States, counties, cities, years, severities, modes and date bounds  |
+
+Crashes with no injury or unknown severity are left out unless the filter sets `includeNoInjury: true` or lists that severity.
 
 The API is rate-limited to **60 requests per minute per IP** and enforces a query depth limit of 5.
 
@@ -237,7 +252,7 @@ The API is rate-limited to **60 requests per minute per IP** and enforces a quer
 CrashMap is deployed on [Render](https://render.com/) using `output: 'standalone'` in Next.js.
 
 - **Production** (`main` branch): deploys automatically after CI passes via a Render deploy hook
-- **Staging** (`staging` branch): auto-deploys on every push
+- **Staging** (`staging` branch): configured in `render.yaml` but idle; the branch doesn't currently exist
 
 Build command:
 
@@ -1090,6 +1105,11 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-29 — Remove the Unused Server-Side Apollo Client
 
 - Deleted `lib/apollo-client.ts`, the Apollo Client for Server Components, which nothing imported; the app queries from the browser through `app/apollo-provider.tsx`. Removed `@types/mapbox-gl`, an empty stub, because `mapbox-gl` ships its own types. knip no longer ignores either one (#243). Bumped version to 0.7.23.
+
+### 2026-12-30 — Docs Audit
+
+- Checked the docs against the code and fixed what was wrong or stale, mostly in `ARCHITECTURE.md` and `tutorial.md`: the filter panel and map layers, API limits, security headers, and the CI and deploy steps. The README no longer lists `NEXT_PUBLIC_APP_URL`, which nothing reads (#158).
+- The Full Import Checklist in `data-pipeline.md` now describes a rolling 12-month refresh (part of #206).
 
 ### 2026-12-30 — Re-sync the Change Guards Test
 

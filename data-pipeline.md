@@ -143,8 +143,8 @@ WHERE table_name = 'crashdata'
 ORDER BY ordinal_position;
 ```
 
-Compare the output against the pipeline's field mapping (see `ARCHITECTURE.md` §3). Columns
-not in the mapping table are candidates for removal.
+Compare the output against the pipeline's field mapping (see §3 of the
+[pipeline's ARCHITECTURE.md](https://github.com/nickmagruder/esri-exporter/blob/main/ARCHITECTURE.md)). Columns not in the mapping table are candidates for removal.
 
 ### 0.2 Drop unneeded columns
 
@@ -187,7 +187,7 @@ Regenerate the Prisma client and deploy:
 npx prisma generate
 ```
 
-Push to `main` to trigger Render auto-deploy. No `prisma migrate` is needed — the DB change
+Merge the change to `main` through a pull request; CI deploys it once `check` passes. No `prisma migrate` is needed — the DB change
 was applied manually in step 0.2.
 
 ---
@@ -227,6 +227,12 @@ For the initial 10-year backfill, run the import separately for each year range 
 
 > **Tip:** For the initial backfill, run Pedestrian for all 10 years first, then Bicyclist.
 
+For the routine monthly refresh, use a **rolling 12 months**: Start Date = one year before
+today, End Date = today. Don't fetch only the newest month. WSDOT adds late reports and revises
+existing ones, and the guarded upsert picks both up without creating duplicates. If the WSDOT
+server is slow or times out, split the range into consecutive chunks (the 2026-11-17 refresh
+used four). Use the same range for both modes.
+
 ### 1.4 Generate and download
 
 Click **Fetch from WSDOT & Download SQL**. The backend will:
@@ -262,7 +268,8 @@ can manually copy the response from the browser and paste it into the pipeline.
 6. In the pipeline, expand the **Debug: Fix Raw JSON** section and paste the response
    to confirm the JSON parses correctly
 7. To generate SQL from the copied response, use `POST /api/generate-sql` directly via
-   `curl` or a tool like Insomnia/Postman (see `ARCHITECTURE.md` §7)
+   `curl` or a tool like Insomnia/Postman (see §7 of the
+   [pipeline's ARCHITECTURE.md](https://github.com/nickmagruder/esri-exporter/blob/main/ARCHITECTURE.md))
 
 The raw response is a single line of double-encoded JSON — this is expected.
 
@@ -341,7 +348,7 @@ SELECT * FROM crashdata WHERE "ColliRptNum" = '3838031';
 
 ## Stage 4: Refresh CrashMap Materialized Views
 
-CrashMap's filter dropdowns (counties, cities, years) are populated from two materialized
+CrashMap's filter options (counties and cities) are populated from two materialized
 views. **These must be refreshed manually after every import.** Until you refresh them,
 new records will appear on the map but may not show in filters.
 
@@ -369,20 +376,21 @@ SELECT year FROM available_years ORDER BY year DESC;
 Open CrashMap and verify:
 
 - New records appear as dots on the map
-- Year filter includes newly imported year(s)
+- The date presets and the custom date range reach the newest imported crash
 - County and city filters include newly imported locations
 
 ---
 
 ## Full Import Checklist
 
-Use this checklist each time you import new data.
+Use this checklist each time you import new data. The routine monthly refresh covers a rolling
+12 months ending today (see step 1.3).
 
 ### Pedestrian Import
 
 - [ ] Open CrashMap Data Pipeline
 - [ ] Set Mode = `Pedestrian`
-- [ ] Set date range (e.g. `20250101` – `20251231`)
+- [ ] Set date range: a rolling 12 months ending today (e.g. `20251230` – `20261230`), in chunks if WSDOT is slow
 - [ ] Click **Fetch from WSDOT & Download SQL** — file downloads automatically
 - [ ] Run `.sql` against Render PostgreSQL: `psql "$DATABASE_URL" -f <file>.sql`
 - [ ] Confirm inserted/updated row counts in psql output
@@ -392,7 +400,7 @@ Use this checklist each time you import new data.
 
 - [ ] Open CrashMap Data Pipeline
 - [ ] Set Mode = `Bicyclist`
-- [ ] Set same date range as Pedestrian import
+- [ ] Set the same rolling 12-month range (and chunks) as the Pedestrian import
 - [ ] Click **Fetch from WSDOT & Download SQL** — file downloads automatically
 - [ ] Run `.sql` against Render PostgreSQL: `psql "$DATABASE_URL" -f <file>.sql`
 - [ ] Confirm inserted/updated row counts; Pedestrian conflicts are intentionally unchanged
@@ -402,7 +410,7 @@ Use this checklist each time you import new data.
 - [ ] `REFRESH MATERIALIZED VIEW filter_metadata;`
 - [ ] `REFRESH MATERIALIZED VIEW available_years;`
 - [ ] Verify new records visible in CrashMap app
-- [ ] Verify year and location filters updated
+- [ ] Verify the date range and location filters updated
 - [ ] Update `components/info/InfoPanelContent.tsx`: data range string (line ~57) and version/date footer (last `<section>`)
 - [ ] Add entry to the Data Ingestion Log in this file
 
@@ -464,7 +472,7 @@ LIMIT 5;
 ```
 
 Verify: `CrashDate` is `YYYY-MM-DD` format, coordinates are within Washington State
-(lat ~45–49°N, lon ~-124 to -116°W), `geom` is a valid `POINT(lng lat)`.
+(lat ~45.5–49, lon ~-124.8 to -116.9), `geom` is a valid `POINT(lng lat)`.
 
 ### 5.5 Mode totals
 
@@ -502,14 +510,14 @@ You are connecting with the wrong database user or to the wrong database. Check 
 
 ### Records imported but don't appear on the map
 
-The materialized views need refreshing. Run:
+The map reads `crashdata` directly, so the materialized views are not the cause. Reload the
+CrashMap tab, then check that:
 
-```sql
-REFRESH MATERIALIZED VIEW filter_metadata;
-REFRESH MATERIALIZED VIEW available_years;
-```
+- the active date range covers the new records
+- their severity is not hidden (None/Unknown is off by default)
+- `Latitude` and `Longitude` are not `NULL`
 
-Then hard-refresh the CrashMap browser tab (`Ctrl+Shift+R` / `Cmd+Shift+R`).
+If new counties or cities are missing from the filter dropdowns, refresh the views (Stage 4).
 
 ### Duplicate records (same crash in both ped and bike reports)
 
@@ -527,7 +535,7 @@ affected records must be updated manually:
 -- Fix mode for specific collision report numbers
 UPDATE crashdata
 SET "Mode" = 'Bicyclist'
-WHERE "ColliRptNum" IN ('3838031', '3887523', ...);
+WHERE "ColliRptNum" IN ('3838031', '3887523'); -- list every affected report number
 ```
 
 Or, if the entire import needs to be redone, delete the affected records and re-import
@@ -571,4 +579,4 @@ The Vite dev server proxies `/api/*` requests to the Flask backend automatically
 
 To verify the local setup: select Mode = `Bicyclist`, set a date range, and click
 **Fetch from WSDOT & Download SQL**. Confirm a `.sql` file downloads and the INSERT
-statements match the field mapping in `ARCHITECTURE.md`.
+statements match the field mapping in the pipeline repo's `ARCHITECTURE.md`.
