@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.25
+**Version:** 0.7.32
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -73,8 +73,6 @@ Export crash records as a **CSV file** for use in spreadsheets or GIS tools. The
 
 - **Off**: crashes in the selected state, county and city. The filename includes them, any custom date range, and the export date (e.g., `crashmap-washington-king-2026-12-30.csv`).
 - **On**: crashes in the visible map area, including the small margin the map loads around it, whatever county or city is selected. The filename leaves out the state, county and city (e.g., `crashmap-2026-12-30.csv`). The button is disabled until the map has loaded and its visible area is known.
-
-In both modes the button is also disabled when the filters load no crashes: no dates are selected, every severity is unchecked, or a date preset is waiting for the dataset's date range to load.
 
 ### Light / Dark Mode
 
@@ -175,14 +173,14 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. The GraphQL
 | `npm run typecheck`     | TypeScript type check (`tsc --noEmit`)         |
 | `npm run test`          | Run unit and integration tests (Vitest)        |
 | `npm run test:watch`    | Run tests in watch mode                        |
-| `npm run test:coverage` | Run tests with a coverage report               |
+| `npm run test:coverage` | Run tests; fail if coverage drops              |
 | `npm run codegen`       | Regenerate GraphQL TypeScript types            |
 | `npm run knip`          | Find unused files, exports and dependencies    |
 | `npm run guards`        | Check for weakened tests and lint suppressions |
 | `npm run version-check` | Check a version bump against `main`            |
 | `npm run smoke`         | Playwright smoke tests against the live site   |
 
-The full CI pipeline runs: **Lint → Knip → Change guards → Version check → Format check → Typecheck → Tests with coverage → Codegen drift check → Build**. On `main` it then runs **Deploy → Wait for deploy → Lighthouse and smoke tests**.
+The full CI pipeline runs: **Lint → Knip → Change guards → Version check → Format check → Typecheck → Tests with coverage thresholds → Codegen drift check → Build**. On `main` it then runs **Deploy → Wait for deploy → Lighthouse and smoke tests**.
 
 ---
 
@@ -1127,9 +1125,41 @@ This project is developed in the open. To report issues or suggest features, ple
 - The map no longer animates its camera when the system asks for reduced motion.
 - The smoke test now checks that focus follows the panels. The findings, including colour and design choices left open, are on #200. Bumped version to 0.7.25.
 
+### 2026-12-30 — Tests for the Crash Popup's Focus and Escape Behaviour
+
+- Added tests that a crash popup takes focus when it opens, gives it back to the map when it closes, closes on Escape only when nothing is open on top of it, and announces a copied report number (#321). They run in jsdom, a new dev dependency; the other tests still run in plain Node. The app is unchanged. Bumped version to 0.7.26.
+
+### 2026-12-30 — Correct the Tutorial's Caching Notes
+
+- `tutorial.md` now says that Apollo caches only the filter options, that crash queries fetch again on every filter change, and that `data` is empty while they do.
+
+### 2026-12-30 — SEO Strategy
+
+- Wrote down an SEO strategy in `PLAN.md`: proposed goals, audiences and search terms for Nick to confirm, what the site gives search engines today, and the order to work in (#201). Docs only, no version change.
+
+### 2026-12-30 — Search and Sharing Metadata
+
+- The page now has a descriptive title and description, a canonical URL (so filtered links count as the home page), a sharing card (`app/opengraph-image.tsx`), `robots.txt`, `sitemap.xml` and `WebApplication` structured data. The Sentry test page and staging ask search engines not to index them. The shared values live in `lib/siteMetadata.ts`, and the smoke test checks the tags after each deploy (#201). Bumped version to 0.7.27.
+
+### 2026-12-30 — Update the `minimatch` Copy Brought In by `shadcn`
+
+- Updated the `minimatch` that the `shadcn` CLI brings in (through `ts-morph`) from 11.0.9 to 11.0.28 in the lockfile, with the two packages it needs. This fixes GHSA-3924-r96c-gp9w and this copy's part of GHSA-p9q2-3w37-w9wr (#309 and #317 cover the rest). `minimatch` is a development dependency here; one of the two packages, `@isaacs/nonrecursive-glob-match`, is shared with Sentry's build tooling. Part of #203. Bumped version to 0.7.28.
+
+### 2026-12-30 — Coverage Thresholds
+
+- CI now fails when test coverage drops below 44% of statements, 43% of branches, 41% of functions or 45% of lines: today's level, rounded down, with functions one point lower because CI and local runs count it differently (`coverage.thresholds` in `vitest.config.mts`). `CONTRIBUTING.md` says when to raise them (#244). Bumped version to 0.7.29.
+
+### 2026-12-30 — Refresh the CI Build Cache When Nested Source Files Change
+
+- CI's Next.js build cache key now covers source files in every folder. Its patterns matched only files at the top of the repo, so a change in `app/`, `components/` or `lib/` kept the old key and the updated cache was never saved. The key leaves out source files in `node_modules`; the two copies of the step in `tutorial.md` match (#333). Bumped version to 0.7.30.
+
+### 2026-12-30 — Remove the Unused Reset Action
+
+- Removed the `RESET` action from the filter reducer in `context/FilterContext.tsx`: nothing dispatched it. `tutorial.md` no longer describes it. The app behaves the same (#334). Bumped version to 0.7.31.
+
 ### 2026-12-30 — CSV Export Follows the Map
 
-- With "Update search as map moves" on, the CSV export now covers the visible map area, like the map and the crash count, instead of the selected state, county and city. Its filename leaves those out, and the button is disabled until the visible area is known. The map and the export now build their query in one place, `toCrashFilter` (#331).
+- With "Update search as map moves" on, the CSV export now covers the visible map area, like the map and the crash count, instead of the selected state, county and city. Its filename leaves those out, and the button is disabled until the visible area is known. The map and the export now build their query in one place, `toCrashFilter` (#331). The new tests raise coverage, so its thresholds go up too. Bumped version to 0.7.32.
 
 ### 2026-12-30 — No CSV Export Without Dates
 
