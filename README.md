@@ -1083,6 +1083,10 @@ This project is developed in the open. To report issues or suggest features, ple
 - The server no longer sends a Sentry trace for `/api/health`. Render calls it every few seconds, and each trace was uploaded and then discarded by Sentry's health-check filter, which used outbound bandwidth for nothing. Errors and all other traces are unchanged (#313).
 - Corrected `ARCHITECTURE.md`: the web service's paid instance type, not the workspace plan, keeps it from spinning down, and the internal database URL uses the bare database ID as its hostname. Bumped version to 0.7.21.
 
+### 2026-12-29 — Smoke Test Checks That the Page Doesn't Scroll
+
+- The post-deploy smoke test now fails if the page itself scrolls: on desktop with the info and filter panels open, and on mobile with each overlay open. It would have caught the regression in #234 (#240). Bumped version to 0.7.22.
+
 ### 2026-12-29 — Remove the Unused Server-Side Apollo Client
 
 - Deleted `lib/apollo-client.ts`, the Apollo Client for Server Components, which nothing imported; the app queries from the browser through `app/apollo-provider.tsx`. Removed `@types/mapbox-gl`, an empty stub, because `mapbox-gl` ships its own types. knip no longer ignores either one (#243). Bumped version to 0.7.23.
