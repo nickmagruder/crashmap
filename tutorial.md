@@ -4360,8 +4360,6 @@ const initialState: FilterState = {
 }
 ```
 
-Because `RESET` dispatches `return initialState`, resetting filters also returns to this focused view rather than a blank state. This is the right behavior — "reset" means "back to the default app view," not "clear everything."
-
 The auto-zoom effect in `CrashLayer` also fires on initial load because `prevGeoRef` initializes to `{ state: null, ... }` while the initial filter state has `state: 'Washington'` — so Effect 1 sees a change, sets the pending flag, and Effect 2 zooms to Washington bounds once the first query resolves.
 
 #### Always Showing the Active Mode in SummaryBar

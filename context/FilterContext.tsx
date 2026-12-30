@@ -64,7 +64,6 @@ export type FilterAction =
   | { type: 'SET_TOTAL_COUNT'; payload: number | null }
   | { type: 'SET_LOADING'; payload: boolean }
   | { type: 'SET_DATE_BOUNDS'; payload: { minDate: string; maxDate: string } }
-  | { type: 'RESET' }
   | { type: 'INIT_FROM_URL'; payload: UrlFilterState }
 
 // Matches the CrashFilter GraphQL input shape (used as Apollo query variables).
@@ -159,8 +158,6 @@ function filterReducer(filterState: FilterState, action: FilterAction): FilterSt
       return { ...filterState, isLoading: action.payload }
     case 'SET_DATE_BOUNDS':
       return { ...filterState, dataBounds: action.payload }
-    case 'RESET':
-      return initialState
     case 'INIT_FROM_URL':
       return {
         ...filterState,
