@@ -38,8 +38,10 @@ test('the map page loads, renders the map and shows a crash count', async ({ pag
   expect(errors, `uncaught page errors:\n${errors.join('\n')}`).toEqual([])
 })
 
-// Hidden text that escapes a panel's scroll area makes the whole page scroll
-// (#234). Each check waits for the panel's content, which loads after the map.
+// On desktop, hidden text that escapes a panel's scroll area makes the whole
+// page scroll (#234). The mobile overlays are `fixed`, so text escaping their
+// scroll areas doesn't: there this only catches something else making the page
+// too tall. Each check waits for the panel's content, which loads after the map.
 test("the page doesn't scroll with the panels open", async ({ page, isMobile }) => {
   await page.goto('/')
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
