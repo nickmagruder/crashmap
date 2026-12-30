@@ -163,6 +163,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `lib/filterUrlState.ts`: URL encode/decode of filter state
 - `components/FilterUrlSync.tsx`: syncs filter state with the URL
 - `components/layout/AppShell.tsx`: layout orchestrator, panels, map controls, warning toasts
+- `components/layout/DateRangeErrorToast.tsx`: message for when the dataset's date range fails to load
 - `components/map/MapContainer.tsx`: Mapbox map, styles, popup camera behavior
 - `components/map/CrashLayer.tsx`: crash query, GeoJSON layers, auto-zoom, display cap
 - `components/map/CrashPopup.tsx`: crash detail popup

@@ -1121,3 +1121,8 @@ This project is developed in the open. To report issues or suggest features, ple
 - Screen readers get names for the map, the side panels, the filter groups and the date picker. They hear the crash count when no panel shows it, and hear when a report number is copied.
 - The map no longer animates its camera when the system asks for reduced motion.
 - The smoke test now checks that focus follows the panels. The findings, including colour and design choices left open, are on #200. Bumped version to 0.7.25.
+
+### 2026-12-30 — Say When the Date Range Fails to Load
+
+- If the request for the dataset's date range fails, a message now says the dates couldn't be loaded and to reload the page or choose a custom date range. Before, the map stayed empty without a reason (#342).
+- It shows only while a date preset is selected, because a custom range doesn't need that request. It goes away if the range loads later, and screen readers hear it like the app's other messages.

@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import { useQuery } from '@apollo/client/react'
 import { Box, Eye, Heart, Info, Loader2, Minus, Plus, SlidersHorizontal } from 'lucide-react'
 import type { MapRef } from 'react-map-gl/mapbox'
+import { DateRangeErrorToast } from '@/components/layout/DateRangeErrorToast'
 import { MapContainer } from '@/components/map/MapContainer'
 import { MapLoadingOverlay } from '@/components/map/MapLoadingOverlay'
 import type { InfoPanelView } from '@/components/info/InfoPanelBody'
@@ -77,7 +78,8 @@ export function AppShell() {
   const { filterState, dispatch } = useFilterContext()
 
   // Fetch min/max crash date bounds immediately so CrashLayer does not wait for Sidebar/DateFilter.
-  const { data: boundsData } = useQuery<GetFilterOptionsQuery>(GET_FILTER_OPTIONS)
+  const { data: boundsData, error: boundsError } =
+    useQuery<GetFilterOptionsQuery>(GET_FILTER_OPTIONS)
   useEffect(() => {
     const { minDate, maxDate } = boundsData?.filterOptions ?? {}
     if (minDate && maxDate) {
@@ -172,6 +174,7 @@ export function AppShell() {
 
         {/* Center: dimmed loading overlay (below the z-10 controls; doesn't block the map) */}
         <MapLoadingOverlay isLoading={filterState.isLoading} />
+        <DateRangeErrorToast failed={boundsError !== undefined} />
 
         {/* Top-left: info/about toggle + support */}
         <div className="absolute top-4 left-4 z-10 flex gap-2">
