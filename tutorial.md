@@ -5890,7 +5890,7 @@ Using `moveend` (not `move`) means the query only fires when the user finishes i
 
 #### Preventing the Flash with `previousData`
 
-When the bbox changes, the query variables change and Apollo sends a new request. Crash queries use `no-cache`, so this happens even for a bbox it has fetched before. For a brief moment, `data` is `undefined` while the network request is in flight. Without a fix, the component hits `if (!data) return null` and unmounts all the crash dots, causing a jarring flash.
+When the bbox changes, the query variables change and Apollo sends a new request. Crash queries now use `no-cache` ([Later Changes](#later-changes)), so this happens even for a bbox it has fetched before. For a brief moment, `data` is `undefined` while the network request is in flight. Without a fix, the component hits `if (!data) return null` and unmounts all the crash dots, causing a jarring flash.
 
 Apollo's `useQuery` returns a `previousData` field that holds the last successful result. The fix is one line:
 
@@ -6581,7 +6581,7 @@ minDate: async () => {
 },
 ```
 
-On the client side, `dataBounds: { minDate: string; maxDate: string } | null` was added to `FilterState` (initialized to `null`). A `useQuery(GET_FILTER_OPTIONS)` call in `DateFilter` dispatches `SET_DATE_BOUNDS` when the data arrives. Since Apollo caches the result, this runs once per app load.
+On the client side, `dataBounds: { minDate: string; maxDate: string } | null` was added to `FilterState` (initialized to `null`). A `useQuery(GET_FILTER_OPTIONS)` call in `DateFilter` dispatches `SET_DATE_BOUNDS` when the data arrives. Once the `merge: true` policy is in place, Apollo keeps the result cached, so this runs once per app load.
 
 #### Toast validation errors
 
