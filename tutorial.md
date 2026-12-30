@@ -2424,6 +2424,8 @@ The Sheet sidebar animates open/closed with a CSS transition (~300ms). Calling `
 
 > **Phase 5 note:** When the Sheet sidebar was replaced with a pinnable flex-column panel (which has no CSS animation), the timeout was reduced to `0` — just enough to defer past the synchronous state update. The pattern is the same; only the delay changes.
 
+> **Later note:** The effect below only runs when panel state changes, so it missed panels that finished loading after Mapbox had measured the map, and the map stayed too wide. `MapContainer` now watches the map's container with a `ResizeObserver` and calls `map.resize()` whenever its size changes, and the effect in `AppShell` is gone (#339).
+
 #### Convert `MapContainer` to `forwardRef`
 
 The `Map` component from `react-map-gl/mapbox` accepts a `ref` that exposes the underlying `MapRef` instance. We need to surface this ref to `AppShell`, which means converting `MapContainer` from a plain function to a `forwardRef` component:

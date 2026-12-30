@@ -66,6 +66,33 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
   await expectPageNotToScroll(page, 'the filter overlay open')
 })
 
+// Mapbox only measures its space again by itself when the window resizes, but the desktop panels
+// load after the map and can shrink that space (#339).
+test('the map fits its space', async ({ page, isMobile }) => {
+  await page.goto('/')
+  const canvas = page.locator('canvas.mapboxgl-canvas')
+  const region = page.locator('#map-region')
+  await expect(canvas).toBeVisible({ timeout: 30_000 })
+  if (!isMobile) {
+    await expect(page.getByRole('heading', { name: 'Data Disclaimer' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
+  }
+
+  const width = (el: Element) => el.clientWidth
+  const expectMapToFit = async (state: string) => {
+    const regionWidth = await region.evaluate(width)
+    await expect.poll(() => canvas.evaluate(width), `map width ${state}`).toBe(regionWidth)
+  }
+  await expectMapToFit('after loading')
+
+  // Whether the panels arrive late depends on timing, so also shrink the space on purpose.
+  await region.evaluate((el) => {
+    el.style.maxWidth = '300px'
+  })
+  await expect.poll(() => region.evaluate(width)).toBe(300)
+  await expectMapToFit('after its space shrinks')
+})
+
 // Focus moves can't be unit tested here (Vitest runs without a DOM).
 test('keyboard focus follows the panels', async ({ page, isMobile }) => {
   await page.goto('/')
