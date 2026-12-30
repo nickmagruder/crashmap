@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { format, parseISO, isBefore, isAfter } from 'date-fns'
 import type { DateRange } from '@daypicker/react'
@@ -26,6 +26,8 @@ const DATE_DISPLAY_FORMAT = 'MM/dd/yyyy'
 
 export function DateFilter() {
   const { filterState, dispatch } = useFilterContext()
+  const labelId = useId()
+  const popoverRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [pendingRange, setPendingRange] = useState<DateRange | undefined>()
   const [month, setMonth] = useState<Date>(() => new Date())
@@ -126,11 +128,15 @@ export function DateFilter() {
   function handleClear() {
     dispatch({ type: 'CLEAR_DATE' })
     setPendingRange(undefined)
+    // The Clear button is about to disappear, so keep focus in the popover.
+    popoverRef.current?.focus()
   }
 
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-medium">Date</p>
+    <div className="space-y-2" role="group" aria-labelledby={labelId}>
+      <p id={labelId} className="text-sm font-medium">
+        Date
+      </p>
 
       <div className="flex flex-wrap gap-2">
         {QUICK_PRESETS.map((preset) => (
@@ -154,13 +160,20 @@ export function DateFilter() {
             className="w-full justify-start gap-2"
           >
             <CalendarIcon className="size-3.5 shrink-0" suppressHydrationWarning />
+            {(activePresetRange || selectedRange) && <span className="sr-only">Date range: </span>}
             {rangeLabel}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
+        <PopoverContent
+          ref={popoverRef}
+          aria-label="Choose a date range"
+          className="w-auto p-0"
+          align="start"
+        >
           {open && (
             <Calendar
               mode="range"
+              autoFocus
               selected={calendarSelected}
               onSelect={handleRangeSelect}
               captionLayout="dropdown"

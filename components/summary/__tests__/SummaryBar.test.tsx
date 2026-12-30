@@ -35,4 +35,20 @@ describe('SummaryBar', () => {
   it('renders no list when there are no active filters', () => {
     expect(render({ activeFilters: [] })).not.toContain('<ul')
   })
+
+  it('announces the crash count when no open panel shows it', () => {
+    expect(render({ announcedCount: 1234 })).toMatch(
+      /<p role="status"[^>]*class="sr-only">1,234 crashes<\/p>/
+    )
+    expect(render({ announcedCount: 0 })).toContain('>0 crashes</p>')
+  })
+
+  it('keeps the count region in the page, empty, while a panel shows the count', () => {
+    expect(render({ announcedCount: null })).toMatch(/<p role="status"[^>]*><\/p>/)
+  })
+
+  it('keeps the actions out of the live regions', () => {
+    const html = render({ activeFilters: [{ text: '1 Year' }], actions: 'Export' })
+    expect(html).toMatch(/<\/ul><\/div><div[^>]*>.*Export<\/div>/)
+  })
 })

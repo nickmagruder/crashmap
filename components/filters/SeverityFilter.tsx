@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useFilterContext, type SeverityBucket } from '@/context/FilterContext'
 import { STANDARD_COLORS, ACCESSIBLE_COLORS } from '@/lib/crashColors'
@@ -8,6 +9,7 @@ const BUCKETS: SeverityBucket[] = ['Death', 'Major Injury', 'Minor Injury']
 
 export function SeverityFilter() {
   const { filterState, dispatch } = useFilterContext()
+  const labelId = useId()
   const colors = filterState.accessibleColors ? ACCESSIBLE_COLORS : STANDARD_COLORS
 
   function toggleBucket(bucket: SeverityBucket, checked: boolean) {
@@ -18,8 +20,10 @@ export function SeverityFilter() {
   }
 
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-medium">Severity</p>
+    <div className="space-y-2" role="group" aria-labelledby={labelId}>
+      <p id={labelId} className="text-sm font-medium">
+        Severity
+      </p>
 
       <div className="space-y-2">
         {BUCKETS.map((bucket) => (
