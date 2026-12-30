@@ -12,7 +12,7 @@ export const SITE_TITLE = 'CrashMap: Washington Bike & Pedestrian Crash Map'
 export const SITE_DESCRIPTION =
   'Free interactive map of reported crashes involving cyclists and pedestrians in Washington State. Filter by date, severity, county and city.'
 export const SOCIAL_IMAGE_ALT =
-  'CrashMap: an interactive map of bike and pedestrian crashes in Washington State'
+  'CrashMap: bike and pedestrian crashes in Washington State, with a color key for crash severity'
 
 /**
  * Keeps staging out of search results. Production's onrender.com copy runs the same build, so it
@@ -44,7 +44,7 @@ export const siteJsonLd = {
       operatingSystem: 'Any',
       isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
-      areaServed: { '@type': 'State', name: 'Washington' },
+      spatialCoverage: { '@type': 'State', name: 'Washington' },
       creator: { '@type': 'Person', name: 'Nick Magruder', url: 'https://www.magruder.info/' },
       isPartOf: { '@id': `${SITE_URL}/#website` },
     },
