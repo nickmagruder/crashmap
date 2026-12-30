@@ -11,6 +11,8 @@ interface PanelErrorFallbackProps {
   closeLabel: string
   onClose: () => void
   closeButtonRef?: React.Ref<HTMLButtonElement>
+  /** What the panel must still tell the user while it's broken. */
+  children?: React.ReactNode
 }
 
 /** Stands in for a desktop side panel that threw, so it can still be read and closed. */
@@ -20,6 +22,7 @@ export function PanelErrorFallback({
   closeLabel,
   onClose,
   closeButtonRef,
+  children,
 }: PanelErrorFallbackProps) {
   const titleId = useId()
   return (
@@ -43,9 +46,12 @@ export function PanelErrorFallback({
           <X className="size-4" suppressHydrationWarning />
         </Button>
       </div>
-      <p role="alert" className="px-4 py-4 text-sm text-muted-foreground">
-        Something went wrong in this panel. Close it and open it again, or refresh the page.
-      </p>
+      <div className="space-y-2 px-4 py-4 text-sm text-muted-foreground">
+        {children}
+        <p role="alert">
+          Something went wrong in this panel. Close it and open it again, or refresh the page.
+        </p>
+      </div>
     </aside>
   )
 }

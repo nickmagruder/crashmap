@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 // Error boundaries only work in a client render, so this needs a DOM; most test files run in Node.
 import type { ReactNode, Ref } from 'react'
-import { act } from 'react'
+import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import * as Sentry from '@sentry/nextjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/AppShell'
-import { FilterProvider } from '@/context/FilterContext'
+import { FilterProvider, useFilterContext } from '@/context/FilterContext'
 
 type Part = 'info panel' | 'filter panel' | 'summary bar' | 'export button'
 
@@ -19,7 +19,14 @@ const failure = vi.hoisted(() => ({
 
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 vi.mock('@apollo/client/react', () => ({ useQuery: () => ({ data: undefined }) }))
-vi.mock('@/components/map/MapContainer', () => ({ MapContainer: () => <p>Map</p> }))
+vi.mock('@/components/map/MapContainer', () => ({
+  // The real map sets the crash count once its data loads.
+  MapContainer: () => {
+    const { dispatch } = useFilterContext()
+    useEffect(() => dispatch({ type: 'SET_TOTAL_COUNT', payload: 1234 }), [dispatch])
+    return <p>Map</p>
+  },
+}))
 
 type PanelProps = { onClose: () => void; closeButtonRef?: Ref<HTMLButtonElement> }
 
@@ -45,9 +52,14 @@ vi.mock('@/components/sidebar/Sidebar', () => ({
 }))
 vi.mock('@/components/summary/SummaryBar', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/summary/SummaryBar')>()),
-  SummaryBar: ({ actions }: { actions?: ReactNode }) => {
+  SummaryBar: (props: { actions?: ReactNode; announcedCount: number | null }) => {
     failure.throwIf('summary bar')
-    return <div aria-label="Working summary bar">{actions}</div>
+    return (
+      <div aria-label="Working summary bar">
+        <p role="status">{props.announcedCount !== null && 'Count in the summary bar'}</p>
+        {props.actions}
+      </div>
+    )
   },
 }))
 vi.mock('@/components/export/ExportButton', () => ({
@@ -144,6 +156,19 @@ describe('AppShell when a part throws', () => {
     expect(Sentry.captureException).toHaveBeenCalledWith(
       expect.objectContaining({ message: `${broken} broke` })
     )
+  })
+})
+
+describe('crash count when the filter panel throws', () => {
+  const announced = () =>
+    [...document.querySelectorAll('[role="status"]')].map((el) => el.textContent).filter(Boolean)
+
+  it('is announced by the fallback, then by the summary bar once that is closed', async () => {
+    await renderWithBroken('filter panel')
+    expect(announced()).toEqual(['1,234 crashes'])
+
+    await click(byLabel('Close filters'))
+    expect(announced()).toEqual(['Count in the summary bar'])
   })
 })
 

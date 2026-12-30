@@ -399,7 +399,13 @@ export function AppShell() {
               closeLabel="Close filters"
               closeButtonRef={attachFilterCloseButton}
               onClose={closeFilterPanel}
-            />
+            >
+              {/* The summary bar leaves the count to this panel while it's open. */}
+              <p role="status" aria-live="polite" aria-atomic="true">
+                {filterState.totalCount !== null &&
+                  `${filterState.totalCount.toLocaleString()} crashes`}
+              </p>
+            </PanelErrorFallback>
           }
         >
           <Sidebar closeButtonRef={attachFilterCloseButton} onClose={closeFilterPanel} />
