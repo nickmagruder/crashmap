@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.20
+**Version:** 0.7.21
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1077,6 +1077,11 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-25 — Re-sync the Change Guards and Review Skill
 
 - Re-synced the change guards from [clankers](https://github.com/nickmagruder/clankers/tree/main/templates/change-guards): they now also fail on `oxlint-disable` comments, and compare with the repo's default branch, which CI names in `GUARDS_BASE`, instead of a fixed `main`. The vendored `code-review` skill is re-synced too. Bumped version to 0.7.20.
+
+### 2026-12-29 — Stop Tracing Health Checks
+
+- The server no longer sends a Sentry trace for `/api/health`. Render calls it every few seconds, and each trace was uploaded and then discarded by Sentry's health-check filter, which used outbound bandwidth for nothing. Errors and all other traces are unchanged (#313).
+- Corrected `ARCHITECTURE.md`: the web service's paid instance type, not the workspace plan, keeps it from spinning down, and the internal database URL uses the bare database ID as its hostname. Bumped version to 0.7.21.
 
 ### 2026-12-29 — Research: Crash Data Beyond Washington
 
