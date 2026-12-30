@@ -66,6 +66,33 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
   await expectPageNotToScroll(page, 'the filter overlay open')
 })
 
+// Focus moves can't be unit tested here (Vitest runs without a DOM).
+test('keyboard focus follows the panels', async ({ page, isMobile }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
+  const openFilters = page.getByRole('button', { name: 'Open filters' })
+  const closeFilters = page.getByRole('button', { name: 'Close filters' })
+
+  if (!isMobile) {
+    await closeFilters.press('Enter')
+    await expect(openFilters).toBeFocused()
+    await openFilters.press('Enter')
+    await expect(closeFilters).toBeFocused()
+    return
+  }
+
+  await openFilters.press('Enter')
+  // The overlay's code loads on first use.
+  await expect(closeFilters).toBeFocused({ timeout: 15_000 })
+  // Shift+Tab from the first control wraps to the end of the overlay, not to the page behind it.
+  await page.keyboard.press('Shift+Tab')
+  const dialog = page.getByRole('dialog', { name: 'Filters' })
+  await expect(dialog.locator(':focus')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(openFilters).toBeFocused()
+})
+
 test('the GraphQL API answers a filter-options query', async ({ request }) => {
   const res = await request.post('/api/graphql', {
     data: { query: '{ filterOptions { states minDate maxDate } }' },

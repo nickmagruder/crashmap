@@ -7,13 +7,14 @@ import { Box, Eye, Heart, Info, Loader2, Minus, Plus, SlidersHorizontal } from '
 import type { MapRef } from 'react-map-gl/mapbox'
 import { MapContainer } from '@/components/map/MapContainer'
 import { MapLoadingOverlay } from '@/components/map/MapLoadingOverlay'
-import type { InfoPanelView } from '@/components/info/InfoSidePanel'
+import type { InfoPanelView } from '@/components/info/InfoPanelBody'
 import { SummaryBar } from '@/components/summary/SummaryBar'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useFilterContext, getActiveFilterLabels, hasNoSeverity } from '@/context/FilterContext'
 import { GET_FILTER_OPTIONS, type GetFilterOptionsQuery } from '@/lib/graphql/queries'
 import { useIsDesktop } from '@/lib/useIsDesktop'
+import { usePanelFocus } from '@/lib/usePanelFocus'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { toast } from 'sonner'
 
@@ -58,7 +59,20 @@ export function AppShell() {
   const [tilted, setTilted] = useState(false)
   const mapRef = useRef<MapRef>(null)
   const filterTriggerRef = useRef<HTMLButtonElement>(null)
-  const infoTriggerRef = useRef<HTMLButtonElement>(null)
+  // Either the about or the support button, whichever opened the mobile info overlay.
+  const infoOpenerRef = useRef<HTMLButtonElement>(null)
+  const {
+    attachCloseButton: attachInfoCloseButton,
+    defaultOpenerRef: infoPanelOpenerRef,
+    focusPanel: focusInfoPanel,
+    restoreFocus: restoreInfoPanelFocus,
+  } = usePanelFocus()
+  const {
+    attachCloseButton: attachFilterCloseButton,
+    defaultOpenerRef: filterPanelOpenerRef,
+    focusPanel: focusFilterPanel,
+    restoreFocus: restoreFilterPanelFocus,
+  } = usePanelFocus()
   const { filterState, dispatch } = useFilterContext()
 
   // Fetch min/max crash date bounds immediately so CrashLayer does not wait for Sidebar/DateFilter.
@@ -84,7 +98,7 @@ export function AppShell() {
     prevOverlayOpenRef.current = overlayOpen
   }, [overlayOpen])
   useEffect(() => {
-    if (prevInfoOverlayOpenRef.current && !infoOverlayOpen) infoTriggerRef.current?.focus()
+    if (prevInfoOverlayOpenRef.current && !infoOverlayOpen) infoOpenerRef.current?.focus()
     prevInfoOverlayOpenRef.current = infoOverlayOpen
   }, [infoOverlayOpen])
 
@@ -113,19 +127,31 @@ export function AppShell() {
     }
   }, [noSeverity])
 
+  const countIsInOpenPanel = isDesktop ? sidebarOpen : overlayOpen
+
   return (
     <div className="flex w-full h-full">
       {/* Left: info panel (desktop, pinned) */}
       {isDesktop && infoPanelOpen && (
         <InfoSidePanel
-          onClose={() => setInfoPanelOpen(false)}
+          closeButtonRef={attachInfoCloseButton}
+          onClose={() => {
+            setInfoPanelOpen(false)
+            restoreInfoPanelFocus()
+          }}
           view={infoPanelView}
           onSwitchView={setInfoPanelView}
         />
       )}
 
       {/* Center: map + overlays + controls */}
-      <div id="map-region" role="main" className="flex-1 relative" style={{ minWidth: 0 }}>
+      <div
+        id="map-region"
+        role="main"
+        className="flex-1 relative outline-none"
+        tabIndex={-1}
+        style={{ minWidth: 0 }}
+      >
         <ErrorBoundary fallback={mapFallback}>
           <MapContainer ref={mapRef} />
         </ErrorBoundary>
@@ -138,12 +164,14 @@ export function AppShell() {
           {/* Desktop version */}
           <div className="hidden md:flex gap-2">
             <Button
+              ref={infoPanelOpenerRef}
               variant="outline"
               size="icon"
               className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={() => {
+              onClick={(e) => {
                 setInfoPanelView('info')
                 setInfoPanelOpen(true)
+                focusInfoPanel(e.currentTarget)
               }}
               aria-label="Open about panel"
             >
@@ -153,9 +181,10 @@ export function AppShell() {
               variant="outline"
               size="icon"
               className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={() => {
+              onClick={(e) => {
                 setInfoPanelView('support')
                 setInfoPanelOpen(true)
+                focusInfoPanel(e.currentTarget)
               }}
               aria-label="Support this app"
             >
@@ -165,11 +194,11 @@ export function AppShell() {
           {/* Mobile version */}
           <div className="md:hidden flex gap-2">
             <Button
-              ref={infoTriggerRef}
               variant="outline"
               size="icon"
               className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={() => {
+              onClick={(e) => {
+                infoOpenerRef.current = e.currentTarget
                 setInfoPanelView('info')
                 setInfoOverlayOpen(true)
               }}
@@ -181,7 +210,8 @@ export function AppShell() {
               variant="outline"
               size="icon"
               className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={() => {
+              onClick={(e) => {
+                infoOpenerRef.current = e.currentTarget
                 setInfoPanelView('support')
                 setInfoOverlayOpen(true)
               }}
@@ -221,15 +251,19 @@ export function AppShell() {
           {/* Sidebar toggle — desktop only */}
           <div className="hidden md:block">
             <Button
+              ref={filterPanelOpenerRef}
               variant="outline"
               size="icon"
               className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={() => setSidebarOpen(true)}
+              onClick={(e) => {
+                setSidebarOpen(true)
+                focusFilterPanel(e.currentTarget)
+              }}
               aria-label="Open filters"
             >
               {filterState.isLoading ? (
                 <Loader2
-                  className="size-4 animate-spin"
+                  className="size-4 motion-safe:animate-spin"
                   aria-hidden="true"
                   suppressHydrationWarning
                 />
@@ -250,7 +284,7 @@ export function AppShell() {
             >
               {filterState.isLoading ? (
                 <Loader2
-                  className="size-4 animate-spin"
+                  className="size-4 motion-safe:animate-spin"
                   aria-hidden="true"
                   suppressHydrationWarning
                 />
@@ -301,17 +335,15 @@ export function AppShell() {
 
         <SummaryBar
           activeFilters={getActiveFilterLabels(filterState)}
+          announcedCount={countIsInOpenPanel ? null : filterState.totalCount}
           actions={isDesktop ? <ExportButton variant="icon" /> : undefined}
         />
 
         <ErrorBoundary fallback={null}>
-          {/* Mobile overlays */}
-          {overlayOpen && (
-            <FilterOverlay isOpen={overlayOpen} onClose={() => setOverlayOpen(false)} />
-          )}
-          {infoOverlayOpen && (
+          {/* Mobile overlays. Only below the desktop width: a hidden modal would block the page. */}
+          {!isDesktop && overlayOpen && <FilterOverlay onClose={() => setOverlayOpen(false)} />}
+          {!isDesktop && infoOverlayOpen && (
             <InfoOverlay
-              isOpen={infoOverlayOpen}
               onClose={() => setInfoOverlayOpen(false)}
               view={infoPanelView}
               onSwitchView={setInfoPanelView}
@@ -321,7 +353,15 @@ export function AppShell() {
       </div>
 
       {/* Right: filter panel (desktop, pinned) */}
-      {isDesktop && sidebarOpen && <Sidebar onClose={() => setSidebarOpen(false)} />}
+      {isDesktop && sidebarOpen && (
+        <Sidebar
+          closeButtonRef={attachFilterCloseButton}
+          onClose={() => {
+            setSidebarOpen(false)
+            restoreFilterPanelFocus()
+          }}
+        />
+      )}
     </div>
   )
 }
