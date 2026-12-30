@@ -148,7 +148,7 @@ From 2026-11-18, [GitHub issues](https://github.com/nickmagruder/crashmap/issues
 - [x] copy report # and/or autofill report #
 - [x] Show a warning toast when the filters match zero crashes (#255), e.g. a county and a city that don't overlap; it keeps its current state while loading and is suppressed on errors, in "Update search as map moves" mode and when the no-dates or no-severity toast already explains the empty map. Verified on crashmap.io on 2026-12-06, with production at `9c59196` (which includes `20427de`), desktop and a Pixel 7 profile: King + Spokane shows it (0 crashes), King alone clears it (1,203), and unchecking every severity shows only the no-severity toast; CI passed, Sentry had no unresolved issues, and Render logged no app errors from the release (two "Server Reference ID" errors on 2026-12-06 came from a scanner probing `/.env` and `/.git/config`)
 - [ ] Accessibility audit (WCAG 2.1 AA): #198, #199, #200
-- [ ] Develop and implement SEO strategy: #201
+- [ ] Develop and implement SEO strategy: #201 (strategy: [SEO strategy](#seo-strategy-201))
 - [ ] **Stretch goal: Dashboard charts** (#210; see Section 11) — add Recharts/D3 visualizations for severity, mode, time trends, and geographic breakdowns
       Add comparative analysis features (year-over-year, area comparison)
 - [ ] **Stretch goal: Tour modes** (#211):
@@ -460,16 +460,17 @@ Use the words people search for ("bike", "pedestrian", "crash") rather than the 
 
 - One public page, `/`. Filters live in the query string, so every combination is another URL for the same page.
 - The HTML the server sends has the title, a short description and a few filter labels, with no `<h1>` and nothing about the project. The About text loads in the browser, and on a phone only after the panel is opened. Google crawls mainly as a phone, so it probably never sees that text.
+- `https://crashmap.onrender.com/` serves the same page, so a second copy of the site can be indexed.
 - No canonical URL, sharing card, `robots.txt` or `sitemap.xml`. `/sentry-example-page`, a test page, can be indexed.
 
 ### Approach
 
-1. **Technical basics (no visible change to the map):** a descriptive title and description, a canonical URL that folds the filter URLs into `/`, a sharing card, `robots.txt`, `sitemap.xml`, `WebApplication` structured data, and `noindex` on the test page and on staging.
+1. **Technical basics (no visible change to the map):** a descriptive title and description, a canonical URL that folds the filter URLs and the onrender.com copy into `/`, a sharing card, `robots.txt`, `sitemap.xml`, `WebApplication` structured data, and `noindex` on the test page and on staging.
 2. **Text that can be indexed (Nick decides):** an `/about` page rendered on the server, with an `<h1>`, what the map shows, the data source and its limits. This probably matters more than any tag in step 1.
 3. **Place pages (Nick decides, after step 2):** a few pages such as `/seattle`, each with its own text and figures. Pages that differ only in the place name count as thin content, so make them only if each has something to say.
 4. **Links:** ask the groups the About panel already links to whether they would link back. Nick would do this himself.
 
-`Dataset` structured data would list the crashes in Google Dataset Search, but it claims a publisher and a licence. The records are WSDOT's, so it waits until Nick has decided how to credit them.
+`Dataset` structured data would list the crashes in Google Dataset Search, but Google recommends naming a creator and a licence. The records are WSDOT's, so it waits until Nick has decided how to credit them.
 
 ### Measuring
 
