@@ -4227,7 +4227,7 @@ This means we can't simply react to `data` changing. Every filter change causes 
 
 The complication is that **geographic filter changes and data arrival happen at different React render cycles**:
 
-1. User selects "Washington" → `filterState.state` changes → Apollo starts re-fetching (`data` is `undefined`; `displayData` still holds the previous result)
+1. User selects "Washington" → `filterState.state` changes → Apollo starts re-fetching (`data` is `undefined`; `displayData` still holds the previous result). `displayData` comes from [`previousData`](#preventing-the-flash-with-previousdata), added in a later step.
 2. Apollo finishes → `data` updates with Washington crashes → `loading` flips to `false`
 
 If we put both concerns in a single `useEffect`, we'd either zoom on stale data (bad) or miss the change entirely. The solution is to split them into two effects with a shared flag:
