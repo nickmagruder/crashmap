@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.33
+**Version:** 0.7.38
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -73,6 +73,8 @@ Export crash records as a **CSV file** for use in spreadsheets or GIS tools. The
 
 - **Off**: crashes in the selected state, county and city. The filename includes them, any custom date range, and the export date (e.g., `crashmap-washington-king-2026-12-30.csv`).
 - **On**: crashes in the visible map area, including the small margin the map loads around it, whatever county or city is selected. The filename leaves out the state, county and city (e.g., `crashmap-2026-12-30.csv`). The button is disabled until the map has loaded and its visible area is known.
+
+In both modes the button is also disabled when the filters load no crashes: no dates are selected, every severity is unchecked, or a date preset is waiting for the dataset's date range to load.
 
 ### Light / Dark Mode
 
@@ -1165,6 +1167,25 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - The desktop map no longer loads wider than its space, which put its centre off to one side and hid part of it behind the filter panel. Mapbox could measure the space before the side panels had loaded; the map now adjusts whenever its space changes. The smoke test checks this (#339). Coverage rose a little, so two of its thresholds go up. Bumped version to 0.7.33.
 
+### 2026-12-30 — Contain Errors in the Desktop Panels and Summary Bar
+
+- An error in the info panel, the filter panel or the summary bar no longer replaces the whole page. The map and the other parts keep working, and the broken part shows a short message; a broken panel can still be closed. Reopening it tries again, unless its code failed to download; that needs a page refresh (#332).
+- Errors caught this way are now reported to Sentry as errors, including those from the map and the mobile overlays, which were only logged before.
+- The tests for this run in jsdom. They raise coverage, so its thresholds go up too. Bumped version to 0.7.34.
+
+### 2026-12-30 — No CSV Export Without Dates
+
+- The CSV export button is now disabled when no dates are selected, or while a date preset is waiting for the dataset's date range to load. The map shows no crashes then, but the export used to download every date. The map and the button now share one check, `skipsCrashQuery` (#338). The branch coverage threshold goes up to 57%. Bumped version to 0.7.35.
+
+### 2026-12-30 — Ignore Impossible Dates in the URL
+
+- A link with an impossible date, such as `?dateFrom=2025-13-45&dateTo=2025-13-46`, no longer replaces the page with the error page. The app ignores the date range and shows the default one, as it does for other invalid values (#343). The function coverage threshold goes up to 56%. Bumped version to 0.7.36.
+
+### 2026-12-30 — Say When the Date Range Fails to Load
+
+- If the request for the dataset's date range fails, a message now says the dates couldn't be loaded and to reload the page or choose a custom date range. Before, the map stayed empty without a reason (#342).
+- It shows only while a date preset is selected, because a custom range doesn't need that request. It goes away if the range loads later, and screen readers hear it like the app's other messages. The coverage thresholds go up to 62% of statements, 59% of branches and 63% of lines. Bumped version to 0.7.37.
+
 ### 2026-12-30 — Closing a Crash Returns to the Right View After a Resize
 
-- Opening or closing a side panel, resizing the window or rotating a phone while a crash is open no longer makes the map forget where you were. Closing the crash returns to the view from before it opened, or to wherever you moved the map since (#345).
+- Opening or closing a side panel, resizing the window or rotating a phone while a crash is open no longer makes the map forget where you were. Closing the crash returns to the view from before it opened, or to wherever you moved the map since (#345). Bumped version to 0.7.38.
