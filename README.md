@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.24
+**Version:** 0.7.27
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -170,7 +170,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. The GraphQL
 | `npm run typecheck`     | TypeScript type check (`tsc --noEmit`)         |
 | `npm run test`          | Run unit and integration tests (Vitest)        |
 | `npm run test:watch`    | Run tests in watch mode                        |
-| `npm run test:coverage` | Run tests with a coverage report               |
+| `npm run test:coverage` | Run tests; fail if coverage drops              |
 | `npm run codegen`       | Regenerate GraphQL TypeScript types            |
 | `npm run knip`          | Find unused files, exports and dependencies    |
 | `npm run guards`        | Check for weakened tests and lint suppressions |
@@ -1114,3 +1114,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Re-sync the Change Guards Test
 
 - Re-synced the change guards test from [clankers](https://github.com/nickmagruder/clankers/tree/main/templates/change-guards), which drops a type cast (nickmagruder/clankers#294). The app is unchanged. Bumped version to 0.7.24.
+
+### 2026-12-30 — Coverage Thresholds
+
+- CI now fails when test coverage drops below today's level, rounded down: 28% of statements, 27% of branches, 27% of functions and 29% of lines (`coverage.thresholds` in `vitest.config.mts`). `CONTRIBUTING.md` says when to raise them (#244). Bumped version to 0.7.27.

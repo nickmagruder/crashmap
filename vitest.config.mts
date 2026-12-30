@@ -5,9 +5,10 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    // `npm run test:coverage` (and CI) report coverage. No thresholds yet:
-    // once the numbers settle, pin them at the current values so coverage
-    // can only go up (a ratchet, not a target).
+    // `npm run test:coverage` (and CI) report coverage and fail below the
+    // thresholds: a ratchet, not a target. They are the measured values
+    // rounded down to whole percents. Raise them when coverage rises; don't
+    // lower them to get a change through (CONTRIBUTING.md).
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'json-summary'],
@@ -18,6 +19,7 @@ export default defineConfig({
         'lib/**/*.{ts,tsx}',
       ],
       exclude: ['**/__tests__/**', '**/__generated__/**', 'lib/generated/**', 'components/ui/**'],
+      thresholds: { statements: 28, branches: 27, functions: 27, lines: 29 },
     },
   },
   resolve: {

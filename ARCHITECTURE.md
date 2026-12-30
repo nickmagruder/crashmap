@@ -649,7 +649,7 @@ The web service runs on a **paid instance type**, with the **Basic PostgreSQL pl
 
 ### Deployment pipeline
 
-Every push, on any branch, runs the `check` job: lint, knip, change guards, version check, format check, typecheck, tests with coverage, codegen drift and build. A push to `main` runs `check` again, then:
+Every push, on any branch, runs the `check` job: lint, knip, change guards, version check, format check, typecheck, tests with coverage thresholds, codegen drift and build. A push to `main` runs `check` again, then:
 
 1. `deploy` calls Render's deploy hook.
 2. `wait-for-deploy` polls `/api/health` until it reports the pushed commit or a newer one.
