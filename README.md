@@ -1129,3 +1129,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Correct the Tutorial's Caching Notes
 
 - `tutorial.md` now says that Apollo caches only the filter options, that crash queries fetch again on every filter change, and that `data` is empty while they do.
+
+### 2026-12-30 — SEO Strategy
+
+- Wrote down an SEO strategy in `PLAN.md`: proposed goals, audiences and search terms for Nick to confirm, what the site gives search engines today, and the order to work in (#201). Docs only, no version change.
