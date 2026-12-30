@@ -153,7 +153,8 @@ export function AppShell() {
   }
 
   // Each panel's boundary is inside its open check, so closing and reopening a panel that threw
-  // tries it again.
+  // renders it again. That can't help if its code failed to download: React keeps that error until
+  // the page is refreshed.
   return (
     <div className="flex w-full h-full">
       {/* Left: info panel (desktop, pinned) */}
