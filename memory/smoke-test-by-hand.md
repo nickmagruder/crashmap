@@ -18,9 +18,10 @@ Working rules → Smoke testing.
   "Seattle") and press Enter. King → Seattle with Pedestrian and YTD gives a
   small, quick set (8 crashes on 2026-11-16).
 - Choosing a county zooms the map to it. Clicking a dot opens the popup.
-- The copy button's accessible name changes to "Report number copied", so it
-  can be checked without reading the clipboard. It changes only if the copy
-  succeeds (otherwise an error toast shows) and resets after 2 seconds.
+- The copy button's accessible name and the hidden status next to it both read
+  "Report number copied" after a copy, so it can be checked without reading the
+  clipboard. That happens only if the copy succeeds (otherwise an error toast
+  shows) and lasts 2 seconds.
 - The theme toggle is at the top right of the map. "Accessible colors" is a
   switch under Map Controls in the filter panel, and an eye button beside the
   theme toggle. Set both back afterwards.

@@ -44,9 +44,24 @@ type CrashPopupProps = {
 
 export function CrashPopup({ crash, onClose }: CrashPopupProps) {
   const [copied, setCopied] = useState(false)
+  const contentRef = useRef<HTMLDivElement>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
+
+  // Start at the crash details. Mapbox would focus the first link, which is below most of them.
+  useEffect(() => {
+    contentRef.current?.focus({ preventScroll: true })
+  }, [crash])
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      // Already handled when a select, calendar or overlay on top closed on the same key press.
+      if (e.key === 'Escape' && !e.defaultPrevented) onClose()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
 
   const handleCopyReportNum = useCallback(async (num: string) => {
     if (await copyText(num)) {
@@ -66,11 +81,18 @@ export function CrashPopup({ crash, onClose }: CrashPopupProps) {
       onClose={onClose}
       closeButton
       closeOnClick={false}
+      focusAfterOpen={false}
       anchor="bottom"
       offset={10}
       maxWidth="220px"
     >
-      <div className="px-1 py-1.5 text-[13px] leading-relaxed">
+      <div
+        ref={contentRef}
+        role="group"
+        aria-label="Crash details"
+        tabIndex={-1}
+        className="px-1 py-1.5 text-[13px] leading-relaxed outline-none"
+      >
         {crash.crashDate && (
           <div className="mb-0.5 font-semibold">{formatDate(crash.crashDate)}</div>
         )}
@@ -136,6 +158,9 @@ export function CrashPopup({ crash, onClose }: CrashPopupProps) {
                 <Copy size={11} aria-hidden="true" />
               )}
             </button>
+            <span role="status" className="sr-only">
+              {copied && 'Report number copied'}
+            </span>
           </div>
         )}
         <div
