@@ -1093,7 +1093,7 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-30 — Accessibility Fixes From the WCAG 2.1 AA Audit
 
-- Keyboard focus no longer gets lost. The mobile filter and info overlays keep it inside until they close, the desktop panels take it when opened and give it back when closed, and Escape closes the crash popup. In an overlay, Escape in an open list or calendar now closes only that.
+- Keyboard focus no longer gets lost. The mobile filter and info overlays keep it inside until they close, the desktop panels take it when opened and give it back when closed, widening the window closes an open overlay for good, and Escape closes the crash popup. In an overlay, Escape in an open list or calendar now closes only that.
 - Screen readers get names for the map, the side panels, the filter groups and the date picker. They hear the crash count when no panel shows it, and hear when a report number is copied.
 - The map no longer animates its camera when the system asks for reduced motion.
-- The smoke test now checks that focus follows the filter panel. The findings, including colour and design choices left open, are on #200. Bumped version to 0.7.24.
+- The smoke test now checks that focus follows the panels. The findings, including colour and design choices left open, are on #200. Bumped version to 0.7.24.

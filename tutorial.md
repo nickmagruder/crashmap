@@ -5772,7 +5772,9 @@ map?.flyTo({
 })
 ```
 
-`essential: true` marks the animation as non-interruptible by `prefers-reduced-motion` accessibility settings (appropriate here since it's user-initiated). The `!savedViewportRef.current` guard is what enables crash-to-crash navigation: the first click saves the original view; subsequent clicks while a popup is open skip the save, so the restore always returns to the true original.
+**Correction (0.7.24):** leave out `essential: true`, here and in the restore below. It makes the camera animate even when the user's system asks for reduced motion. Without it, Mapbox jumps straight to the target for those users.
+
+The `!savedViewportRef.current` guard is what enables crash-to-crash navigation: the first click saves the original view; subsequent clicks while a popup is open skip the save, so the restore always returns to the true original.
 
 #### Restore on close
 

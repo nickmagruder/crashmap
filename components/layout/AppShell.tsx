@@ -58,6 +58,7 @@ export function AppShell() {
   const [infoPanelView, setInfoPanelView] = useState<InfoPanelView>('info')
   const [tilted, setTilted] = useState(false)
   const mapRef = useRef<MapRef>(null)
+  const mapRegionRef = useRef<HTMLDivElement>(null)
   const filterTriggerRef = useRef<HTMLButtonElement>(null)
   // Either the about or the support button, whichever opened the mobile info overlay.
   const infoOpenerRef = useRef<HTMLButtonElement>(null)
@@ -90,17 +91,29 @@ export function AppShell() {
     return () => clearTimeout(id)
   }, [isDesktop, sidebarOpen, overlayOpen, infoPanelOpen, infoOverlayOpen])
 
-  // Restore focus to trigger buttons when mobile overlays close.
+  // Widening past the mobile width (e.g. rotating a tablet) closes the overlays for good, so they
+  // don't reopen by themselves when it narrows again.
+  if (isDesktop && (overlayOpen || infoOverlayOpen)) {
+    setOverlayOpen(false)
+    setInfoOverlayOpen(false)
+  }
+
+  // Restore focus to trigger buttons when mobile overlays close. They're hidden at the desktop
+  // width, so an overlay closed by widening hands focus to the map region instead.
   const prevOverlayOpenRef = useRef(false)
   const prevInfoOverlayOpenRef = useRef(false)
   useEffect(() => {
-    if (prevOverlayOpenRef.current && !overlayOpen) filterTriggerRef.current?.focus()
+    if (prevOverlayOpenRef.current && !overlayOpen) {
+      ;(isDesktop ? mapRegionRef : filterTriggerRef).current?.focus()
+    }
     prevOverlayOpenRef.current = overlayOpen
-  }, [overlayOpen])
+  }, [overlayOpen, isDesktop])
   useEffect(() => {
-    if (prevInfoOverlayOpenRef.current && !infoOverlayOpen) infoOpenerRef.current?.focus()
+    if (prevInfoOverlayOpenRef.current && !infoOverlayOpen) {
+      ;(isDesktop ? mapRegionRef : infoOpenerRef).current?.focus()
+    }
     prevInfoOverlayOpenRef.current = infoOverlayOpen
-  }, [infoOverlayOpen])
+  }, [infoOverlayOpen, isDesktop])
 
   // Warn if no dates are selected, since that can be confusing. Dismiss when they do select some.
   useEffect(() => {
@@ -146,6 +159,7 @@ export function AppShell() {
 
       {/* Center: map + overlays + controls */}
       <div
+        ref={mapRegionRef}
         id="map-region"
         role="main"
         className="flex-1 relative outline-none"

@@ -29,7 +29,7 @@ const crash: SelectedCrash = {
 const render = () => renderToStaticMarkup(<CrashPopup crash={crash} onClose={() => {}} />)
 
 describe('CrashPopup', () => {
-  it('takes focus on the crash details, not on the first link', () => {
+  it('names the crash details, makes them focusable and turns off the focus move Mapbox makes', () => {
     const html = render()
     expect(popupProps).toHaveBeenCalledWith(expect.objectContaining({ focusAfterOpen: false }))
     expect(html).toMatch(/^<div role="group" aria-label="Crash details" tabindex="-1"/)
