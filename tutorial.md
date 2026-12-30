@@ -7659,7 +7659,7 @@ These came after the steps above and have no chapter of their own. The [README c
 - **Dependencies:** Dependabot opens the update pull requests.
 - **Sentry:** events are split by environment, and health checks aren't traced.
 - **Map:** the default desktop view is now Seattle, like mobile (Phase 3 Step 11), and a loading overlay covers the map while a query runs.
-- **Filters:** a toast appears when no crashes match, and unchecking every severity shows none.
+- **Filters:** a toast appears when no crashes match or the dataset's date range fails to load, and unchecking every severity shows none.
 - **Apollo:** the cache setup from Phase 3 Step 1 moved to `makeApolloCache()` in `lib/apollo-cache.ts`, which merges `filterOptions` results. Crash queries skip the cache.
 - **Mobile:** the filter and info panels load only when needed.
 

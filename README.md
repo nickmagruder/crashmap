@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.36
+**Version:** 0.7.37
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1180,3 +1180,8 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Ignore Impossible Dates in the URL
 
 - A link with an impossible date, such as `?dateFrom=2025-13-45&dateTo=2025-13-46`, no longer replaces the page with the error page. The app ignores the date range and shows the default one, as it does for other invalid values (#343). The function coverage threshold goes up to 56%. Bumped version to 0.7.36.
+
+### 2026-12-30 — Say When the Date Range Fails to Load
+
+- If the request for the dataset's date range fails, a message now says the dates couldn't be loaded and to reload the page or choose a custom date range. Before, the map stayed empty without a reason (#342).
+- It shows only while a date preset is selected, because a custom range doesn't need that request. It goes away if the range loads later, and screen readers hear it like the app's other messages. The coverage thresholds go up to 62% of statements, 59% of branches and 63% of lines. Bumped version to 0.7.37.

@@ -154,7 +154,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `lib/graphql/resolvers.ts`: resolvers, severity bucket mapping, `buildWhere`
 - `lib/graphql/queries.ts`: client-side GraphQL documents
 - `lib/graphql/__generated__/types.ts`: codegen output (committed; `npm run codegen`; CI drift check)
-- `lib/graphql/__tests__/`: helper unit tests and resolver integration tests (Vitest); `lib/__tests__/`: other `lib/` unit tests (e.g. `sentryConfig.test.ts`, `filterUrlState.test.ts`); `context/__tests__/`: `presetToDateRange`, `getActiveFilterLabels` and `filterReducer` tests; `components/summary/__tests__/`: `SummaryBar` render tests (`renderToStaticMarkup`, no DOM); `components/filters/__tests__/` and `components/info/__tests__/`: filter group and info panel render tests; `components/export/__tests__/`: export filter, filename and disabled-state tests; `components/layout/__tests__/`: `AppShell` error containment tests (jsdom); `components/map/__tests__/` and `app/api/health/__tests__/`: map component and health route tests
+- `lib/graphql/__tests__/`: helper unit tests and resolver integration tests (Vitest); `lib/__tests__/`: other `lib/` unit tests (e.g. `sentryConfig.test.ts`, `filterUrlState.test.ts`); `context/__tests__/`: `presetToDateRange`, `getActiveFilterLabels` and `filterReducer` tests; `components/summary/__tests__/`: `SummaryBar` render tests (`renderToStaticMarkup`, no DOM); `components/filters/__tests__/` and `components/info/__tests__/`: filter group and info panel render tests; `components/export/__tests__/`: export filter, filename and disabled-state tests; `components/layout/__tests__/`: date range message tests and `AppShell` error containment tests (jsdom); `components/map/__tests__/` and `app/api/health/__tests__/`: map component and health route tests
 - `app/api/graphql/route.ts`: Apollo route handler, CORS, depth limit (5)
 - `app/api/health/route.ts`: `GET /api/health` for Render health checks; returns the deployed commit (`RENDER_GIT_COMMIT`), which CI's `wait-for-deploy` polls
 - `lib/rate-limit.ts`: in-memory 60 req/min per-IP limiter
@@ -163,6 +163,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `lib/filterUrlState.ts`: URL encode/decode of filter state
 - `components/FilterUrlSync.tsx`: syncs filter state with the URL
 - `components/layout/AppShell.tsx`: layout orchestrator, panels, map controls, warning toasts
+- `components/layout/DateRangeErrorToast.tsx`: message for when the dataset's date range fails to load
 - `components/map/MapContainer.tsx`: Mapbox map, styles, popup camera behavior
 - `components/map/CrashLayer.tsx`: crash query, GeoJSON layers, auto-zoom, display cap
 - `components/map/CrashPopup.tsx`: crash detail popup
