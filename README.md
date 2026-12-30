@@ -1144,4 +1144,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-30 — Coverage Thresholds
 
-- CI now fails when test coverage drops below 44% of statements, 43% of branches, 41% of functions or 45% of lines: today's level, rounded down, with functions one point lower because the count varies slightly between runs (`coverage.thresholds` in `vitest.config.mts`). `CONTRIBUTING.md` says when to raise them (#244). Bumped version to 0.7.29.
+- CI now fails when test coverage drops below 44% of statements, 43% of branches, 41% of functions or 45% of lines: today's level, rounded down, with functions one point lower because CI and local runs count it differently (`coverage.thresholds` in `vitest.config.mts`). `CONTRIBUTING.md` says when to raise them (#244). Bumped version to 0.7.29.

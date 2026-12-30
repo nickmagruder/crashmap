@@ -9,8 +9,8 @@ export default defineConfig({
     // thresholds: a ratchet, not a target. They are the measured values
     // rounded down to whole percents. Raise them when coverage rises; don't
     // lower them to get a change through (CONTRIBUTING.md). Functions is one
-    // point lower: runs of the same code have covered 106 to 108 of 252, and
-    // 42% needs all 106.
+    // point lower: CI covers 106 of 252 and local Windows runs 108, cause
+    // unknown, and 42% needs all 106.
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'json-summary'],
