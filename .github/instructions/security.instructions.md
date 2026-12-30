@@ -8,9 +8,9 @@ These files decide what the public API accepts, what the browser may load,
 what reaches Sentry and how the app deploys. Review every change here as a
 possible security or privacy regression.
 
-- **Public API:** queries stay read-only and shallow. The depth limit, rate
-  limit and CORS allow-list run before any resolver; a new route or handler
-  must not skip them. Resolvers build Prisma `where` clauses from validated
+- **Public API:** queries stay read-only and shallow. The depth limit
+  and rate limit run before any resolver, and the CORS allow-list sets the
+  response headers; a new route or handler must not skip them. Resolvers build Prisma `where` clauses from validated
   filter input only, never raw SQL from strings.
 - **Rate limiting:** the client IP comes from `getClientIp`; a change that
   trusts a different header lets one client dodge the limit.
@@ -22,5 +22,5 @@ possible security or privacy regression.
 - **Secrets:** environment variables and GitHub secrets only; workflows keep
   least-privilege `permissions`, actions pinned by commit SHA, and
   `persist-credentials: false` on checkout.
-- **Deploys:** the `deploy` and `lighthouse` jobs run only on pushes to
-  `main`; a change to that condition can deploy unreviewed code.
+- **Deploys:** the `deploy`, `wait-for-deploy` and `lighthouse` jobs run only on
+  pushes to `main`, and `smoke` only once `wait-for-deploy` succeeds; a change to that condition can deploy unreviewed code.
