@@ -1188,4 +1188,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-30 — Closing a Crash Returns to the Right View After a Resize
 
-- Opening or closing a side panel, resizing the window or rotating a phone while a crash is open no longer makes the map forget where you were. Closing the crash returns to the view from before it opened, or to wherever you moved the map since (#345). Bumped version to 0.7.38.
+- Opening or closing a side panel, resizing the window or rotating a phone while a crash is open no longer makes the map forget where you were. Closing the crash returns to the view from before it opened, or to wherever you moved the map since (#345). The coverage thresholds go up to 63% of statements, 58% of functions and 64% of lines. Bumped version to 0.7.38.
