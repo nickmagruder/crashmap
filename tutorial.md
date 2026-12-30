@@ -5780,7 +5780,9 @@ map?.flyTo({
 })
 ```
 
-`essential: true` marks the animation as non-interruptible by `prefers-reduced-motion` accessibility settings (appropriate here since it's user-initiated). The `!savedViewportRef.current` guard is what enables crash-to-crash navigation: the first click saves the original view; subsequent clicks while a popup is open skip the save, so the restore always returns to the true original.
+**Correction (0.7.25):** leave out `essential: true`, here and in the restore below. It makes the camera animate even when the user's system asks for reduced motion. Without it, Mapbox jumps straight to the target for those users.
+
+The `!savedViewportRef.current` guard is what enables crash-to-crash navigation: the first click saves the original view; subsequent clicks while a popup is open skip the save, so the restore always returns to the true original.
 
 #### Restore on close
 
@@ -7398,6 +7400,8 @@ The skip link needs a target. Add `id="map-region"` and `role="main"` to the cen
 
 `role="main"` marks this as the primary content landmark — screen readers expose landmark regions in a navigation menu, so this lets users jump directly to the map area without using the skip link.
 
+**Correction (0.7.25):** react-map-gl doesn't put `aria-label` on the page, so the label below has no effect. `MapContainer.tsx` now names the canvas through Mapbox's `locale` prop (`Map.Title`).
+
 Add `aria-label="Crash data map"` to the `<Map>` element in `MapContainer.tsx`. Mapbox renders its own `<canvas>` internally; without a label, the map is an anonymous element from the screen reader's perspective:
 
 ```tsx
@@ -7436,6 +7440,8 @@ The County and City dropdowns in `GeographicFilter.tsx` were previously unlabele
 `Label` was already imported. Clicking the label text now activates the dropdown, and screen readers announce "County, button, collapsed" — giving full context.
 
 #### Mobile Overlay Accessibility
+
+**Correction (0.7.25):** the hand-built dialogs below don't keep keyboard focus inside them. Both overlays now use the Radix dialog in `components/overlay/MobileOverlay.tsx`, which handles the name, Escape and focus.
 
 Both mobile overlays (`FilterOverlay` and `InfoOverlay`) already had `role="dialog"` and `aria-modal="true"`, but were missing three things: a dialog name, keyboard dismissal, and focus management.
 
@@ -7543,7 +7549,7 @@ The copy-report-number button in `CrashPopup.tsx` used `title="Copy report numbe
 </button>
 ```
 
-When the user copies the report number, the `aria-label` changes to "Report number copied" — screen readers will re-read the button label, announcing the confirmation. The icons are marked `aria-hidden` because the button's accessible name already comes from the label.
+When the user copies the report number, the `aria-label` changes to "Report number copied" — screen readers may re-read the button label, but not all do. **Correction (0.7.25):** a hidden `role="status"` next to the button now announces the copy too. The icons are marked `aria-hidden` because the button's accessible name already comes from the label.
 
 The remaining high- and medium-priority fixes are listed in the README changelog (2026-11-20 and 2026-11-21).
 
