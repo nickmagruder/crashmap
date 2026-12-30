@@ -6,6 +6,8 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { FilterProvider } from '@/context/FilterContext'
 import { FilterUrlSync } from '@/components/FilterUrlSync'
 import { Toaster } from '@/components/ui/sonner'
+import { SENTRY_ENVIRONMENT } from '@/lib/sentryConfig'
+import { robotsFor, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from '@/lib/siteMetadata'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import './globals.css'
 
@@ -20,8 +22,19 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'CrashMap',
-  description: 'Bike & Ped Crash Data Mapped',
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: 'website',
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: '/',
+    locale: 'en_US',
+  },
+  twitter: { card: 'summary_large_image' },
+  robots: robotsFor(SENTRY_ENVIRONMENT),
   icons: {
     icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💥</text></svg>",
   },

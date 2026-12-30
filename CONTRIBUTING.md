@@ -16,7 +16,7 @@ below, and [`AGENTS.md`](AGENTS.md) holds the agent-facing version.
   updates the docs it affects (README changelog, `PLAN.md`,
   `ARCHITECTURE.md`, `AGENTS.md`).
 - **CI must pass** (`check`: lint with zero warnings, knip, change guards,
-  version check, Prettier, typecheck, Vitest with a coverage report, codegen drift, build).
+  version check, Prettier, typecheck, Vitest with coverage thresholds, codegen drift, build).
   CodeQL and dependency review scan every PR. Every PR gets an AI review
   from a reviewer other than its author (whichever is the best choice at
   the time); address or answer its comments before merging.
@@ -29,6 +29,17 @@ below, and [`AGENTS.md`](AGENTS.md) holds the agent-facing version.
   are written; whoever writes the code asks the maintainer only before a
   PR goes over 1,000, which is also where CI warns (lockfiles and
   generated code excluded).
+- **Coverage only goes up.** `npm run test:coverage` (and CI) fails when
+  coverage drops below `coverage.thresholds` in `vitest.config.mts`. They
+  are a ratchet, not a target: the measured percentages, rounded down to
+  whole numbers (statements and branches are one point lower; the comment
+  there says why). When a change raises a measure past the next whole
+  number, raise its threshold in the same PR, using the figures from the
+  CI `check` log.
+  When a change drops below one (new code without tests lowers it too),
+  add tests instead of lowering it. If the drop is right, for example
+  because tested code was deleted, lower it only as far as needed and say
+  why in the PR.
 - **Commit messages:** imperative summary of 72 characters or fewer ("Add
   1yr date preset", not "Added…"), no trailing period, a blank line before
   the body; a body explains why when it isn't obvious; one logical change per
