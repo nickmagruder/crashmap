@@ -11,6 +11,22 @@ interface SummaryBarProps {
   actions?: React.ReactNode
 }
 
+// Mobile: fixed strip flush against the viewport bottom, full width, minimal height.
+// Desktop: floating centered pill above the bottom edge of the map area.
+const barClassName =
+  'fixed bottom-0 left-0 right-0 z-10 flex items-center gap-2 border-t bg-background/90 px-3 py-1.5 shadow-sm backdrop-blur-sm md:absolute md:bottom-3 md:left-1/2 md:right-auto md:w-auto md:-translate-x-1/2 md:rounded-md md:border md:px-4 md:py-1 md:shadow-md'
+
+/** Stands in for the bar when it, or the export button in it, throws. */
+export function SummaryBarErrorFallback() {
+  return (
+    <div className={barClassName}>
+      <p role="alert" className="text-xs text-muted-foreground">
+        Something went wrong in the summary bar. Refresh the page to bring it back.
+      </p>
+    </div>
+  )
+}
+
 // Loading is shown by MapLoadingOverlay in the center of the map, not here.
 export function SummaryBar({
   activeFilters = [],
@@ -18,11 +34,7 @@ export function SummaryBar({
   actions,
 }: SummaryBarProps) {
   return (
-    <div
-      // Mobile: fixed strip flush against the viewport bottom, full width, minimal height.
-      // Desktop: floating centered pill above the bottom edge of the map area.
-      className="fixed bottom-0 left-0 right-0 z-10 flex items-center gap-2 border-t bg-background/90 px-3 py-1.5 shadow-sm backdrop-blur-sm md:absolute md:bottom-3 md:left-1/2 md:right-auto md:w-auto md:-translate-x-1/2 md:rounded-md md:border md:px-4 md:py-1 md:shadow-md"
-    >
+    <div className={barClassName}>
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {announcedCount !== null && `${announcedCount.toLocaleString()} crashes`}
       </p>
