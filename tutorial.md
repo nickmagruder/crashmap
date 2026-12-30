@@ -1592,7 +1592,7 @@ With a working GraphQL API, we now need a way to query it from the browser. The 
 
 **Why Apollo Client?**
 
-Apollo Client is the natural companion to Apollo Server: consistent tooling, shared `graphql` peer dependency, and InMemoryCache for automatic deduplication (switching a filter back and forth reuses cached results). The alternative would be TanStack Query + `fetch`, which is lighter but adds its own abstraction layer.
+Apollo Client is the natural companion to Apollo Server: consistent tooling, shared `graphql` peer dependency, and InMemoryCache, which now holds only the filter options (state, county, city, year and date-range values). Crash queries skip it with `fetchPolicy: 'no-cache'`, so every filter change fetches again: normalizing thousands of rows blocked the main thread. The alternative would be TanStack Query + `fetch`, which is lighter but adds its own abstraction layer.
 
 #### The current package name
 
@@ -1660,7 +1660,7 @@ Crash: {
 }
 ```
 
-The aggregate and wrapper types (`CrashResult`, `CrashStats`, `FilterOptions`, etc.) have no natural ID — they're query-level response shapes, not individual entities. Setting `keyFields: false` tells Apollo to skip normalization for these types and store them inline in the parent query's cache entry. Without this, Apollo logs warnings about missing cache keys on every query.
+The aggregate and wrapper types (`CrashResult`, `CrashStats`, `FilterOptions`, etc.) have no natural ID — they're query-level response shapes, not individual entities. Setting `keyFields: false` tells Apollo to skip normalization for these types and store them inline in the parent query's cache entry. Apollo already does that for objects with no `id` or `_id`, so the setting mainly makes the intent explicit.
 
 #### Wire the provider into `app/layout.tsx`
 
@@ -3921,7 +3921,7 @@ type FilterOptions {
 }
 ```
 
-Both `GET_COUNTIES` and `GET_CITIES` are `filterOptions` queries — they just select different fields with different arguments. Apollo Client caches them separately by query name and variable hash.
+Both `GET_COUNTIES` and `GET_CITIES` are `filterOptions` queries — they just select different fields with different arguments. Apollo Client caches each field by its name and arguments, inside one shared `filterOptions` object. Without a `merge: true` policy on `Query.filterOptions`, each result replaces the last one and Apollo logs a cache-loss warning; [Later Changes](#later-changes) covers the fix.
 
 #### The GeographicFilter Component
 
@@ -4055,7 +4055,7 @@ const { data, loading } = useQuery<GetCrashesQuery>(GET_CRASHES, {
 })
 ```
 
-Apollo Client performs a **deep equality comparison** on `variables` before each render. When `filterState` changes (a user picks a new year, county, severity, etc.), `toCrashFilter(filterState)` produces a different object, Apollo detects the change, and a new network request fires automatically. The old data stays visible on the map while the new request is in flight — no blank-flash.
+Apollo Client performs a **deep equality comparison** on `variables` before each render. When `filterState` changes (a user picks a new year, county, severity, etc.), `toCrashFilter(filterState)` produces a different object, Apollo detects the change, and a new network request fires automatically. `data` is `undefined` while the new request is in flight, so with this code alone the map goes blank until the result arrives; [`previousData`](#preventing-the-flash-with-previousdata) fixes that later.
 
 The `totalCount` returned by the query feeds back into context via `SET_TOTAL_COUNT`, which `AppShell` reads to populate `SummaryBar`. All of this was already wired when `FilterContext` was first introduced. The only thing genuinely missing was **loading feedback** — the user had no way to know a refetch was happening.
 
@@ -4073,7 +4073,7 @@ const { data, loading } = useQuery<GetCrashesQuery>(GET_CRASHES, {
 })
 ```
 
-With this flag, `loading` is `true` not just on the initial fetch but also while re-fetching after a variable change. Crucially, `data` is **not cleared** — it continues to hold the previous result, so the map keeps showing the old crash points while the new request is in flight.
+With this flag, `loading` is `true` not just on the initial fetch but also while re-fetching after a variable change. `data` is `undefined` during that time, so the component needs `loading` to tell "still fetching" from "no result".
 
 We surface this state through context by adding `isLoading` alongside `totalCount`:
 
@@ -4113,7 +4113,7 @@ useEffect(() => {
 }, [data, loading, dispatch])
 ```
 
-The second `useEffect` is a small but important detail: if we dispatched `SET_TOTAL_COUNT` unconditionally, the count would stay correct (Apollo keeps old `data` during refetch). But making it conditional on `!loading` is explicit and makes the intent clear.
+The second `useEffect` is a small but important detail: if we dispatched `SET_TOTAL_COUNT` unconditionally, the count would reset to `null` on every filter change, because `data` is `undefined` during the refetch. Waiting for `!loading` keeps the old count visible until the new one arrives.
 
 Finally, `SummaryBar` accepts an `isLoading` prop and shows a `Loader2` spinner when a refetch is in flight. Note that crash count is **not** displayed in `SummaryBar` — it was moved to the filter panels (sidebar header and overlay header) so it stays visible while the filter controls are open:
 
@@ -4291,7 +4291,7 @@ useEffect(() => {
 
 Effect 1's dependency array lists the three geo filter fields plus `filterState.updateWithMovement` individually so it only runs when those specific values change. The `eslint-disable` comment is needed because the rule sees `filterState` accessed inside the callback and expects the whole object in deps, but accessing the four subproperties inside the deps array is the correct pattern here.
 
-Effect 2 uses `displayData` rather than `data` because `CrashLayer` uses `data ?? previousData` to keep the previous result visible while a refetch is in flight. Using raw `data` would cause Effect 2 to miss the zoom when the result comes from the cache. Effect 2 also uses `useRef` for `zoomPendingRef` rather than `useState` — we don't want setting the flag to trigger a re-render, we just want to store state across render cycles.
+Effect 2 uses `displayData` rather than `data` because `CrashLayer` uses `data ?? previousData` to keep the previous result visible while a refetch is in flight. Effect 2 waits for `loading` to be `false`, and after a successful fetch both hold the new result, so it zooms to the same crashes the map draws. Effect 2 also uses `useRef` for `zoomPendingRef` rather than `useState` — we don't want setting the flag to trigger a re-render, we just want to store state across render cycles.
 
 #### Where This Lives
 
@@ -5888,7 +5888,7 @@ Using `moveend` (not `move`) means the query only fires when the user finishes i
 
 #### Preventing the Flash with `previousData`
 
-When the bbox changes, Apollo receives new query variables it hasn't seen before — a **cache miss**. For a brief moment, `data` is `undefined` while the network request is in flight. Without a fix, the component hits `if (!data) return null` and unmounts all the crash dots, causing a jarring flash.
+When the bbox changes, the query variables change and Apollo sends a new request. Crash queries use `no-cache`, so this happens even for a bbox it has fetched before. For a brief moment, `data` is `undefined` while the network request is in flight. Without a fix, the component hits `if (!data) return null` and unmounts all the crash dots, causing a jarring flash.
 
 Apollo's `useQuery` returns a `previousData` field that holds the last successful result. The fix is one line:
 

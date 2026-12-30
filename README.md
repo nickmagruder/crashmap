@@ -1114,3 +1114,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Re-sync the Change Guards Test
 
 - Re-synced the change guards test from [clankers](https://github.com/nickmagruder/clankers/tree/main/templates/change-guards), which drops a type cast (nickmagruder/clankers#294). The app is unchanged. Bumped version to 0.7.24.
+
+### 2026-12-30 — Correct the Tutorial's Caching Notes
+
+- `tutorial.md` now says that Apollo caches only the filter options, that crash queries fetch again on every filter change, and that `data` is empty while they do.
