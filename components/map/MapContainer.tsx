@@ -49,10 +49,17 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
   const attachMap = useCallback((map: MapRef | null) => {
     internalMapRef.current = map
     if (!map) return
-    const observer = new ResizeObserver(() => map.resize())
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // resize() clears the canvas and redraws it on the next frame. Observers run just before a paint,
+    // so resizing right here could paint the map blank once.
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer)
+      timer = setTimeout(() => map.resize(), 0)
+    })
     observer.observe(map.getContainer())
     return () => {
       observer.disconnect()
+      clearTimeout(timer)
       internalMapRef.current = null
     }
   }, [])
