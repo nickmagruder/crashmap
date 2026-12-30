@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.24
+**Version:** 0.7.25
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1114,3 +1114,10 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Re-sync the Change Guards Test
 
 - Re-synced the change guards test from [clankers](https://github.com/nickmagruder/clankers/tree/main/templates/change-guards), which drops a type cast (nickmagruder/clankers#294). The app is unchanged. Bumped version to 0.7.24.
+
+### 2026-12-30 — Accessibility Fixes From the WCAG 2.1 AA Audit
+
+- Keyboard focus no longer gets lost. The mobile filter and info overlays keep it inside until they close, the desktop panels take it when opened and give it back when closed, widening the window closes an open overlay for good, and Escape closes the crash popup. In an overlay, Escape in an open list or calendar now closes only that.
+- Screen readers get names for the map, the side panels, the filter groups and the date picker. They hear the crash count when no panel shows it, and hear when a report number is copied.
+- The map no longer animates its camera when the system asks for reduced motion.
+- The smoke test now checks that focus follows the panels. The findings, including colour and design choices left open, are on #200. Bumped version to 0.7.25.

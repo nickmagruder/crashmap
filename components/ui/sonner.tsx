@@ -35,6 +35,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',
           '--border-radius': 'var(--radius)',
+          // An open mobile overlay blocks pointer events outside itself; toasts sit above it.
+          pointerEvents: 'auto',
         } as React.CSSProperties
       }
       {...props}
