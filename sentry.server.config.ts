@@ -4,6 +4,7 @@
 
 import * as Sentry from '@sentry/nextjs'
 import {
+  isHealthCheckTarget,
   SENTRY_DATA_COLLECTION,
   SENTRY_ENABLED,
   SENTRY_ENVIRONMENT,
@@ -22,8 +23,9 @@ Sentry.init({
     Sentry.serveTunnelIntegration({ path: SENTRY_TUNNEL_PATH }),
   ],
 
-  // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 1,
+  // Trace every request except Render's health check, so its traces are never built or uploaded.
+  tracesSampler: ({ attributes, inheritOrSampleWith }) =>
+    isHealthCheckTarget(attributes?.['http.target']) ? 0 : inheritOrSampleWith(1),
 
   // What Sentry may collect (no IPs, cookies, headers or bodies). See lib/sentryConfig.ts.
   dataCollection: SENTRY_DATA_COLLECTION,

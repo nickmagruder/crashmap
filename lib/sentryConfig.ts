@@ -59,6 +59,14 @@ export function isMapboxRequest(url: string): boolean {
 }
 
 /**
+ * True when a server request's target (path and query) is the health check. Render calls it every few
+ * seconds, and tracing it uploaded each trace to Sentry, which then discarded it (#313).
+ */
+export function isHealthCheckTarget(target: unknown): boolean {
+  return typeof target === 'string' && target.split('?')[0] === '/api/health'
+}
+
+/**
  * Browser error messages that are Mapbox GL internals, not CrashMap bugs. Mapbox's worker
  * serializer can't post a DOMException (e.g. an aborted tile fetch) between threads and throws
  * from its `blob:` worker script.
