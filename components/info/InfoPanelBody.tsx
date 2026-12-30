@@ -29,7 +29,7 @@ export function InfoPanelBody({ view, onSwitchView }: InfoPanelBodyProps) {
       role="group"
       aria-label={view === 'support' ? 'Support this app' : 'About this app'}
       tabIndex={-1}
-      className="relative flex-1 overflow-y-auto px-4 py-4 outline-none"
+      className="relative flex-1 overflow-y-auto px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
     >
       {view === 'support' ? (
         <SupportPanelContent onSwitchView={onSwitchView ? () => onSwitchView('info') : undefined} />

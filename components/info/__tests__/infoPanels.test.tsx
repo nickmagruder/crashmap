@@ -22,6 +22,10 @@ describe('info panels', () => {
     )
   })
 
+  it('shows a focus ring on the content when the keyboard moves focus there', () => {
+    expect(render(<InfoPanelBody view="info" />)).toMatch(/^<div [^>]*focus-visible:ring-2/)
+  })
+
   it('makes the desktop panel a landmark named by its heading', () => {
     const html = render(<InfoSidePanel onClose={noop} />)
     expect(html).toMatch(/^<aside aria-labelledby="info-panel-title"/)
