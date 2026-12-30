@@ -66,7 +66,7 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
   await expectPageNotToScroll(page, 'the filter overlay open')
 })
 
-// Focus moves can't be unit tested here (Vitest runs without a DOM).
+// Vitest runs without a DOM by default, so the panels' focus is checked here.
 test('keyboard focus follows the panels', async ({ page, isMobile }) => {
   await page.goto('/')
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
