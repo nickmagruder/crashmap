@@ -39,8 +39,18 @@ vi.mock('react-map-gl/mapbox', () => {
   return {
     Map: FakeMap,
     default: FakeMap,
-    Popup: ({ children }: { children: ReactNode }) => (
-      <div className="mapboxgl-popup">{children}</div>
+    // Mapbox removes the popup, and the focus in it, before it reports the close.
+    Popup: ({ children, onClose }: { children: ReactNode; onClose: () => void }) => (
+      <div className="mapboxgl-popup">
+        {children}
+        <button
+          aria-label="Close popup"
+          onClick={(event) => {
+            event.currentTarget.blur()
+            onClose()
+          }}
+        />
+      </div>
     ),
   }
 })
@@ -109,11 +119,29 @@ describe('crash popup focus', () => {
     expect(document.activeElement).toBe(details())
   })
 
+  it('moves focus back to the crash details when another crash opens', async () => {
+    await render(<MapContainer />)
+    await openCrash()
+    canvas()?.focus()
+    await openCrash()
+    expect(document.activeElement).toBe(details())
+  })
+
   it('returns focus to the map canvas when it closes', async () => {
     await render(<MapContainer />)
     await openCrash()
     // Clicking the map away from a crash also closes the popup.
     await act(async () => mapbox.click?.({ features: [] }))
+    expect(details()).toBeNull()
+    expect(document.activeElement).toBe(canvas())
+  })
+
+  it('returns focus to the map canvas when its close button is used', async () => {
+    await render(<MapContainer />)
+    await openCrash()
+    const close = document.querySelector<HTMLElement>('[aria-label="Close popup"]')
+    close?.focus()
+    await act(async () => close?.click())
     expect(details()).toBeNull()
     expect(document.activeElement).toBe(canvas())
   })
