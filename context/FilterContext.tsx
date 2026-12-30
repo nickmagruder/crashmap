@@ -66,7 +66,6 @@ export type FilterAction =
   | { type: 'SET_LOADING'; payload: boolean }
   | { type: 'SET_DATE_BOUNDS'; payload: { minDate: string; maxDate: string } }
   | { type: 'SET_VIEWPORT'; payload: BBox }
-  | { type: 'RESET' }
   | { type: 'INIT_FROM_URL'; payload: UrlFilterState }
 
 export type BBox = { minLat: number; minLng: number; maxLat: number; maxLng: number }
@@ -166,8 +165,6 @@ export function filterReducer(filterState: FilterState, action: FilterAction): F
       return { ...filterState, dataBounds: action.payload }
     case 'SET_VIEWPORT':
       return { ...filterState, viewport: action.payload }
-    case 'RESET':
-      return initialState
     case 'INIT_FROM_URL':
       return {
         ...filterState,
