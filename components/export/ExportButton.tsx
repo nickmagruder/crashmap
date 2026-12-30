@@ -64,7 +64,7 @@ export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
         className="w-full gap-2"
       >
         {loading ? (
-          <Loader2 className="size-4 animate-spin" suppressHydrationWarning />
+          <Loader2 className="size-4 motion-safe:animate-spin" suppressHydrationWarning />
         ) : (
           <Download className="size-4" suppressHydrationWarning />
         )}
@@ -83,7 +83,7 @@ export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
       title="Export CSV"
     >
       {loading ? (
-        <Loader2 className="size-3 animate-spin" suppressHydrationWarning />
+        <Loader2 className="size-3 motion-safe:animate-spin" suppressHydrationWarning />
       ) : (
         <Download className="size-3" suppressHydrationWarning />
       )}
