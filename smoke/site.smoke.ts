@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 // The critical path after a deploy: the page loads without uncaught errors,
 // the map renders, crashes load (the count appears), the page itself doesn't
-// scroll, and the public API answers. The full manual checklist stays in
-// AGENTS.md ("Smoke testing").
+// scroll, the public API answers, and search engines get the right
+// tags. The full manual checklist stays in AGENTS.md ("Smoke testing").
 
 async function expectPageNotToScroll(page: Page, state: string) {
   const { scrollHeight, innerHeight } = await page.evaluate(() => ({
@@ -135,4 +135,30 @@ test('the GraphQL API answers a filter-options query', async ({ request }) => {
   }
   expect(body.data?.filterOptions?.states).toContain('Washington')
   expect(body.data?.filterOptions?.maxDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+})
+
+test('search engines get a canonical URL, a sharing card, robots.txt and a sitemap', async ({
+  page,
+  request,
+}) => {
+  // A filtered URL must still name the bare home page as the original.
+  await page.goto('/?severity=Death')
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    /^https:\/\/crashmap\.io\/?$/
+  )
+  // Production must stay indexable. Staging has this tag on purpose, so this fails there.
+  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0)
+
+  const image = await page.locator('meta[property="og:image"]').getAttribute('content')
+  // The tag names crashmap.io; fetch the same path from the site under test.
+  const { pathname, search } = new URL(image ?? '')
+  const card = await request.get(pathname + search)
+  expect(card.status()).toBe(200)
+  expect(card.headers()['content-type']).toBe('image/png')
+
+  const robots = await request.get('/robots.txt')
+  expect(await robots.text()).toContain('Sitemap: https://crashmap.io/sitemap.xml')
+  const sitemap = await request.get('/sitemap.xml')
+  expect(await sitemap.text()).toContain('<loc>https://crashmap.io/</loc>')
 })

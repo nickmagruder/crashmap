@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.26
+**Version:** 0.7.27
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1133,3 +1133,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — SEO Strategy
 
 - Wrote down an SEO strategy in `PLAN.md`: proposed goals, audiences and search terms for Nick to confirm, what the site gives search engines today, and the order to work in (#201). Docs only, no version change.
+
+### 2026-12-30 — Search and Sharing Metadata
+
+- The page now has a descriptive title and description, a canonical URL (so filtered links count as the home page), a sharing card (`app/opengraph-image.tsx`), `robots.txt`, `sitemap.xml` and `WebApplication` structured data. The Sentry test page and staging ask search engines not to index them. The shared values live in `lib/siteMetadata.ts`, and the smoke test checks the tags after each deploy (#201). Bumped version to 0.7.27.

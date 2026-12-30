@@ -460,6 +460,8 @@ Use the words people search for ("bike", "pedestrian", "crash") rather than the 
 
 ### What the site gives search engines today
 
+This is the state on 2026-12-30, before step 1 below was done.
+
 - One public page, `/`. Filters live in the query string, so every combination is another URL for the same page.
 - The HTML the server sends has the title, a short description and a few filter labels, with no `<h1>` and nothing about the project. The About text loads in the browser, and on a phone only after the panel is opened. Google crawls mainly as a phone, so it probably never sees that text.
 - `https://crashmap.onrender.com/` serves the same page, so a second copy of the site can be indexed.
@@ -467,7 +469,7 @@ Use the words people search for ("bike", "pedestrian", "crash") rather than the 
 
 ### Approach
 
-1. **Technical basics (no visible change to the map):** a descriptive title and description, a canonical URL that folds the filter URLs and the onrender.com copy into `/`, a sharing card, `robots.txt`, `sitemap.xml`, `WebApplication` structured data, and `noindex` on the test page and on staging.
+1. **Technical basics (no visible change to the map), done 2026-12-30 in #323:** a descriptive title and description, a canonical URL that folds the filter URLs and the onrender.com copy into `/`, a sharing card, `robots.txt`, `sitemap.xml`, `WebApplication` structured data, and `noindex` on the test page and on staging.
 2. **Text that can be indexed (Nick decides):** an `/about` page rendered on the server, with an `<h1>`, what the map shows, the data source and its limits. This probably matters more than any tag in step 1.
 3. **Place pages (Nick decides, after step 2):** a few pages such as `/seattle`, each with its own text and figures. Pages that differ only in the place name count as thin content, so make them only if each has something to say.
 4. **Links:** ask the groups the About panel already links to whether they would link back. Nick would do this himself.
