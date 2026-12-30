@@ -1184,4 +1184,4 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Say When the Date Range Fails to Load
 
 - If the request for the dataset's date range fails, a message now says the dates couldn't be loaded and to reload the page or choose a custom date range. Before, the map stayed empty without a reason (#342).
-- It shows only while a date preset is selected, because a custom range doesn't need that request. It goes away if the range loads later, and screen readers hear it like the app's other messages. Bumped version to 0.7.37.
+- It shows only while a date preset is selected, because a custom range doesn't need that request. It goes away if the range loads later, and screen readers hear it like the app's other messages. The coverage thresholds go up to 62% of statements, 59% of branches and 63% of lines. Bumped version to 0.7.37.
