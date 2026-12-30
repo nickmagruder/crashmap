@@ -3,7 +3,7 @@
 import { forwardRef, useState, useCallback, useRef, useImperativeHandle } from 'react'
 import dynamic from 'next/dynamic'
 import Map from 'react-map-gl/mapbox'
-import type { MapRef } from 'react-map-gl/mapbox'
+import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/mapbox'
 import { useTheme } from 'next-themes'
 import { CrashLayer } from './CrashLayer'
 import type { SelectedCrash } from './CrashPopup'
@@ -27,6 +27,8 @@ const MOBILE_VIEW = { longitude: -122.336, latitude: 47.6062, zoom: 10.25 }
 const TARGET_ZOOM = 15.5
 // Mapbox names the canvas itself, so an aria-label on <Map> never reaches the page.
 const MAP_LOCALE = { 'Map.Title': 'Crash data map' }
+// Mapbox ends every resize with a `moveend`, and passes on the browser event that caused it.
+const RESIZE_EVENTS = ['resize', 'orientationchange']
 
 export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768
@@ -54,7 +56,7 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
     // so resizing right here could paint the map blank once.
     const observer = new ResizeObserver(() => {
       clearTimeout(timer)
-      timer = setTimeout(() => map.resize(), 0)
+      timer = setTimeout(() => map.resize({ originalEvent: new Event('resize') }), 0)
     })
     observer.observe(map.getContainer())
     return () => {
@@ -70,8 +72,10 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
 
   const [selectedCrash, setSelectedCrash] = useState<SelectedCrash | null>(null)
 
-  const handleMoveEnd = useCallback(() => {
+  const handleMoveEnd = useCallback((e: ViewStateChangeEvent) => {
     if (flyingRef.current || !savedViewportRef.current) return
+    // A resize isn't the user moving the map (#345).
+    if (e.originalEvent && RESIZE_EVENTS.includes(e.originalEvent.type)) return
     const map = internalMapRef.current?.getMap()
     if (!map) return
     const center = map.getCenter()

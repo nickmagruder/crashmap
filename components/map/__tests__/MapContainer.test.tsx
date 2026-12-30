@@ -1,0 +1,125 @@
+import type { ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MapContainer } from '@/components/map/MapContainer'
+
+type MapProps = {
+  ref: (map: unknown) => void
+  onClick: (event: { features: unknown[] }) => void
+  onMoveEnd: (event: { originalEvent?: { type: string } }) => void
+  children: ReactNode
+}
+
+const rendered = vi.hoisted(() => ({ props: undefined as unknown }))
+vi.mock('react-map-gl/mapbox', () => ({
+  default: (props: unknown) => {
+    rendered.props = props
+    return null
+  },
+}))
+vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
+vi.mock('@/context/FilterContext', () => ({
+  useFilterContext: () => ({ filterState: { satellite: false } }),
+}))
+vi.mock('@/components/map/CrashLayer', () => ({ CrashLayer: () => null }))
+
+type View = { center: [number, number]; zoom: number; bearing: number; pitch: number }
+
+const start: View = { center: [-122.336, 47.6062], zoom: 10.5, bearing: 0, pitch: 0 }
+const panned: View = { center: [-122.4, 47.7], zoom: 13, bearing: 0, pitch: 45 }
+const crash = {
+  geometry: { type: 'Point', coordinates: [-122.3, 47.6] },
+  properties: { colliRptNum: 'E123456' },
+}
+
+let view: View
+let containerResized: () => void
+
+const props = () => rendered.props as MapProps
+
+// Like Mapbox: a resize ends with `moveend`, carrying the data the caller passed in.
+const resize = (eventData = {}) => props().onMoveEnd(eventData)
+const flyTo = (target: Partial<View>) => {
+  view = { ...view, ...target }
+}
+
+function openCrash() {
+  props().onClick({ features: [crash] })
+  vi.runAllTimers()
+}
+
+function closeCrash() {
+  props().onClick({ features: [] })
+  vi.runAllTimers()
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubGlobal('window', { innerWidth: 1280 })
+  vi.stubGlobal('document', { activeElement: null, body: {} })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        containerResized = callback
+      }
+      observe() {}
+      disconnect() {}
+    }
+  )
+
+  view = start
+  renderToStaticMarkup(<MapContainer />)
+  const map = {
+    getCenter: () => ({ lng: view.center[0], lat: view.center[1] }),
+    getZoom: () => view.zoom,
+    getBearing: () => view.bearing,
+    getPitch: () => view.pitch,
+    flyTo,
+  }
+  // Server rendering doesn't attach refs.
+  props().ref({ getMap: () => map, getContainer: () => ({}), resize })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('closing a crash', () => {
+  it('returns to the view from before it opened', () => {
+    openCrash()
+    expect(view).not.toMatchObject(start)
+    closeCrash()
+    expect(view).toMatchObject(start)
+  })
+
+  it('still returns there after a panel resizes the map', () => {
+    openCrash()
+    containerResized()
+    vi.runAllTimers()
+    closeCrash()
+    expect(view).toMatchObject(start)
+  })
+
+  // Mapbox resizes itself for these and passes the browser's event along.
+  it.each(['resize', 'orientationchange'])('still returns there after a window %s', (type) => {
+    openCrash()
+    resize({ originalEvent: { type } })
+    closeCrash()
+    expect(view).toMatchObject(start)
+  })
+
+  it.each([
+    ['by hand', { originalEvent: { type: 'mouseup' } }],
+    ['with the map buttons', {}],
+  ])('stays where the map was moved %s, even after a resize', (_, event) => {
+    openCrash()
+    view = panned
+    props().onMoveEnd(event)
+    containerResized()
+    vi.runAllTimers()
+    closeCrash()
+    expect(view).toMatchObject(panned)
+  })
+})

@@ -6960,6 +6960,8 @@ const handleMoveEnd = useCallback(() => {
 
 Both `flyTo` call sites (popup open and popup close) must set the flag — missing either one causes the saved viewport to get corrupted by the animation's `moveend` event.
 
+> **Later note:** Mapbox also fires `moveend` after every resize, so opening a panel or rotating a phone with a popup open overwrote the saved viewport too. `handleMoveEnd` now also returns early when `e.originalEvent.type` is `resize` or `orientationchange`, and `MapContainer` passes a `resize` event along when it calls `map.resize()` itself (#345).
+
 ### Step 15: Tilt Toggle and Zoom Buttons
 
 Standard map controls (zoom in/out, tilt toggle) live in `AppShell` at `absolute bottom-14 left-4 md:bottom-6` — above the fixed mobile SummaryBar. They use the same shadcn `Button` `variant="outline"` styling as all other floating controls.

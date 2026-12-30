@@ -1125,3 +1125,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Map Fits Its Space on Desktop
 
 - The desktop map no longer loads wider than its space, which put its centre off to one side and hid part of it behind the filter panel. Mapbox could measure the space before the side panels had loaded; the map now adjusts whenever its space changes. The smoke test checks this (#339).
+
+### 2026-12-30 — Closing a Crash Returns to the Right View After a Resize
+
+- Opening or closing a side panel, resizing the window or rotating a phone while a crash is open no longer makes the map forget where you were. Closing the crash returns to the view from before it opened, or to wherever you moved the map since (#345).
