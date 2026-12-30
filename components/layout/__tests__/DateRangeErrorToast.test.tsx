@@ -63,9 +63,6 @@ const loaded = { data: { filterOptions: bounds } }
 describe('DateRangeErrorToast', () => {
   beforeEach(() => {
     mocks.effectDeps = []
-    // The timer in AppShell's map resize effect has nothing to do here.
-    vi.stubGlobal('setTimeout', vi.fn())
-    return () => vi.unstubAllGlobals()
   })
 
   it('shows one lasting message when the request fails', () => {
