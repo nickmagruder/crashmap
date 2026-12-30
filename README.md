@@ -1179,4 +1179,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-30 — Ignore Impossible Dates in the URL
 
-- A link with an impossible date, such as `?dateFrom=2025-13-45&dateTo=2025-13-46`, no longer replaces the page with the error page. The app ignores the date range and shows the default one, as it does for other invalid values (#343). Bumped version to 0.7.36.
+- A link with an impossible date, such as `?dateFrom=2025-13-45&dateTo=2025-13-46`, no longer replaces the page with the error page. The app ignores the date range and shows the default one, as it does for other invalid values (#343). The function coverage threshold goes up to 56%. Bumped version to 0.7.36.
