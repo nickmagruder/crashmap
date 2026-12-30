@@ -74,6 +74,8 @@ Export crash records as a **CSV file** for use in spreadsheets or GIS tools. The
 - **Off**: crashes in the selected state, county and city. The filename includes them, any custom date range, and the export date (e.g., `crashmap-washington-king-2026-12-30.csv`).
 - **On**: crashes in the visible map area, including the small margin the map loads around it, whatever county or city is selected. The filename leaves out the state, county and city (e.g., `crashmap-2026-12-30.csv`). The button is disabled until the map has loaded and its visible area is known.
 
+In both modes the button is also disabled when the filters load no crashes: no dates are selected, every severity is unchecked, or a date preset is waiting for the dataset's date range to load.
+
 ### Light / Dark Mode
 
 The map and UI automatically match your system preference, with a manual toggle. The Mapbox basemap swaps between `light-v11` and `dark-v11` to match.
@@ -1128,3 +1130,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — CSV Export Follows the Map
 
 - With "Update search as map moves" on, the CSV export now covers the visible map area, like the map and the crash count, instead of the selected state, county and city. Its filename leaves those out, and the button is disabled until the visible area is known. The map and the export now build their query in one place, `toCrashFilter` (#331).
+
+### 2026-12-30 — No CSV Export Without Dates
+
+- The CSV export button is now disabled when no dates are selected, or while a date preset is waiting for the dataset's date range to load. The map shows no crashes then, but the export used to download every date. The map and the button now share one check, `skipsCrashQuery` (#338).
