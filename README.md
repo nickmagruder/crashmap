@@ -1169,4 +1169,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - An error in the info panel, the filter panel or the summary bar no longer replaces the whole page. The map and the other parts keep working, and the broken part shows a short message; a broken panel can still be closed. Reopening it tries again, unless its code failed to download; that needs a page refresh (#332).
 - Errors caught this way are now reported to Sentry as errors, including those from the map and the mobile overlays, which were only logged before.
-- The tests for this run in jsdom. Bumped version to 0.7.34.
+- The tests for this run in jsdom. They raise coverage, so its thresholds go up too. Bumped version to 0.7.34.
