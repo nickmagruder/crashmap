@@ -1121,3 +1121,9 @@ This project is developed in the open. To report issues or suggest features, ple
 - Screen readers get names for the map, the side panels, the filter groups and the date picker. They hear the crash count when no panel shows it, and hear when a report number is copied.
 - The map no longer animates its camera when the system asks for reduced motion.
 - The smoke test now checks that focus follows the panels. The findings, including colour and design choices left open, are on #200. Bumped version to 0.7.25.
+
+### 2026-12-30 — Contain Errors in the Desktop Panels and Summary Bar
+
+- An error in the info panel, the filter panel or the summary bar no longer replaces the whole page. The map and the other parts keep working, and the broken part shows a short message; a broken panel can still be closed, and reopening it tries again (#332).
+- Errors caught this way are now reported to Sentry as errors, including those from the map and the mobile overlays, which were only logged before.
+- The tests for this run in jsdom, a new dev dependency.
