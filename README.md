@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.27
+**Version:** 0.7.28
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1137,3 +1137,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Search and Sharing Metadata
 
 - The page now has a descriptive title and description, a canonical URL (so filtered links count as the home page), a sharing card (`app/opengraph-image.tsx`), `robots.txt`, `sitemap.xml` and `WebApplication` structured data. The Sentry test page and staging ask search engines not to index them. The shared values live in `lib/siteMetadata.ts`, and the smoke test checks the tags after each deploy (#201). Bumped version to 0.7.27.
+
+### 2026-12-30 — Update the `minimatch` Copy Brought In by `shadcn`
+
+- Updated the `minimatch` that the `shadcn` CLI brings in (through `ts-morph`) from 11.0.9 to 11.0.28 in the lockfile, with the two packages it needs. This fixes GHSA-3924-r96c-gp9w and this copy's part of GHSA-p9q2-3w37-w9wr (#309 and #317 cover the rest). `minimatch` is a development dependency here; one of the two packages, `@isaacs/nonrecursive-glob-match`, is shared with Sentry's build tooling. Part of #203. Bumped version to 0.7.28.
