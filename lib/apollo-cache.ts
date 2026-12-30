@@ -1,7 +1,7 @@
 import { InMemoryCache } from '@apollo/client-integration-nextjs'
 
 /**
- * Shared Apollo InMemoryCache factory for both the browser provider and the RSC client.
+ * Shared Apollo InMemoryCache factory for the browser provider.
  * `Query.filterOptions` is queried with different field subsets (states/years/dates, counties,
  * cities), so `merge: true` merges incoming fields instead of replacing the whole object.
  */
