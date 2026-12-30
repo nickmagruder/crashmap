@@ -256,7 +256,7 @@ Tracked in #198. Done in PR #220 (2026-11-21). Verified on crashmap.io 2026-11-2
 
 ### Phase 8.3 — Medium (Strongly recommended)
 
-Tracked in #199. Done in PRs #228 and #230 (2026-11-21). Verified on crashmap.io: emoji are in `aria-hidden` spans, the summary bar reads "Active filters:" followed by a `role="list"` of badges, all 29 icons are `aria-hidden`, and the button and heading spacing looks unchanged. #240 (flagged 2026-11-21) adds a no-scroll assertion to the smoke test.
+Tracked in #199. Done in PRs #228 and #230 (2026-11-21). Verified on crashmap.io: emoji are in `aria-hidden` spans, the summary bar reads "Active filters:" followed by a `role="list"` of badges, all 29 icons are `aria-hidden`, and the button and heading spacing looks unchanged. #240 (flagged 2026-11-21) added a no-scroll assertion to the smoke test (2026-12-29).
 
 - [x] Verify color contrast ratios for all severity dot colors in `lib/crashColors.ts` against light and dark backgrounds using WebAIM or DevTools; document rationale for map dot colors (non-text, 3:1 ratio applies). Results in `ARCHITECTURE.md` › Map Icon Design › Contrast; 10 of 16 combinations fall below 3:1, fix tracked in #227
 - [x] Wrap decorative emoji in `aria-hidden="true"` spans in `InfoSidePanel.tsx` and `InfoPanelContent.tsx`
