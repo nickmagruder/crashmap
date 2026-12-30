@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isMapboxRequest, resolveSentryEnvironment } from '../sentryConfig'
+import { isHealthCheckTarget, isMapboxRequest, resolveSentryEnvironment } from '../sentryConfig'
 
 describe('isMapboxRequest', () => {
   it.each([
@@ -24,6 +24,19 @@ describe('isMapboxRequest', () => {
   it('is false for an unparseable URL', () => {
     expect(isMapboxRequest('http://')).toBe(false)
   })
+})
+
+describe('isHealthCheckTarget', () => {
+  it.each(['/api/health', '/api/health?x=1'])('is true for %s', (target) => {
+    expect(isHealthCheckTarget(target)).toBe(true)
+  })
+
+  it.each(['/', '/api/graphql', '/api/healthz', '/api/health/db', undefined])(
+    'is false for %s',
+    (target) => {
+      expect(isHealthCheckTarget(target)).toBe(false)
+    }
+  )
 })
 
 describe('resolveSentryEnvironment', () => {
