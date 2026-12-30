@@ -11,6 +11,7 @@ import { useFilterContext } from '@/context/FilterContext'
 
 interface SidebarProps {
   onClose: () => void
+  closeButtonRef?: React.Ref<HTMLButtonElement>
 }
 
 function FilterContent() {
@@ -34,18 +35,29 @@ function FilterContent() {
   )
 }
 
-export function Sidebar({ onClose }: SidebarProps) {
+export function Sidebar({ onClose, closeButtonRef }: SidebarProps) {
   return (
-    <div className="hidden md:flex flex-col w-80 flex-shrink-0 border-l bg-background h-full overflow-hidden">
+    <aside
+      aria-labelledby="filter-panel-title"
+      className="hidden md:flex flex-col w-80 flex-shrink-0 border-l bg-background h-full overflow-hidden"
+    >
       <div className="flex items-center gap-1 border-b px-4 py-3">
-        <h2 className="text-base font-semibold flex-1">Filters</h2>
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close filters">
+        <h2 id="filter-panel-title" className="text-base font-semibold flex-1">
+          Filters
+        </h2>
+        <Button
+          ref={closeButtonRef}
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          aria-label="Close filters"
+        >
           <X className="size-4" suppressHydrationWarning />
         </Button>
       </div>
       <div className="relative flex-1 overflow-y-auto">
         <FilterContent />
       </div>
-    </div>
+    </aside>
   )
 }

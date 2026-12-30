@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { useQuery } from '@apollo/client/react'
 import { Loader2 } from 'lucide-react'
 import {
@@ -28,6 +29,8 @@ const WASHINGTON = 'Washington'
 
 export function GeographicFilter() {
   const { filterState, dispatch } = useFilterContext()
+  const locationLabelId = useId()
+  const controlsLabelId = useId()
 
   // Always load all counties for Washington (no state selector in UI).
   const { data: countiesData, loading: countiesLoading } = useQuery<GetCountiesQuery>(
@@ -68,8 +71,10 @@ export function GeographicFilter() {
   if (countiesLoading && citiesLoading && !countiesData && !citiesData) {
     return (
       <div className="space-y-4">
-        <div className="space-y-2" aria-busy="true">
-          <p className="text-sm font-medium">Location</p>
+        <div className="space-y-2" role="group" aria-labelledby={locationLabelId} aria-busy="true">
+          <p id={locationLabelId} className="text-sm font-medium">
+            Location
+          </p>
           <Skeleton className="h-9 w-full" />
           <Skeleton className="h-9 w-full" />
         </div>
@@ -80,12 +85,19 @@ export function GeographicFilter() {
   return (
     <div className="space-y-4">
       {/* Location selectors */}
-      <div className="space-y-2" aria-busy={countiesLoading || citiesLoading}>
+      <div
+        className="space-y-2"
+        role="group"
+        aria-labelledby={locationLabelId}
+        aria-busy={countiesLoading || citiesLoading}
+      >
         <div className="flex items-center gap-1.5">
-          <p className="text-sm font-medium">Location</p>
+          <p id={locationLabelId} className="text-sm font-medium">
+            Location
+          </p>
           {(countiesLoading || citiesLoading) && (
             <Loader2
-              className="size-3 animate-spin text-muted-foreground"
+              className="size-3 motion-safe:animate-spin text-muted-foreground"
               aria-hidden="true"
               suppressHydrationWarning
             />
@@ -136,8 +148,10 @@ export function GeographicFilter() {
       </div>
 
       {/* Map Controls */}
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Map Controls</p>
+      <div className="space-y-2" role="group" aria-labelledby={controlsLabelId}>
+        <p id={controlsLabelId} className="text-sm font-medium">
+          Map Controls
+        </p>
         <div className="flex items-center gap-2">
           <Switch
             id="update-with-movement"
