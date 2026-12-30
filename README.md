@@ -1090,3 +1090,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-29 — Remove the Unused Server-Side Apollo Client
 
 - Deleted `lib/apollo-client.ts`, the Apollo Client for Server Components, which nothing imported; the app queries from the browser through `app/apollo-provider.tsx`. Removed `@types/mapbox-gl`, an empty stub, because `mapbox-gl` ships its own types. knip no longer ignores either one (#243). Bumped version to 0.7.23.
+
+### 2026-12-30 — SEO Strategy
+
+- Wrote down an SEO strategy in `PLAN.md`: proposed goals, audiences and search terms for Nick to confirm, what the site gives search engines today, and the order to work in (#201). Docs only, no version change.

@@ -424,3 +424,54 @@ Tracked in #206.
 - [x] Audit Phase 5
 - [x] Audit Phase 6
 - [x] Audit Phase 7
+
+---
+
+## SEO strategy (#201)
+
+Written 2026-12-30. The goals, audiences and search terms are **proposals for Nick to confirm**: they come from what the app does, not from traffic, ranking or search-volume data, which nobody has collected yet. Status and results are tracked in #201.
+
+### Proposed goals
+
+1. Someone who searches for CrashMap by name finds crashmap.io, with a title and description that say what it is.
+2. Someone who searches for a map of bicycle or pedestrian crashes in Washington can find it.
+3. A link shared in chat, email or social media shows a card that explains the map.
+
+Not goals: ads, paid placement, or ranking outside Washington while the data covers only Washington.
+
+### Proposed audiences
+
+| Audience                    | What they want                                                     |
+| --------------------------- | ------------------------------------------------------------------ |
+| Residents who walk or bike  | Where crashes happen near home, on a commute or by a school        |
+| Safe-streets advocates      | Evidence for a street or city, and a link or CSV to share          |
+| Journalists and researchers | Crashes by place, date and severity, and where the data comes from |
+| City and county staff       | A quick look at an area; WSDOT stays the official source           |
+
+### Proposed search terms
+
+- **Name:** CrashMap, crashmap.io. The name is generic, so it is usually paired with "Washington".
+- **Main:** Washington bike crash map, Washington pedestrian crash map, bicycle and pedestrian crash data Washington State.
+- **Places (need pages of their own, see below):** Seattle, Spokane, Tacoma and Vancouver, each with "bike crash map" or "pedestrian crash map". "Vancouver" also needs "WA".
+
+Use the words people search for ("bike", "pedestrian", "crash") rather than the data's own ("pedacyclist", "collision").
+
+### What the site gives search engines today
+
+- One public page, `/`. Filters live in the query string, so every combination is another URL for the same page.
+- The HTML the server sends has the title, a short description and a few filter labels, with no `<h1>` and nothing about the project. The About text loads in the browser, and on a phone only after the panel is opened. Google crawls mainly as a phone, so it probably never sees that text.
+- No canonical URL, sharing card, `robots.txt` or `sitemap.xml`. `/sentry-example-page`, a test page, can be indexed.
+
+### Approach
+
+1. **Technical basics (no visible change to the map):** a descriptive title and description, a canonical URL that folds the filter URLs into `/`, a sharing card, `robots.txt`, `sitemap.xml`, `WebApplication` structured data, and `noindex` on the test page and on staging.
+2. **Text that can be indexed (Nick decides):** an `/about` page rendered on the server, with an `<h1>`, what the map shows, the data source and its limits. This probably matters more than any tag in step 1.
+3. **Place pages (Nick decides, after step 2):** a few pages such as `/seattle`, each with its own text and figures. Pages that differ only in the place name count as thin content, so make them only if each has something to say.
+4. **Links:** ask the groups the About panel already links to whether they would link back. Nick would do this himself.
+
+`Dataset` structured data would list the crashes in Google Dataset Search, but it claims a publisher and a licence. The records are WSDOT's, so it waits until Nick has decided how to credit them.
+
+### Measuring
+
+- **Lighthouse SEO** checks that the basics are present; it says nothing about ranking. CI already runs it after each deploy, and scored 100 on 2026-11-28, before any of this work.
+- **Google Search Console** shows the searches, clicks and indexed pages. It needs Nick's account. Record the first full month as the baseline, then set targets; until then there are none.
