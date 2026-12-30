@@ -998,7 +998,7 @@ All four queries share the same filter logic. Rather than repeating it, we extra
 - `mode`, `state`, `county`, `city` → simple equality filters on the mapped Prisma field names
 - `year` → shortcut that sets `crashDate >= Jan 1` and `crashDate <= Dec 31` of that year
 - `dateFrom` / `dateTo` → direct date range on `crashDate`
-- `bbox` → latitude/longitude range filters (hits the indexed columns)
+- `bbox` → latitude/longitude range filters
 - `severity` (array of bucket names) → expands to raw DB values and filters with `IN`; an empty array matches nothing
 - `includeNoInjury: false` (default) → excludes the `None` bucket raw values with `NOT IN`
 

@@ -131,7 +131,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 - **Apollo Client v4 imports:** hooks from `@apollo/client/react`, `HttpLink` from `@apollo/client/link/http`, `gql` from `@apollo/client`.
 - **react-map-gl v8:** import `Map`, `MapRef`, etc. from `react-map-gl/mapbox`.
 - **Skipped queries:** `previousData` isn't cleared when `skip` turns on; override the display data explicitly (see `CrashLayer.tsx`).
-- **Map-anchored banners:** render inside AppShell's `flex-1 relative` map div with `pointer-events-none` so they don't block the map.
+- **Map-anchored overlays:** render inside AppShell's `flex-1 relative` map div with `pointer-events-none` so they don't block the map. Persistent warnings are Sonner toasts, not overlays.
 - **`sr-only` and other absolute elements in scroll areas:** an `overflow-y-auto` area clips absolutely positioned descendants only if it, or an ancestor of that element inside it, is positioned. Keep panel scroll areas `relative`; otherwise `sr-only` text below the fold escapes and makes the page scroll (#234).
 
 ## Key files
@@ -162,7 +162,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `context/FilterContext.tsx`: filter reducer, presets, `toCrashFilter`, badge labels
 - `lib/filterUrlState.ts`: URL encode/decode of filter state
 - `components/FilterUrlSync.tsx`: syncs filter state with the URL
-- `components/layout/AppShell.tsx`: layout orchestrator, panels, map controls, banners
+- `components/layout/AppShell.tsx`: layout orchestrator, panels, map controls, warning toasts
 - `components/map/MapContainer.tsx`: Mapbox map, styles, popup camera behavior
 - `components/map/CrashLayer.tsx`: crash query, GeoJSON layers, auto-zoom, display cap
 - `components/map/CrashPopup.tsx`: crash detail popup

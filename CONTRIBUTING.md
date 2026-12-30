@@ -54,7 +54,7 @@ below, and [`AGENTS.md`](AGENTS.md) holds the agent-facing version.
 ### Security and privacy
 
 - The API is public and read-only; keep the depth limit and rate limit
-  in front of every resolver and the CORS allow-list on every response, and
+  in front of every resolver and the CORS allow-list on every Apollo response, and
   build queries through Prisma,
   never raw SQL from input.
 - Secrets come from environment variables or GitHub secrets, never files.
