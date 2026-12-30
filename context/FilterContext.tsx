@@ -253,6 +253,8 @@ export function presetToDateRange(
  *
  * With that mode on and `viewport` still null, the result has no area limit at all, so
  * callers that need one must check for a null viewport first, as ExportButton does.
+ * With no dates selected, or a preset and no `dataBounds`, it has no date limit either, so
+ * check `skipsCrashQuery` first.
  */
 export function toCrashFilter(filterState: FilterState): CrashFilterInput {
   const effectiveSeverity: string[] = [
