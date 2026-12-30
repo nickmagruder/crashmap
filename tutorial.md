@@ -1604,50 +1604,14 @@ npm install @apollo/client@latest @apollo/client-integration-nextjs
 
 > **Note:** The old package `@apollo/experimental-nextjs-app-support` has been superseded by `@apollo/client-integration-nextjs`. If you see tutorials or blog posts referencing the old name, they are outdated. The new package re-exports `ApolloClient`, `InMemoryCache`, and `ApolloNextAppProvider` directly — you do not need to import these from `@apollo/client` separately.
 
-#### Two clients: RSC and client-side
+#### Where queries run
 
 The Next.js App Router has two rendering environments:
 
 - **React Server Components (RSC)** — run on the server, can use `async/await` directly, no browser APIs
 - **Client Components** (`"use client"`) — run in the browser, can use React hooks and browser APIs
 
-Apollo provides a different entry point for each. We set both up now even though the map and filters will be client-side — the RSC client (`getClient()`) is useful for server-rendered data like page metadata or initial state.
-
-#### `lib/apollo-client.ts` — RSC client
-
-```ts
-import { HttpLink } from '@apollo/client'
-import {
-  ApolloClient,
-  InMemoryCache,
-  registerApolloClient,
-} from '@apollo/client-integration-nextjs'
-
-function makeCache() {
-  return new InMemoryCache({
-    typePolicies: {
-      Crash: { keyFields: ['colliRptNum'] },
-      CrashResult: { keyFields: false },
-      CrashStats: { keyFields: false },
-      FilterOptions: { keyFields: false },
-      ModeStat: { keyFields: false },
-      SeverityStat: { keyFields: false },
-      CountyStat: { keyFields: false },
-    },
-  })
-}
-
-export const { getClient, query, PreloadQuery } = registerApolloClient(() => {
-  return new ApolloClient({
-    cache: makeCache(),
-    link: new HttpLink({
-      uri: `${process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'}/api/graphql`,
-    }),
-  })
-})
-```
-
-The RSC client needs an absolute URL — server-side `fetch` has no concept of a relative origin. `NEXT_PUBLIC_APP_URL` will be set to the production URL during the smoke-test deployment step; for local dev it falls back to `http://localhost:3000`.
+Apollo provides a different entry point for each. The map and filters are Client Components, so we only set up the client-side one. If a Server Component ever needs to run a query, the same package exports `registerApolloClient` for that; it needs an absolute URL, because server-side `fetch` has no concept of a relative origin.
 
 #### `app/apollo-provider.tsx` — client boundary
 
@@ -1791,7 +1755,7 @@ DATABASE_URL="postgresql://user:password@host/database?sslmode=require"
 # Mapbox public access token — get from mapbox.com/account/access-tokens
 NEXT_PUBLIC_MAPBOX_TOKEN="pk.eyJ1IjoiLi4uIn0..."
 
-# Absolute base URL of the deployed app — used by Apollo Client for SSR
+# Absolute base URL of the deployed app — not read by the code yet
 # Local dev: http://localhost:3000
 # Production: https://crashmap.io (or your .onrender.com URL until the domain is wired up)
 NEXT_PUBLIC_APP_URL="https://crashmap.io"
@@ -1799,7 +1763,7 @@ NEXT_PUBLIC_APP_URL="https://crashmap.io"
 
 > **Why `?sslmode=require`?** Render's PostgreSQL requires SSL connections. Without it, Prisma will refuse to connect in production. For local dev, include it in `.env` as well — Render's external connection string already includes SSL.
 >
-> **Why `NEXT_PUBLIC_APP_URL`?** The RSC Apollo Client needs an absolute URL to call `/api/graphql` — server-side `fetch` has no concept of a relative origin. See Step 1.
+> **Why `NEXT_PUBLIC_APP_URL`?** Nothing reads it yet: the browser client uses a relative URL. A server-side Apollo Client would need it, because server-side `fetch` has no concept of a relative origin. See Step 1.
 
 #### Verify the build locally
 
@@ -1927,12 +1891,11 @@ With Apollo Client wired up and the app deployed to Render, the next major Phase
 **Packages:**
 
 ```bash
-npm install react-map-gl mapbox-gl @types/mapbox-gl
+npm install react-map-gl mapbox-gl
 ```
 
 - `react-map-gl@8` — React component wrapper; v8 restructured imports by library: use `react-map-gl/mapbox` for mapbox-gl >= 3.5
-- `mapbox-gl@3` — the GL rendering engine (current: v3.18.1); CSS must be imported separately
-- `@types/mapbox-gl` — TypeScript type definitions (react-map-gl v7+ requires this as an explicit dependency)
+- `mapbox-gl@3` — the GL rendering engine (current: v3.18.1); CSS must be imported separately. It ships its own TypeScript types, so `@types/mapbox-gl` (now an empty stub) isn't needed
 
 #### Next.js App Router compatibility
 
@@ -2929,7 +2892,7 @@ Apollo Client v4 moved several exports to dedicated subpaths (breaking change fr
 | `HttpLink`                      | `@apollo/client` | `@apollo/client/link/http`   |
 | `gql`                           | `@apollo/client` | `@apollo/client` (unchanged) |
 
-Update all files importing `HttpLink` (`lib/apollo-client.ts`, `app/apollo-provider.tsx`) and all React hook imports.
+Update all files importing `HttpLink` (`app/apollo-provider.tsx`) and all React hook imports.
 
 #### Pitfall: PrismaPg requires a PoolConfig, not a raw string
 
