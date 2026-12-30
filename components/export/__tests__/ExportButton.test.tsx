@@ -6,7 +6,7 @@ import { CrashLayer } from '@/components/map/CrashLayer'
 import type { Button } from '@/components/ui/button'
 import { initialState, type CrashFilterInput, type FilterState } from '@/context/FilterContext'
 
-type QueryOptions = { variables: { filter: CrashFilterInput } }
+type QueryOptions = { variables: { filter: CrashFilterInput }; skip: boolean }
 
 const mocks = vi.hoisted(() => ({
   filterState: undefined as unknown,
@@ -64,13 +64,15 @@ async function exportCsv(filterState: FilterState) {
   return { filter: options.variables.filter, filename }
 }
 
-/** Renders the map's crash layer and returns the filter it queries with. */
-function mapFilter(filterState: FilterState) {
+/** Renders the map's crash layer and returns the options it queries with. */
+function mapQuery(filterState: FilterState) {
   mocks.filterState = filterState
   renderToStaticMarkup(<CrashLayer />)
   const [, options] = mocks.useQuery.mock.lastCall as [unknown, QueryOptions]
-  return options.variables.filter
+  return options
 }
+
+const mapFilter = (filterState: FilterState) => mapQuery(filterState).variables.filter
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -116,6 +118,33 @@ describe('ExportButton with "Update search as map moves" on', () => {
 
   it('is disabled until the visible area is known', () => {
     expect(renderExportButton({ ...state, viewport: null }).disabled).toBe(true)
+    expect(renderExportButton(state).disabled).toBe(false)
+  })
+})
+
+describe('ExportButton when the map loads no crashes', () => {
+  const dataBounds = { minDate: '2015-01-01', maxDate: '2026-11-30' }
+  const preset: FilterState['dateFilter'] = { type: 'preset', preset: '1y' }
+
+  it.each<[string, Partial<FilterState>]>([
+    ['no dates are selected', { dateFilter: { type: 'none' }, dataBounds }],
+    ['a date preset is waiting for the date bounds', { dateFilter: preset, dataBounds: null }],
+    ['every severity is unchecked', { severity: [], includeNoInjury: false }],
+  ])('is disabled when %s', (_, overrides) => {
+    for (const updateWithMovement of [false, true]) {
+      const state = { ...filtered, updateWithMovement, viewport, ...overrides }
+      expect(mapQuery(state).skip).toBe(true)
+      expect(renderExportButton(state).disabled).toBe(true)
+    }
+  })
+
+  it.each<[string, Partial<FilterState>]>([
+    ['a year', { dateFilter: { type: 'year', year: 2025 }, dataBounds: null }],
+    ['a date range', { dataBounds: null }],
+    ['a date preset, once the date bounds load', { dateFilter: preset, dataBounds }],
+  ])('is enabled with %s', (_, overrides) => {
+    const state = { ...filtered, ...overrides }
+    expect(mapQuery(state).skip).toBe(false)
     expect(renderExportButton(state).disabled).toBe(false)
   })
 })

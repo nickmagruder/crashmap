@@ -7,7 +7,12 @@ import type { LayerProps } from 'react-map-gl/mapbox'
 import type { FeatureCollection, Point } from 'geojson'
 import { toast } from 'sonner'
 import { GET_CRASHES } from '@/lib/graphql/queries'
-import { useFilterContext, toCrashFilter, hasNoSeverity } from '@/context/FilterContext'
+import {
+  useFilterContext,
+  toCrashFilter,
+  hasNoSeverity,
+  skipsCrashQuery,
+} from '@/context/FilterContext'
 import { STANDARD_COLORS, ACCESSIBLE_COLORS } from '@/lib/crashColors'
 import { applyZeroResultsToast } from '@/lib/zeroResultsToast'
 
@@ -141,12 +146,8 @@ export function CrashLayer() {
 
   const queryFilter = useMemo(() => toCrashFilter(filterState), [filterState])
 
-  const noDateFilter = filterState.dateFilter.type === 'none'
-  const presetWithoutBounds =
-    filterState.dateFilter.type === 'preset' && filterState.dataBounds === null
-  // With every severity unchecked nothing can match, so skip the request (#208).
   const noSeverity = hasNoSeverity(filterState)
-  const skipQuery = noDateFilter || presetWithoutBounds || noSeverity
+  const skipQuery = skipsCrashQuery(filterState)
 
   const { data, previousData, error, loading } = useQuery<GetCrashesQuery>(GET_CRASHES, {
     variables: { filter: queryFilter, limit: DISPLAY_LIMIT },

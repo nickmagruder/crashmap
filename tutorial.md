@@ -6844,6 +6844,8 @@ const displayData = skipQuery ? undefined : (data ?? previousData)
 
 This prevents the map from firing an unbounded query on initial render before the filter options query returns. In practice, `dataBounds` resolves quickly since `GET_FILTER_OPTIONS` is fetched on app load.
 
+These conditions, plus "every severity is unchecked", now live in `skipsCrashQuery(filterState)` in `context/FilterContext.tsx`. The CSV export button uses it too, so it is disabled whenever the map skips its query instead of downloading every date.
+
 #### Part 4: Update `DateFilter.tsx`
 
 Replace the year buttons loop with a preset buttons loop, and update the popover trigger label to show the computed date range when a preset is active:
