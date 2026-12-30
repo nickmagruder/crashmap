@@ -1,8 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 // The critical path after a deploy: the page loads without uncaught errors,
-// the map renders, crashes load (the count appears), and the public API
-// answers. The full manual checklist stays in AGENTS.md ("Smoke testing").
+// the map renders, crashes load (the count appears), the page itself doesn't
+// scroll, and the public API answers. The full manual checklist stays in
+// AGENTS.md ("Smoke testing").
+
+async function expectPageNotToScroll(page: Page, state: string) {
+  const { scrollHeight, innerHeight } = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    innerHeight: window.innerHeight,
+  }))
+  expect(scrollHeight, `page height with ${state}`).toBeLessThanOrEqual(innerHeight)
+}
 
 test('the map page loads, renders the map and shows a crash count', async ({ page, isMobile }) => {
   const errors: string[] = []
@@ -27,6 +36,34 @@ test('the map page loads, renders the map and shows a crash count', async ({ pag
   }
 
   expect(errors, `uncaught page errors:\n${errors.join('\n')}`).toEqual([])
+})
+
+// On desktop, hidden text that escapes a panel's scroll area makes the whole
+// page scroll (#234). The mobile overlays are `fixed`, so text escaping their
+// scroll areas doesn't: there this only catches something else making the page
+// too tall. Each check waits for the panel's content, which loads after the map.
+test("the page doesn't scroll with the panels open", async ({ page, isMobile }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
+
+  const infoContent = page.getByRole('heading', { name: 'Data Disclaimer' })
+
+  if (!isMobile) {
+    // Both desktop panels are open by default.
+    await expect(infoContent).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
+    await expectPageNotToScroll(page, 'the info and filter panels open')
+    return
+  }
+
+  await page.getByRole('button', { name: 'Open about' }).click()
+  await expect(infoContent).toBeVisible()
+  await expectPageNotToScroll(page, 'the info overlay open')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Open filters' }).click()
+  await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible()
+  await expectPageNotToScroll(page, 'the filter overlay open')
 })
 
 test('the GraphQL API answers a filter-options query', async ({ request }) => {
