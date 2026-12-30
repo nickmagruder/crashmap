@@ -11,14 +11,11 @@ import type { FilterState } from '@/context/FilterContext'
 function buildFilename(filterState: FilterState): string {
   const parts: string[] = ['crashmap']
 
-  if (filterState.state) {
-    parts.push(filterState.state.toLowerCase().replace(/\s+/g, '-'))
-  }
-  if (filterState.county) {
-    parts.push(filterState.county.toLowerCase().replace(/\s+/g, '-'))
-  }
-  if (filterState.city) {
-    parts.push(filterState.city.toLowerCase().replace(/\s+/g, '-'))
+  // With "Update search as map moves" on, the export covers the visible area instead (#331)
+  if (!filterState.updateWithMovement) {
+    for (const place of [filterState.state, filterState.county, filterState.city]) {
+      if (place) parts.push(place.toLowerCase().replace(/\s+/g, '-'))
+    }
   }
 
   if (filterState.dateFilter.type === 'year') {
@@ -42,7 +39,9 @@ export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
     fetchPolicy: 'no-cache',
   })
   // Nothing can match with every severity unchecked, so there's nothing to export (#208)
-  const disabled = loading || hasNoSeverity(filterState)
+  // Until the map reports its visible area, an export wouldn't be limited to it (#331)
+  const areaUnknown = filterState.updateWithMovement && filterState.viewport === null
+  const disabled = loading || hasNoSeverity(filterState) || areaUnknown
 
   async function handleExport() {
     const { data } = await fetchCrashes({
