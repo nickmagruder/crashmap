@@ -25,7 +25,9 @@ Sentry.init({
 
   // Trace every request except Render's health check, so its traces are never built or uploaded.
   tracesSampler: ({ attributes, inheritOrSampleWith }) =>
-    isHealthCheckTarget(attributes?.['http.target']) ? 0 : inheritOrSampleWith(1),
+    isHealthCheckTarget(attributes?.['url.path'] ?? attributes?.['http.target'])
+      ? 0
+      : inheritOrSampleWith(1),
 
   // What Sentry may collect (no IPs, cookies, headers or bodies). See lib/sentryConfig.ts.
   dataCollection: SENTRY_DATA_COLLECTION,
