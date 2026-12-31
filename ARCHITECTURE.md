@@ -874,26 +874,31 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 
 #### Inline Query Depth Limiting (Apollo Server v5)
 
-Lives in `app/api/graphql/route.ts`; avoids a dependency for a ~20-line rule.
+Lives in `app/api/graphql/route.ts`; avoids a dependency for a ~30-line rule.
 
 ```ts
 const MAX_DEPTH = 5
 
-function queryDepth(node: ASTNode, depth = 0): number {
-  if ('selectionSet' in node && node.selectionSet) {
-    const sels = (node.selectionSet as { selections: readonly ASTNode[] }).selections
-    if (sels.length === 0) return depth
-    return Math.max(...sels.map((s) => queryDepth(s, depth + 1)))
-  }
-  return depth
+// How deeply fields nest below a selection set. A fragment's fields count at the
+// level where it is spread. Fragment cycles never reach this: see MAX_SELECTIONS.
+function queryDepth(context: ValidationContext, { selections }: SelectionSetNode): number {
+  const depths = selections.map((selection) => {
+    if (selection.kind === Kind.FRAGMENT_SPREAD) {
+      const fragment = context.getFragment(selection.name.value)
+      return fragment ? queryDepth(context, fragment.selectionSet) : 0
+    }
+    if (selection.kind === Kind.INLINE_FRAGMENT) {
+      return queryDepth(context, selection.selectionSet)
+    }
+    return selection.selectionSet ? 1 + queryDepth(context, selection.selectionSet) : 1
+  })
+  return Math.max(0, ...depths)
 }
 
 const depthLimitRule: ValidationRule = (context: ValidationContext) => ({
-  Document(doc) {
-    for (const def of doc.definitions) {
-      if (queryDepth(def as ASTNode) > MAX_DEPTH) {
-        context.reportError(new GraphQLError(`Query depth limit exceeded (max: ${MAX_DEPTH}).`))
-      }
+  OperationDefinition(operation) {
+    if (queryDepth(context, operation.selectionSet) > MAX_DEPTH) {
+      context.reportError(new GraphQLError(`Query depth limit exceeded (max: ${MAX_DEPTH}).`))
     }
   },
 })

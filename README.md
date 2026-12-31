@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.40
+**Version:** 0.7.41
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1198,3 +1198,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-31 — One Name per GraphQL Field
 
 - The GraphQL API now takes each field under one name per operation: a query that selects the same field twice under different aliases is rejected. A document can have at most 1,000 tokens and 1,000 selections with fragments expanded. The app's own queries are unchanged. Bumped version to 0.7.40.
+
+### 2026-12-31 — Count Fragments in GraphQL Query Depth
+
+- The GraphQL API's depth limit now counts the fields inside named fragments at the level where each fragment is spread, and inline fragments no longer add a level. The app's own queries are unchanged. Bumped version to 0.7.41.

@@ -1,7 +1,7 @@
 import { ApolloServer } from '@apollo/server'
 import { startServerAndCreateNextHandler } from '@as-integrations/next'
-import { GraphQLError, ValidationContext } from 'graphql'
-import type { ASTNode, ValidationRule } from 'graphql'
+import { GraphQLError, Kind } from 'graphql'
+import type { SelectionSetNode, ValidationContext, ValidationRule } from 'graphql'
 import { NextRequest, NextResponse } from 'next/server'
 import { typeDefs } from '@/lib/graphql/typeDefs'
 import { resolvers } from '@/lib/graphql/resolvers'
@@ -50,22 +50,26 @@ async function withCors(response: Response, request: NextRequest): Promise<NextR
 
 const MAX_DEPTH = 5
 
-function queryDepth(node: ASTNode, depth = 0): number {
-  if ('selectionSet' in node && node.selectionSet) {
-    const sels = (node.selectionSet as { selections: readonly ASTNode[] }).selections
-    if (sels.length === 0) return depth
-    return Math.max(...sels.map((s) => queryDepth(s, depth + 1)))
-  }
-  return depth
+// How deeply fields nest below a selection set. A fragment's fields count at the
+// level where it is spread. Fragment cycles never reach this: see MAX_SELECTIONS.
+function queryDepth(context: ValidationContext, { selections }: SelectionSetNode): number {
+  const depths = selections.map((selection) => {
+    if (selection.kind === Kind.FRAGMENT_SPREAD) {
+      const fragment = context.getFragment(selection.name.value)
+      return fragment ? queryDepth(context, fragment.selectionSet) : 0
+    }
+    if (selection.kind === Kind.INLINE_FRAGMENT) {
+      return queryDepth(context, selection.selectionSet)
+    }
+    return selection.selectionSet ? 1 + queryDepth(context, selection.selectionSet) : 1
+  })
+  return Math.max(0, ...depths)
 }
 
 const depthLimitRule: ValidationRule = (context: ValidationContext) => ({
-  Document(doc) {
-    for (const def of doc.definitions) {
-      const depth = queryDepth(def as ASTNode)
-      if (depth > MAX_DEPTH) {
-        context.reportError(new GraphQLError(`Query depth limit exceeded (max: ${MAX_DEPTH}).`))
-      }
+  OperationDefinition(operation) {
+    if (queryDepth(context, operation.selectionSet) > MAX_DEPTH) {
+      context.reportError(new GraphQLError(`Query depth limit exceeded (max: ${MAX_DEPTH}).`))
     }
   },
 })
