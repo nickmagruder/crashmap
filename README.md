@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.39
+**Version:** 0.7.40
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -248,7 +248,7 @@ The GraphQL API is available at `/api/graphql`. Key queries:
 
 Crashes with no injury or unknown severity are left out unless the filter sets `includeNoInjury: true` or lists that severity.
 
-The API is rate-limited to **60 requests per minute per IP** and enforces a query depth limit of 5.
+The API is rate-limited to **60 requests per minute per IP** and enforces a query depth limit of 5. An operation can select each field under one name only, so aliases can't repeat a field, and a document can have at most 1,000 tokens.
 
 ---
 
@@ -278,7 +278,7 @@ The health check endpoint (`GET /api/health`) returns `{"status":"ok","commit":"
 ## Security
 
 - **Rate limiting:** 60 req/min per IP (in-memory sliding window)
-- **GraphQL depth limit:** Maximum query depth of 5
+- **GraphQL limits:** maximum query depth of 5, one name per field in an operation, at most 1,000 tokens per document
 - **CSP headers:** Scoped to Next.js, Mapbox, Sentry, and self-hosted fonts
 - **CORS:** Restricted to `crashmap.io`, `crashmap.onrender.com`, and `localhost:3000`
 - **No auth required** for public read-only crash data queries
@@ -1194,3 +1194,7 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - The task issue form has new **Out of scope** and **Verify with** fields.
 - Re-synced the change guards from clankers (nickmagruder/clankers#81). The size warning no longer counts test snapshots or files that move with no edits, and paths with spaces or non-ASCII characters are now checked. Bumped version to 0.7.39.
+
+### 2026-12-31 — One Name per GraphQL Field
+
+- The GraphQL API now takes each field under one name per operation: a query that selects the same field twice under different aliases is rejected. A document can have at most 1,000 tokens. The app's own queries are unchanged. Bumped version to 0.7.40.
