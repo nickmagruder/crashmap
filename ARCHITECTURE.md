@@ -522,7 +522,7 @@ The filter and info buttons open full-screen overlays (`FilterOverlay`, `InfoOve
   }
   ```
 
-- **Query limits:** `limit` is capped at 40,000, and the route enforces a query depth of 5 and 60 requests per minute per IP. There is no query-complexity analysis.
+- **Query limits:** `limit` is capped at 40,000, and the route enforces a query depth of 5, one response name per field in an operation, documents of at most 1,000 tokens and 1,000 selections with fragments expanded, and 60 requests per minute per IP. There is no query-complexity analysis.
 
 ### Caching Strategy
 
@@ -810,10 +810,12 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 - `lib/prisma.ts` — PrismaClient singleton (with `@prisma/adapter-pg`)
 - `lib/graphql/typeDefs.ts` — Full GraphQL schema (SDL string)
 - `lib/graphql/resolvers.ts` — All resolvers with severity bucket mapping and `buildWhere` helper
-- `app/api/graphql/route.ts` — Apollo Server route handler; also contains the inline `depthLimitRule` validation rule (max depth: 5)
+- `app/api/graphql/route.ts` — Apollo Server route handler; also contains the inline `depthLimitRule` validation rule (max depth: 5) and the parser's token limit (1,000) and `maxRecursiveSelections` (1,000 selections with fragments expanded)
+- `lib/graphql/oneNamePerField.ts` — validation rule: an operation selects each field under one response name, so a client can't repeat a field under aliases
 - `app/api/health/route.ts` — Health check endpoint; `GET /api/health` returns `200 {"status":"ok","commit":"<SHA>"}` (`commit` from `RENDER_GIT_COMMIT`, `null` outside Render); `force-dynamic` prevents static caching and `no-store` any other; polled by CI's `wait-for-deploy` job (`scripts/wait-for-deploy.ts`) before Lighthouse and the smoke test; referenced by `healthCheckPath` in `render.yaml` and Render dashboard Health & Alerts
 - `lib/graphql/__generated__/types.ts` — Generated GraphQL types (committed; regenerated via `npm run codegen`, which runs codegen then pipes prettier to ensure output matches project style before commit)
 - `lib/rate-limit.ts` — In-memory sliding window rate limiter (60 req/min per IP); `getClientIp()` reads `x-forwarded-for` for Render's proxy; periodic `setInterval` sweep evicts idle IPs
+- `app/api/graphql/__tests__/route.test.ts` — Posts queries to the route's `POST` handler with Prisma mocked: repeated fields under aliases, the app's own queries and introspection, and the selection and token limits
 - `lib/graphql/__tests__/helpers.test.ts` — Unit tests for `rawToBucket`, `bucketsToRawValues`, `buildWhere`
 - `lib/graphql/__tests__/queries.test.ts` — Integration tests for all GraphQL queries via `executeOperation` with mocked Prisma
 - `lib/__tests__/filterUrlState.test.ts` — Unit tests for the 1-year default (absent date param decodes to `1y`; `1y` is omitted from the URL; unknown presets fall back to it; the former defaults `90d` and `ytd` are written explicitly) and the date-filter encode/decode round-trip for every preset, `none`, year and custom range; a custom range with an impossible date falls back to the default

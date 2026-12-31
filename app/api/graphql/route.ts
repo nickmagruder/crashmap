@@ -5,6 +5,7 @@ import type { ASTNode, ValidationRule } from 'graphql'
 import { NextRequest, NextResponse } from 'next/server'
 import { typeDefs } from '@/lib/graphql/typeDefs'
 import { resolvers } from '@/lib/graphql/resolvers'
+import { oneNamePerFieldRule } from '@/lib/graphql/oneNamePerField'
 import { getClientIp, checkRateLimit } from '@/lib/rate-limit'
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
@@ -71,7 +72,22 @@ const depthLimitRule: ValidationRule = (context: ValidationContext) => ({
 
 // ── Apollo Server ─────────────────────────────────────────────────────────────
 
-const server = new ApolloServer({ typeDefs, resolvers, validationRules: [depthLimitRule] })
+// The app's own queries are far below this; it bounds the work of parsing and
+// validating one document.
+const MAX_TOKENS = 1000
+
+// Selections counted with every fragment spread expanded. Apollo counts them
+// without expanding, and runs `validationRules` only if the count and the
+// standard rules pass, so those rules see a bounded, valid document.
+const MAX_SELECTIONS = 1000
+
+const server = new ApolloServer({
+  typeDefs,
+  resolvers,
+  validationRules: [depthLimitRule, oneNamePerFieldRule],
+  parseOptions: { maxTokens: MAX_TOKENS },
+  maxRecursiveSelections: MAX_SELECTIONS,
+})
 
 const handler = startServerAndCreateNextHandler<NextRequest>(server)
 
