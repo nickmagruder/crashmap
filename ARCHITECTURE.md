@@ -522,7 +522,7 @@ The filter and info buttons open full-screen overlays (`FilterOverlay`, `InfoOve
   }
   ```
 
-- **Query limits:** `limit` is capped at 40,000, and the route enforces a query depth of 5, one response name per field in an operation, documents of at most 1,000 tokens and 1,000 selections with fragments expanded, and 60 requests per minute per IP. There is no query-complexity analysis.
+- **Query limits:** `limit` is capped at 40,000, and the route enforces a query depth of 5, one response name per field in an operation, documents of at most 1,000 tokens, operations of at most 1,000 selections with fragments expanded, and 60 requests per minute per IP. There is no query-complexity analysis.
 
 ### Caching Strategy
 
@@ -810,7 +810,7 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 - `lib/prisma.ts` — PrismaClient singleton (with `@prisma/adapter-pg`)
 - `lib/graphql/typeDefs.ts` — Full GraphQL schema (SDL string)
 - `lib/graphql/resolvers.ts` — All resolvers with severity bucket mapping and `buildWhere` helper
-- `app/api/graphql/route.ts` — Apollo Server route handler; also contains the inline `depthLimitRule` validation rule (max depth: 5) and the parser's token limit (1,000) and `maxRecursiveSelections` (1,000 selections with fragments expanded)
+- `app/api/graphql/route.ts` — Apollo Server route handler; also contains the inline `depthLimitRule` validation rule (max depth: 5) and the parser's token limit (1,000) and `maxRecursiveSelections` (1,000 selections per operation with fragments expanded)
 - `lib/graphql/oneNamePerField.ts` — validation rule: an operation selects each field under one response name, so a client can't repeat a field under aliases
 - `app/api/health/route.ts` — Health check endpoint; `GET /api/health` returns `200 {"status":"ok","commit":"<SHA>"}` (`commit` from `RENDER_GIT_COMMIT`, `null` outside Render); `force-dynamic` prevents static caching and `no-store` any other; polled by CI's `wait-for-deploy` job (`scripts/wait-for-deploy.ts`) before Lighthouse and the smoke test; referenced by `healthCheckPath` in `render.yaml` and Render dashboard Health & Alerts
 - `lib/graphql/__generated__/types.ts` — Generated GraphQL types (committed; regenerated via `npm run codegen`, which runs codegen then pipes prettier to ensure output matches project style before commit)

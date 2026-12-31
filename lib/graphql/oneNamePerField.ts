@@ -8,16 +8,12 @@ import type { SelectionSetNode, ValidationContext, ValidationRule } from 'graphq
 // A field name identifies one field here because the schema has no interfaces or
 // unions.
 
-// The route runs this rule only on documents with no fragment cycles. The cap
-// ends a cycle if the rule is used without that check; names below it are not
-// compared.
-const MAX_LEVELS = 10
+// The route runs this rule only on documents with no fragment cycles, so the
+// walk ends.
 
 export const oneNamePerFieldRule: ValidationRule = (context: ValidationContext) => {
   /** Checks one merged level and those below it. Returns false once an error is reported. */
-  function check(selectionSets: SelectionSetNode[], level: number): boolean {
-    if (level > MAX_LEVELS) return true
-
+  function check(selectionSets: SelectionSetNode[]): boolean {
     const fields = new Map<string, { responseName: string; below: SelectionSetNode[] }>()
     const spread = new Set<string>()
     const pending = [...selectionSets]
@@ -53,12 +49,12 @@ export const oneNamePerFieldRule: ValidationRule = (context: ValidationContext) 
       }
     }
 
-    return [...fields.values()].every(({ below }) => below.length === 0 || check(below, level + 1))
+    return [...fields.values()].every(({ below }) => below.length === 0 || check(below))
   }
 
   return {
     OperationDefinition(operation) {
-      check([operation.selectionSet], 1)
+      check([operation.selectionSet])
     },
   }
 }
