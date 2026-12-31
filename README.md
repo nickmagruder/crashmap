@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.38
+**Version:** 0.7.39
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1189,3 +1189,8 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-30 — Closing a Crash Returns to the Right View After a Resize
 
 - Opening or closing a side panel, resizing the window or rotating a phone while a crash is open no longer makes the map forget where you were. Closing the crash returns to the view from before it opened, or to wherever you moved the map since (#345). The coverage thresholds go up to 63% of statements, 58% of functions and 64% of lines. Bumped version to 0.7.38.
+
+### 2026-12-30 — Task Form Fields and Change Guards Re-Sync
+
+- The task issue form has new **Out of scope** and **Verify with** fields.
+- Re-synced the change guards from clankers (nickmagruder/clankers#81). The size warning no longer counts test snapshots or files that move with no edits, and paths with spaces or non-ASCII characters are now checked. Bumped version to 0.7.39.
