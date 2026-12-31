@@ -137,6 +137,21 @@ describe('POST /api/graphql field selections', () => {
     expect(status).toBe(400)
   })
 
+  it('rejects fragments that expand past the selection limit', async () => {
+    // Six levels of ten spreads each: a few hundred tokens, a million selections.
+    const names = Array.from({ length: 10 }, (_, i) => `f${i}`)
+    const fragments = Array.from({ length: 6 }, (_, level) => {
+      const below = level < 5 ? ` { ...F${level + 1} }` : ''
+      return `fragment F${level} on Query { ${names.map((name) => name + below).join(' ')} }`
+    })
+
+    const { status, errors } = await post(`{ ...F0 } ${fragments.join(' ')}`)
+
+    expect(status).toBe(400)
+    expect(errors.join('\n')).toMatch(/recursively requests too many selections/)
+    expect(errors.join('\n')).not.toMatch(/under one name only/)
+  })
+
   it('stops parsing a document over the token limit', async () => {
     const { status, errors } = await post(`{ crashes { items { ${'mode '.repeat(1000)}} } }`)
 

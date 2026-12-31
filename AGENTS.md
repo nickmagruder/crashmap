@@ -155,7 +155,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `lib/graphql/queries.ts`: client-side GraphQL documents
 - `lib/graphql/__generated__/types.ts`: codegen output (committed; `npm run codegen`; CI drift check)
 - `lib/graphql/__tests__/`: helper unit tests and resolver integration tests (Vitest); `lib/__tests__/`: other `lib/` unit tests (e.g. `sentryConfig.test.ts`, `filterUrlState.test.ts`); `context/__tests__/`: `presetToDateRange`, `getActiveFilterLabels` and `filterReducer` tests; `components/summary/__tests__/`: `SummaryBar` render tests (`renderToStaticMarkup`, no DOM); `components/filters/__tests__/` and `components/info/__tests__/`: filter group and info panel render tests; `components/export/__tests__/`: export filter, filename and disabled-state tests; `components/layout/__tests__/`: date range message tests and `AppShell` error containment tests (jsdom); `components/map/__tests__/` and `app/api/health/__tests__/`: map component and health route tests; `app/api/graphql/__tests__/`: GraphQL route field-selection tests
-- `app/api/graphql/route.ts`: Apollo route handler, CORS, depth limit (5), token limit (1,000)
+- `app/api/graphql/route.ts`: Apollo route handler, CORS, depth limit (5), token and expanded-selection limits (1,000 each)
 - `lib/graphql/oneNamePerField.ts`: validation rule, one response name per field in an operation
 - `app/api/health/route.ts`: `GET /api/health` for Render health checks; returns the deployed commit (`RENDER_GIT_COMMIT`), which CI's `wait-for-deploy` polls
 - `lib/rate-limit.ts`: in-memory 60 req/min per-IP limiter

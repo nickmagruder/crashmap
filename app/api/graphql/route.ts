@@ -76,11 +76,17 @@ const depthLimitRule: ValidationRule = (context: ValidationContext) => ({
 // validating one document.
 const MAX_TOKENS = 1000
 
+// Selections counted with every fragment spread expanded. Apollo counts them
+// without expanding, and runs `validationRules` only if the count and the
+// standard rules pass, so those rules see a bounded, valid document.
+const MAX_SELECTIONS = 1000
+
 const server = new ApolloServer({
   typeDefs,
   resolvers,
   validationRules: [depthLimitRule, oneNamePerFieldRule],
   parseOptions: { maxTokens: MAX_TOKENS },
+  maxRecursiveSelections: MAX_SELECTIONS,
 })
 
 const handler = startServerAndCreateNextHandler<NextRequest>(server)

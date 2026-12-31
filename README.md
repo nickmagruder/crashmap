@@ -248,7 +248,7 @@ The GraphQL API is available at `/api/graphql`. Key queries:
 
 Crashes with no injury or unknown severity are left out unless the filter sets `includeNoInjury: true` or lists that severity.
 
-The API is rate-limited to **60 requests per minute per IP** and enforces a query depth limit of 5. An operation can select each field under one name only, so aliases can't repeat a field, and a document can have at most 1,000 tokens.
+The API is rate-limited to **60 requests per minute per IP** and enforces a query depth limit of 5. An operation can select each field under one name only, so aliases can't repeat a field, and a document can have at most 1,000 tokens and 1,000 selections with fragments expanded.
 
 ---
 
@@ -278,7 +278,7 @@ The health check endpoint (`GET /api/health`) returns `{"status":"ok","commit":"
 ## Security
 
 - **Rate limiting:** 60 req/min per IP (in-memory sliding window)
-- **GraphQL limits:** maximum query depth of 5, one name per field in an operation, at most 1,000 tokens per document
+- **GraphQL limits:** maximum query depth of 5, one name per field in an operation, at most 1,000 tokens and 1,000 expanded selections per document
 - **CSP headers:** Scoped to Next.js, Mapbox, Sentry, and self-hosted fonts
 - **CORS:** Restricted to `crashmap.io`, `crashmap.onrender.com`, and `localhost:3000`
 - **No auth required** for public read-only crash data queries
@@ -1197,4 +1197,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-31 — One Name per GraphQL Field
 
-- The GraphQL API now takes each field under one name per operation: a query that selects the same field twice under different aliases is rejected. A document can have at most 1,000 tokens. The app's own queries are unchanged. Bumped version to 0.7.40.
+- The GraphQL API now takes each field under one name per operation: a query that selects the same field twice under different aliases is rejected. A document can have at most 1,000 tokens and 1,000 selections with fragments expanded. The app's own queries are unchanged. Bumped version to 0.7.40.
