@@ -26,7 +26,7 @@ import { POST } from '../route'
 
 let requests = 0
 
-async function post(query: string) {
+async function post(query: string, operationName?: string) {
   // A fresh address per request keeps the rate limiter out of these tests.
   requests += 1
   const res = await POST(
@@ -36,7 +36,7 @@ async function post(query: string) {
         'content-type': 'application/json',
         'x-forwarded-for': `10.0.0.${requests}`,
       },
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ query, operationName }),
     })
   )
   const body = (await res.json()) as { data?: unknown; errors?: { message: string }[] }
@@ -105,15 +105,27 @@ describe('POST /api/graphql field selections', () => {
       '{ crashes { totalCount } crash(colliRptNum: "1") { mode } crashStats { totalCrashes } filterOptions { states } }',
     ],
     ['one fragment used twice', '{ crashes { items { ...F ...F } } } fragment F on Crash { mode }'],
-    [
-      'two operations that each select the field once',
-      'query A { a: crashes { totalCount } } query B { b: crashes { totalCount } }',
-    ],
-    ['the introspection query', getIntrospectionQuery()],
   ])('accepts %s', async (_label, query) => {
-    const { errors } = await post(query)
+    const { status, errors } = await post(query)
 
-    expect(errors.filter((m) => ONE_NAME.test(m))).toEqual([])
+    expect(errors).toEqual([])
+    expect(status).toBe(200)
+  })
+
+  it('accepts two operations that each select the field once', async () => {
+    const { status, errors } = await post(
+      'query A { a: crashes { totalCount } } query B { b: crashes { totalCount } }',
+      'A'
+    )
+
+    expect(errors).toEqual([])
+    expect(status).toBe(200)
+  })
+
+  it('leaves the introspection query to the depth limit', async () => {
+    const { errors } = await post(getIntrospectionQuery())
+
+    expect(errors).toEqual(['Query depth limit exceeded (max: 5).'])
   })
 
   it.each([
