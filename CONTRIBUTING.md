@@ -27,8 +27,9 @@ below, and [`AGENTS.md`](AGENTS.md) holds the agent-facing version.
   line to the commit message and explain it under "Tests changed? Why:" in
   the PR. PRs are sized at about 500 changed lines when issues and plans
   are written; whoever writes the code asks the maintainer only before a
-  PR goes over 1,000, which is also where CI warns (lockfiles and
-  generated code excluded).
+  PR goes over 1,000, which is also where CI warns (lockfiles,
+  generated code, test snapshots and files that move with no edits are
+  excluded).
 - **Coverage only goes up.** `npm run test:coverage` (and CI) fails when
   coverage drops below `coverage.thresholds` in `vitest.config.mts`. They
   are a ratchet, not a target: the measured percentages, rounded down to
