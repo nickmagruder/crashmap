@@ -122,6 +122,37 @@ describe('POST /api/graphql field selections', () => {
     expect(status).toBe(200)
   })
 
+  // Only introspection types nest deeply enough to reach the limit.
+  it.each([
+    [
+      'a named fragment',
+      '{ __schema { types { ...F } } } fragment F on __Type { fields { type { ofType { name } } } }',
+    ],
+    [
+      'two chained fragments',
+      '{ __schema { types { ...F } } } fragment F on __Type { fields { ...G } } fragment G on __Field { type { ofType { name } } }',
+    ],
+    ['plain fields', '{ __schema { types { fields { type { ofType { name } } } } } }'],
+  ])('counts depth through %s', async (_label, query) => {
+    const { status, errors } = await post(query)
+
+    expect(status).toBe(400)
+    expect(errors).toEqual(['Query depth limit exceeded (max: 5).'])
+  })
+
+  it.each([
+    [
+      'a named fragment',
+      '{ __schema { types { ...F } } } fragment F on __Type { fields { type { name } } }',
+    ],
+    ['an inline fragment', '{ __schema { types { ... on __Type { fields { type { name } } } } } }'],
+  ])('allows the maximum depth with %s', async (_label, query) => {
+    const { status, errors } = await post(query)
+
+    expect(errors).toEqual([])
+    expect(status).toBe(200)
+  })
+
   it('leaves the introspection query to the depth limit', async () => {
     const { errors } = await post(getIntrospectionQuery())
 

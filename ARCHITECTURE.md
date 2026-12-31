@@ -522,7 +522,7 @@ The filter and info buttons open full-screen overlays (`FilterOverlay`, `InfoOve
   }
   ```
 
-- **Query limits:** `limit` is capped at 40,000, and the route enforces a query depth of 5, one response name per field in an operation, documents of at most 1,000 tokens and 1,000 selections with fragments expanded, and 60 requests per minute per IP. There is no query-complexity analysis.
+- **Query limits:** `limit` is capped at 40,000, and the route enforces a query depth of 5, one response name per field in an operation, documents of at most 1,000 tokens, operations of at most 1,000 selections with fragments expanded, and 60 requests per minute per IP. There is no query-complexity analysis.
 
 ### Caching Strategy
 
@@ -810,7 +810,7 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 - `lib/prisma.ts` — PrismaClient singleton (with `@prisma/adapter-pg`)
 - `lib/graphql/typeDefs.ts` — Full GraphQL schema (SDL string)
 - `lib/graphql/resolvers.ts` — All resolvers with severity bucket mapping and `buildWhere` helper
-- `app/api/graphql/route.ts` — Apollo Server route handler; also contains the inline `depthLimitRule` validation rule (max depth: 5) and the parser's token limit (1,000) and `maxRecursiveSelections` (1,000 selections with fragments expanded)
+- `app/api/graphql/route.ts` — Apollo Server route handler; also contains the inline `depthLimitRule` validation rule (max depth: 5) and the parser's token limit (1,000) and `maxRecursiveSelections` (1,000 selections per operation with fragments expanded)
 - `lib/graphql/oneNamePerField.ts` — validation rule: an operation selects each field under one response name, so a client can't repeat a field under aliases
 - `app/api/health/route.ts` — Health check endpoint; `GET /api/health` returns `200 {"status":"ok","commit":"<SHA>"}` (`commit` from `RENDER_GIT_COMMIT`, `null` outside Render); `force-dynamic` prevents static caching and `no-store` any other; polled by CI's `wait-for-deploy` job (`scripts/wait-for-deploy.ts`) before Lighthouse and the smoke test; referenced by `healthCheckPath` in `render.yaml` and Render dashboard Health & Alerts
 - `lib/graphql/__generated__/types.ts` — Generated GraphQL types (committed; regenerated via `npm run codegen`, which runs codegen then pipes prettier to ensure output matches project style before commit)
@@ -874,26 +874,31 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 
 #### Inline Query Depth Limiting (Apollo Server v5)
 
-Lives in `app/api/graphql/route.ts`; avoids a dependency for a ~20-line rule.
+Lives in `app/api/graphql/route.ts`; avoids a dependency for a ~30-line rule.
 
 ```ts
 const MAX_DEPTH = 5
 
-function queryDepth(node: ASTNode, depth = 0): number {
-  if ('selectionSet' in node && node.selectionSet) {
-    const sels = (node.selectionSet as { selections: readonly ASTNode[] }).selections
-    if (sels.length === 0) return depth
-    return Math.max(...sels.map((s) => queryDepth(s, depth + 1)))
-  }
-  return depth
+// How deeply fields nest below a selection set. A fragment's fields count at the
+// level where it is spread. Fragment cycles never reach this: see MAX_SELECTIONS.
+function queryDepth(context: ValidationContext, { selections }: SelectionSetNode): number {
+  const depths = selections.map((selection) => {
+    if (selection.kind === Kind.FRAGMENT_SPREAD) {
+      const fragment = context.getFragment(selection.name.value)
+      return fragment ? queryDepth(context, fragment.selectionSet) : 0
+    }
+    if (selection.kind === Kind.INLINE_FRAGMENT) {
+      return queryDepth(context, selection.selectionSet)
+    }
+    return selection.selectionSet ? 1 + queryDepth(context, selection.selectionSet) : 1
+  })
+  return Math.max(0, ...depths)
 }
 
 const depthLimitRule: ValidationRule = (context: ValidationContext) => ({
-  Document(doc) {
-    for (const def of doc.definitions) {
-      if (queryDepth(def as ASTNode) > MAX_DEPTH) {
-        context.reportError(new GraphQLError(`Query depth limit exceeded (max: ${MAX_DEPTH}).`))
-      }
+  OperationDefinition(operation) {
+    if (queryDepth(context, operation.selectionSet) > MAX_DEPTH) {
+      context.reportError(new GraphQLError(`Query depth limit exceeded (max: ${MAX_DEPTH}).`))
     }
   },
 })
