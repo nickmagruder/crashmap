@@ -4,7 +4,10 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { Popup } from 'react-map-gl/mapbox'
 import { Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
+import { SeverityDot } from '@/components/map/SeverityDot'
+import type { SeverityBucket } from '@/context/FilterContext'
 import { copyText } from '@/lib/clipboard'
+import { SEVERITY_OPACITY, UNKNOWN_SEVERITY_COLOR } from '@/lib/crashColors'
 
 export type SelectedCrash = {
   longitude: number
@@ -21,11 +24,9 @@ export type SelectedCrash = {
   jurisdiction: string | null
 }
 
-const SEVERITY_COLORS: Record<string, string> = {
-  Death: '#B71C1C',
-  'Major Injury': '#F57C00',
-  'Minor Injury': '#FDD835',
-  None: '#C5E1A5',
+// The server passes an unmapped database value through, so a severity can be none of the four.
+function isSeverityBucket(severity: string | null): severity is SeverityBucket {
+  return severity !== null && Object.hasOwn(SEVERITY_OPACITY, severity)
 }
 
 function formatDate(dateStr: string): string {
@@ -103,18 +104,21 @@ export function CrashPopup({ crash, onClose }: CrashPopupProps) {
         )}
         {(crash.severity || crash.injuryType) && (
           <div className="flex items-center gap-1.5">
-            <span
-              style={{
-                width: 10,
-                height: 10,
-                borderRadius: '50%',
-                backgroundColor: crash.severity
-                  ? (SEVERITY_COLORS[crash.severity] ?? '#999')
-                  : '#999',
-                flexShrink: 0,
-                border: '1px solid rgba(0,0,0,0.15)',
-              }}
-            />
+            {isSeverityBucket(crash.severity) ? (
+              <SeverityDot bucket={crash.severity} />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="rounded-full"
+                style={{
+                  width: 10,
+                  height: 10,
+                  backgroundColor: UNKNOWN_SEVERITY_COLOR,
+                  flexShrink: 0,
+                  border: '1px solid rgba(0,0,0,0.15)',
+                }}
+              />
+            )}
             {crash.injuryType ?? crash.severity}
           </div>
         )}

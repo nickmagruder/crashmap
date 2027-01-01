@@ -1,16 +1,15 @@
 'use client'
 
 import { useId } from 'react'
+import { SeverityDot } from '@/components/map/SeverityDot'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useFilterContext, type SeverityBucket } from '@/context/FilterContext'
-import { STANDARD_COLORS, ACCESSIBLE_COLORS } from '@/lib/crashColors'
 
 const BUCKETS: SeverityBucket[] = ['Death', 'Major Injury', 'Minor Injury']
 
 export function SeverityFilter() {
   const { filterState, dispatch } = useFilterContext()
   const labelId = useId()
-  const colors = filterState.accessibleColors ? ACCESSIBLE_COLORS : STANDARD_COLORS
 
   function toggleBucket(bucket: SeverityBucket, checked: boolean) {
     const next = checked
@@ -33,12 +32,7 @@ export function SeverityFilter() {
               checked={filterState.severity.includes(bucket)}
               onCheckedChange={(checked) => toggleBucket(bucket, checked === true)}
             />
-            <span
-              className="size-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: colors[bucket] }}
-              aria-hidden="true"
-              suppressHydrationWarning
-            />
+            <SeverityDot bucket={bucket} />
             <label htmlFor={`severity-${bucket}`} className="cursor-pointer text-sm leading-none">
               {bucket}
             </label>
@@ -53,12 +47,7 @@ export function SeverityFilter() {
             checked={filterState.includeNoInjury}
             onCheckedChange={() => dispatch({ type: 'TOGGLE_NO_INJURY' })}
           />
-          <span
-            className="size-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: colors['None'] }}
-            aria-hidden="true"
-            suppressHydrationWarning
-          />
+          <SeverityDot bucket="None" />
           <label htmlFor="severity-none" className="cursor-pointer text-sm leading-none">
             No Injury / Unknown
           </label>

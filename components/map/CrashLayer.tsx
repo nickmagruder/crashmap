@@ -13,7 +13,7 @@ import {
   hasNoSeverity,
   skipsCrashQuery,
 } from '@/context/FilterContext'
-import { STANDARD_COLORS, ACCESSIBLE_COLORS } from '@/lib/crashColors'
+import { severityColors, SEVERITY_OPACITY } from '@/lib/crashColors'
 import { applyZeroResultsToast } from '@/lib/zeroResultsToast'
 
 const DISPLAY_LIMIT = 40_000
@@ -78,7 +78,7 @@ export function CrashLayer() {
   // Reduce dot opacity by 10% on satellite to maintain visibility against imagery.
   const opacityOffset = filterState.satellite ? 0.15 : 0
 
-  const colors = filterState.accessibleColors ? ACCESSIBLE_COLORS : STANDARD_COLORS
+  const colors = severityColors(filterState.accessibleColors)
 
   // Layers are rendered bottom-to-top: None → Minor → Major → Death
   // so higher-severity dots always appear on top of lower-severity ones.
@@ -89,7 +89,7 @@ export function CrashLayer() {
       filter: ['==', ['get', 'severity'], 'None'],
       paint: {
         'circle-color': colors['None'],
-        'circle-opacity': 0.5 + opacityOffset,
+        'circle-opacity': SEVERITY_OPACITY.None + opacityOffset,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 1, 10, 5, 15, 9],
         'circle-stroke-width': 0,
       },
@@ -101,7 +101,7 @@ export function CrashLayer() {
       filter: ['==', ['get', 'severity'], 'Minor Injury'],
       paint: {
         'circle-color': colors['Minor Injury'],
-        'circle-opacity': 0.55 + opacityOffset,
+        'circle-opacity': SEVERITY_OPACITY['Minor Injury'] + opacityOffset,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 1.5, 10, 6, 15, 12],
         'circle-stroke-width': 0,
       },
@@ -113,7 +113,7 @@ export function CrashLayer() {
       filter: ['==', ['get', 'severity'], 'Major Injury'],
       paint: {
         'circle-color': colors['Major Injury'],
-        'circle-opacity': 0.7 + opacityOffset,
+        'circle-opacity': SEVERITY_OPACITY['Major Injury'] + opacityOffset,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2, 10, 7, 15, 15],
         'circle-stroke-width': 0,
       },
@@ -125,7 +125,7 @@ export function CrashLayer() {
       filter: ['==', ['get', 'severity'], 'Death'],
       paint: {
         'circle-color': colors['Death'],
-        'circle-opacity': 0.85 + opacityOffset,
+        'circle-opacity': SEVERITY_OPACITY.Death + opacityOffset,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 10, 8, 15, 18],
         'circle-stroke-width': 0,
       },

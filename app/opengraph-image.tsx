@@ -1,16 +1,17 @@
 import { ImageResponse } from 'next/og'
-import { STANDARD_COLORS } from '@/lib/crashColors'
+import { severityColors } from '@/lib/crashColors'
 import { SITE_NAME, SITE_URL, SOCIAL_IMAGE_ALT } from '@/lib/siteMetadata'
 
 export const alt = SOCIAL_IMAGE_ALT
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
+const COLORS = severityColors(false)
 const SEVERITIES = [
-  { label: 'Death', color: STANDARD_COLORS.Death },
-  { label: 'Major injury', color: STANDARD_COLORS['Major Injury'] },
-  { label: 'Minor injury', color: STANDARD_COLORS['Minor Injury'] },
-  { label: 'No injury / unknown', color: STANDARD_COLORS.None },
+  { label: 'Death', color: COLORS.Death },
+  { label: 'Major injury', color: COLORS['Major Injury'] },
+  { label: 'Minor injury', color: COLORS['Minor Injury'] },
+  { label: 'No injury / unknown', color: COLORS.None },
 ]
 
 /** Sharing card, generated at build. No emoji: ImageResponse would fetch them from a CDN. */

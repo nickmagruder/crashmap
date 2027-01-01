@@ -2,8 +2,8 @@
 
 import { ExternalLink } from 'lucide-react'
 import { PanelCredit } from './PanelCredit'
-import { useFilterContext } from '@/context/FilterContext'
-import { STANDARD_COLORS, ACCESSIBLE_COLORS } from '@/lib/crashColors'
+import { SeverityDot } from '@/components/map/SeverityDot'
+import type { SeverityBucket } from '@/context/FilterContext'
 
 const resources = [
   {
@@ -28,14 +28,18 @@ const resources = [
   },
 ]
 
+const MAP_KEY: { bucket: SeverityBucket; label: string }[] = [
+  { bucket: 'Death', label: 'Fatal' },
+  { bucket: 'Major Injury', label: 'Major Injury' },
+  { bucket: 'Minor Injury', label: 'Minor Injury' },
+  { bucket: 'None', label: 'No Injury / Unknown' },
+]
+
 interface InfoPanelContentProps {
   onSwitchView?: () => void
 }
 
 export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
-  const { filterState } = useFilterContext()
-  const colors = filterState.accessibleColors ? ACCESSIBLE_COLORS : STANDARD_COLORS
-
   return (
     <div className="space-y-6">
       <PanelCredit />
@@ -108,18 +112,9 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
       <section>
         <h3 className="text-sm font-semibold mb-3">Map Key</h3>
         <ul className="space-y-2">
-          {[
-            { color: colors['Death'], opacity: 0.85, size: 14, label: 'Fatal' },
-            { color: colors['Major Injury'], opacity: 0.7, size: 12, label: 'Major Injury' },
-            { color: colors['Minor Injury'], opacity: 0.55, size: 11, label: 'Minor Injury' },
-            { color: colors['None'], opacity: 0.5, size: 10, label: 'No Injury / Unknown' },
-          ].map(({ color, opacity, size, label }) => (
-            <li key={label} className="flex items-center gap-2.5">
-              <span
-                className="flex-shrink-0 rounded-full"
-                style={{ width: size, height: size, backgroundColor: color, opacity }}
-                suppressHydrationWarning
-              />
+          {MAP_KEY.map(({ bucket, label }) => (
+            <li key={bucket} className="flex items-center gap-2.5">
+              <SeverityDot bucket={bucket} />
               <span className="text-sm text-muted-foreground">{label}</span>
             </li>
           ))}
