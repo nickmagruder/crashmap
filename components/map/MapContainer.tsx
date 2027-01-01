@@ -3,7 +3,7 @@
 import { forwardRef, useState, useCallback, useRef, useImperativeHandle } from 'react'
 import dynamic from 'next/dynamic'
 import Map from 'react-map-gl/mapbox'
-import type { MapRef } from 'react-map-gl/mapbox'
+import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/mapbox'
 import { useTheme } from 'next-themes'
 import { CrashLayer } from './CrashLayer'
 import type { SelectedCrash } from './CrashPopup'
@@ -27,6 +27,8 @@ const MOBILE_VIEW = { longitude: -122.336, latitude: 47.6062, zoom: 10.25 }
 const TARGET_ZOOM = 15.5
 // Mapbox names the canvas itself, so an aria-label on <Map> never reaches the page.
 const MAP_LOCALE = { 'Map.Title': 'Crash data map' }
+// Mapbox fires `moveend` after resizing a still map, with the event that caused it if the caller passes one.
+const RESIZE_EVENTS = ['resize', 'orientationchange']
 
 export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768
@@ -40,9 +42,29 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
       ? 'mapbox://styles/mapbox/dark-v11'
       : 'mapbox://styles/mapbox/light-v11'
 
-  // Internal ref for viewport capture/restore; forwarded externally for map.resize()
-  const internalMapRef = useRef<MapRef>(null)
+  // Internal ref for viewport capture/restore; forwarded externally for the map controls
+  const internalMapRef = useRef<MapRef | null>(null)
   useImperativeHandle(ref, () => internalMapRef.current!)
+
+  // Mapbox measures its container once, then again only when the window resizes. The desktop panels
+  // load separately and can narrow the container after that (#339).
+  const attachMap = useCallback((map: MapRef | null) => {
+    internalMapRef.current = map
+    if (!map) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // resize() clears the canvas and redraws it on the next frame. Observers run just before a paint,
+    // so resizing right here could paint the map blank once.
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer)
+      timer = setTimeout(() => map.resize({ originalEvent: new Event('resize') }), 0)
+    })
+    observer.observe(map.getContainer())
+    return () => {
+      observer.disconnect()
+      clearTimeout(timer)
+      internalMapRef.current = null
+    }
+  }, [])
 
   const savedViewportRef = useRef<SavedViewport | null>(null)
   // Tracks programmatic flyTo animations so onMoveEnd ignores them.
@@ -50,8 +72,10 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
 
   const [selectedCrash, setSelectedCrash] = useState<SelectedCrash | null>(null)
 
-  const handleMoveEnd = useCallback(() => {
+  const handleMoveEnd = useCallback((e: ViewStateChangeEvent) => {
     if (flyingRef.current || !savedViewportRef.current) return
+    // A resize isn't the user moving the map (#345).
+    if (e.originalEvent && RESIZE_EVENTS.includes(e.originalEvent.type)) return
     const map = internalMapRef.current?.getMap()
     if (!map) return
     const center = map.getCenter()
@@ -148,7 +172,7 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
 
   return (
     <Map
-      ref={internalMapRef}
+      ref={attachMap}
       mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
       initialViewState={initialViewState}
       style={{ width: '100%', height: '100%' }}

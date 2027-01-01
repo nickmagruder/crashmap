@@ -19,6 +19,8 @@ vi.mock('react-map-gl/mapbox', () => {
   function FakeMap(props: { ref?: Ref<unknown>; onClick: MapClick; children: ReactNode }) {
     const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
     useImperativeHandle(props.ref, () => ({
+      getContainer: () => document.body,
+      resize: () => {},
       getMap: () => ({
         getCanvas: () => canvas,
         getCenter: () => ({ lng: -122.3, lat: 47.6 }),

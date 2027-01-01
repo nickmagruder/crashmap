@@ -662,7 +662,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .next/cache
-          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**.[jt]s', '**.[jt]sx') }}
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**/*.[jt]s', '**/*.[jt]sx', '!**/node_modules/**') }}
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-
 
@@ -1551,7 +1551,7 @@ steps:
     uses: actions/cache@v4
     with:
       path: .next/cache
-      key: "${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**.[jt]s', '**.[jt]sx') }}"
+      key: "${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**/*.[jt]s', '**/*.[jt]sx', '!**/node_modules/**') }}"
       restore-keys: |
         ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-
 
@@ -2423,6 +2423,8 @@ Mapbox GL JS renders into an HTML canvas. The canvas size is computed once on in
 The Sheet sidebar animates open/closed with a CSS transition (~300ms). Calling `resize()` immediately when state changes means Mapbox recomputes size before the animation finishes, which can cause a momentary glitch. A short `setTimeout` deferred past the animation duration fixes this.
 
 > **Phase 5 note:** When the Sheet sidebar was replaced with a pinnable flex-column panel (which has no CSS animation), the timeout was reduced to `0` — just enough to defer past the synchronous state update. The pattern is the same; only the delay changes.
+
+> **Later note:** The effect below only runs when panel state changes, so it missed panels that finished loading after Mapbox had measured the map, and the map stayed too wide. `MapContainer` now watches the map's container with a `ResizeObserver` and calls `map.resize()` whenever its size changes, and the effect in `AppShell` is gone (#339).
 
 #### Convert `MapContainer` to `forwardRef`
 
@@ -4360,8 +4362,6 @@ const initialState: FilterState = {
 }
 ```
 
-Because `RESET` dispatches `return initialState`, resetting filters also returns to this focused view rather than a blank state. This is the right behavior — "reset" means "back to the default app view," not "clear everything."
-
 The auto-zoom effect in `CrashLayer` also fires on initial load because `prevGeoRef` initializes to `{ state: null, ... }` while the initial filter state has `state: 'Washington'` — so Effect 1 sees a change, sets the pending flag, and Effect 2 zooms to Washington bounds once the first query resolves.
 
 #### Always Showing the Active Mode in SummaryBar
@@ -5592,6 +5592,8 @@ useEffect(() => {
 }, [sidebarOpen, overlayOpen, infoPanelOpen, infoOverlayOpen])
 ```
 
+> **Later note:** `MapContainer` now does this itself with a `ResizeObserver`, so `AppShell` no longer calls `map.resize()` (#339).
+
 Both panels default to open on desktop. The Info/Heart/Sliders buttons reopen their respective panels after the user closes them with the X button.
 
 #### Emoji favicon
@@ -5717,7 +5719,7 @@ When a user clicks a crash dot, the map should zoom in and tilt toward that loca
 
 There are three sub-problems to solve:
 
-1. **Accessing the map imperatively** — `MapContainer` uses `forwardRef` to expose its `MapRef` to `AppShell` (for `map.resize()`). We need an internal ref for `flyTo()` calls without breaking the external one.
+1. **Accessing the map imperatively** — `MapContainer` uses `forwardRef` to expose its `MapRef` to `AppShell` (for the zoom and tilt buttons). We need an internal ref for `flyTo()` calls without breaking the external one.
 2. **Saving viewport state without extra renders** — the "before" view (center, zoom, pitch, bearing) only needs to be restored once; storing it in a `ref` instead of `useState` avoids unnecessary re-renders.
 3. **Crash-to-crash navigation** — if the user clicks a second crash while one popup is open, the map should fly to the new crash but restore all the way back to the _original_ viewport, not the already-zoomed first crash.
 
@@ -5850,6 +5852,7 @@ Add `updateWithMovement: boolean` to `FilterState` and `UrlFilterState`, along w
 When `updateWithMovement` is on:
 
 - The crash query replaces `state`/`county`/`city` with a `bbox` input computed from the map viewport
+- The CSV export covers the same area, leaves the state, county and city out of its filename, and is disabled until the viewport is known
 - The county and city selectors in the UI are disabled and greyed out
 - Auto-zoom on geographic filter change is suppressed (the user is navigating manually)
 - The active filter badge shows "📍 Viewport" instead of a county/city name
@@ -5860,7 +5863,7 @@ In `CrashLayer`, when `updateWithMovement` turns on:
 
 1. Immediately capture the current viewport as the initial bbox
 2. Register a `moveend` listener that re-captures on each pan/zoom-end
-3. The bbox is local state (`useState`) in `CrashLayer` — it drives a new query variable, triggering Apollo to refetch
+3. Dispatch it to `FilterContext` as `viewport` (`viewport: BBox | null` in `FilterState`, set by a `SET_VIEWPORT` action). `toCrashFilter` turns it into the `bbox` query variable, triggering Apollo to refetch. Keeping it in context rather than in `CrashLayer` lets the CSV export cover the same area as the map
 
 ```ts
 useEffect(() => {
@@ -5872,18 +5875,21 @@ useEffect(() => {
     const ne = map.unproject([canvas.clientWidth, 0])
     const latBuf = (ne.lat - sw.lat) * 0.05
     const lngBuf = (ne.lng - sw.lng) * 0.05
-    setBbox({
-      minLat: sw.lat - latBuf,
-      minLng: sw.lng - lngBuf,
-      maxLat: ne.lat + latBuf,
-      maxLng: ne.lng + lngBuf,
+    dispatch({
+      type: 'SET_VIEWPORT',
+      payload: {
+        minLat: sw.lat - latBuf,
+        minLng: sw.lng - lngBuf,
+        maxLat: ne.lat + latBuf,
+        maxLng: ne.lng + lngBuf,
+      },
     })
   }
 
   captureBbox() // seed immediately
   map.on('moveend', captureBbox)
   return () => map.off('moveend', captureBbox)
-}, [map, filterState.updateWithMovement])
+}, [map, filterState.updateWithMovement, dispatch])
 ```
 
 Using `moveend` (not `move`) means the query only fires when the user finishes interacting, not on every animation frame.
@@ -6838,6 +6844,8 @@ const displayData = skipQuery ? undefined : (data ?? previousData)
 
 This prevents the map from firing an unbounded query on initial render before the filter options query returns. In practice, `dataBounds` resolves quickly since `GET_FILTER_OPTIONS` is fetched on app load.
 
+These conditions, plus "every severity is unchecked", now live in `skipsCrashQuery(filterState)` in `context/FilterContext.tsx`. The CSV export button uses it too, so it is disabled whenever the map skips its query instead of downloading every date.
+
 #### Part 4: Update `DateFilter.tsx`
 
 Replace the year buttons loop with a preset buttons loop, and update the popover trigger label to show the computed date range when a preset is active:
@@ -6955,6 +6963,8 @@ const handleMoveEnd = useCallback(() => {
 ```
 
 Both `flyTo` call sites (popup open and popup close) must set the flag — missing either one causes the saved viewport to get corrupted by the animation's `moveend` event.
+
+> **Later note:** Mapbox also fires `moveend` after resizing a still map, so opening a panel or rotating a phone with a popup open overwrote the saved viewport too. `handleMoveEnd` now also returns early when `e.originalEvent.type` is `resize` or `orientationchange`, and `MapContainer` passes a `resize` event along when it calls `map.resize()` itself (#345).
 
 ### Step 15: Tilt Toggle and Zoom Buttons
 
@@ -7651,7 +7661,7 @@ These came after the steps above and have no chapter of their own. The [README c
 - **Dependencies:** Dependabot opens the update pull requests.
 - **Sentry:** events are split by environment, and health checks aren't traced.
 - **Map:** the default desktop view is now Seattle, like mobile (Phase 3 Step 11), and a loading overlay covers the map while a query runs.
-- **Filters:** a toast appears when no crashes match, and unchecking every severity shows none.
+- **Filters:** a toast appears when no crashes match or the dataset's date range fails to load, and unchecking every severity shows none.
 - **Apollo:** the cache setup from Phase 3 Step 1 moved to `makeApolloCache()` in `lib/apollo-cache.ts`, which merges `filterOptions` results. Crash queries skip the cache.
 - **Mobile:** the filter and info panels load only when needed.
 

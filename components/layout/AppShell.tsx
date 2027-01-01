@@ -5,10 +5,12 @@ import dynamic from 'next/dynamic'
 import { useQuery } from '@apollo/client/react'
 import { Box, Eye, Heart, Info, Loader2, Minus, Plus, SlidersHorizontal } from 'lucide-react'
 import type { MapRef } from 'react-map-gl/mapbox'
+import { DateRangeErrorToast } from '@/components/layout/DateRangeErrorToast'
 import { MapContainer } from '@/components/map/MapContainer'
 import { MapLoadingOverlay } from '@/components/map/MapLoadingOverlay'
 import type { InfoPanelView } from '@/components/info/InfoPanelBody'
-import { SummaryBar } from '@/components/summary/SummaryBar'
+import { SummaryBar, SummaryBarErrorFallback } from '@/components/summary/SummaryBar'
+import { PanelErrorFallback } from '@/components/layout/PanelErrorFallback'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useFilterContext, getActiveFilterLabels, hasNoSeverity } from '@/context/FilterContext'
@@ -77,19 +79,14 @@ export function AppShell() {
   const { filterState, dispatch } = useFilterContext()
 
   // Fetch min/max crash date bounds immediately so CrashLayer does not wait for Sidebar/DateFilter.
-  const { data: boundsData } = useQuery<GetFilterOptionsQuery>(GET_FILTER_OPTIONS)
+  const { data: boundsData, error: boundsError } =
+    useQuery<GetFilterOptionsQuery>(GET_FILTER_OPTIONS)
   useEffect(() => {
     const { minDate, maxDate } = boundsData?.filterOptions ?? {}
     if (minDate && maxDate) {
       dispatch({ type: 'SET_DATE_BOUNDS', payload: { minDate, maxDate } })
     }
   }, [boundsData, dispatch])
-
-  // Call resize() after any panel or breakpoint transition so Mapbox recomputes canvas size.
-  useEffect(() => {
-    const id = setTimeout(() => mapRef.current?.resize(), 0)
-    return () => clearTimeout(id)
-  }, [isDesktop, sidebarOpen, overlayOpen, infoPanelOpen, infoOverlayOpen])
 
   // Widening past the mobile width (e.g. rotating a tablet) closes the overlays for good, so they
   // don't reopen by themselves when it narrows again.
@@ -142,19 +139,40 @@ export function AppShell() {
 
   const countIsInOpenPanel = isDesktop ? sidebarOpen : overlayOpen
 
+  const closeInfoPanel = () => {
+    setInfoPanelOpen(false)
+    restoreInfoPanelFocus()
+  }
+  const closeFilterPanel = () => {
+    setSidebarOpen(false)
+    restoreFilterPanelFocus()
+  }
+
+  // Each panel's boundary is inside its open check, so closing and reopening a panel that threw
+  // renders it again. That can't help if its code failed to download: React keeps that error until
+  // the page is refreshed.
   return (
     <div className="flex w-full h-full">
       {/* Left: info panel (desktop, pinned) */}
       {isDesktop && infoPanelOpen && (
-        <InfoSidePanel
-          closeButtonRef={attachInfoCloseButton}
-          onClose={() => {
-            setInfoPanelOpen(false)
-            restoreInfoPanelFocus()
-          }}
-          view={infoPanelView}
-          onSwitchView={setInfoPanelView}
-        />
+        <ErrorBoundary
+          fallback={
+            <PanelErrorFallback
+              title="CrashMap"
+              side="left"
+              closeLabel="Close"
+              closeButtonRef={attachInfoCloseButton}
+              onClose={closeInfoPanel}
+            />
+          }
+        >
+          <InfoSidePanel
+            closeButtonRef={attachInfoCloseButton}
+            onClose={closeInfoPanel}
+            view={infoPanelView}
+            onSwitchView={setInfoPanelView}
+          />
+        </ErrorBoundary>
       )}
 
       {/* Center: map + overlays + controls */}
@@ -172,6 +190,7 @@ export function AppShell() {
 
         {/* Center: dimmed loading overlay (below the z-10 controls; doesn't block the map) */}
         <MapLoadingOverlay isLoading={filterState.isLoading} />
+        <DateRangeErrorToast failed={boundsError !== undefined} />
 
         {/* Top-left: info/about toggle + support */}
         <div className="absolute top-4 left-4 z-10 flex gap-2">
@@ -347,11 +366,13 @@ export function AppShell() {
           </Button>
         </div>
 
-        <SummaryBar
-          activeFilters={getActiveFilterLabels(filterState)}
-          announcedCount={countIsInOpenPanel ? null : filterState.totalCount}
-          actions={isDesktop ? <ExportButton variant="icon" /> : undefined}
-        />
+        <ErrorBoundary fallback={<SummaryBarErrorFallback />}>
+          <SummaryBar
+            activeFilters={getActiveFilterLabels(filterState)}
+            announcedCount={countIsInOpenPanel ? null : filterState.totalCount}
+            actions={isDesktop ? <ExportButton variant="icon" /> : undefined}
+          />
+        </ErrorBoundary>
 
         <ErrorBoundary fallback={null}>
           {/* Mobile overlays. Only below the desktop width: a hidden modal would block the page. */}
@@ -368,13 +389,25 @@ export function AppShell() {
 
       {/* Right: filter panel (desktop, pinned) */}
       {isDesktop && sidebarOpen && (
-        <Sidebar
-          closeButtonRef={attachFilterCloseButton}
-          onClose={() => {
-            setSidebarOpen(false)
-            restoreFilterPanelFocus()
-          }}
-        />
+        <ErrorBoundary
+          fallback={
+            <PanelErrorFallback
+              title="Filters"
+              side="right"
+              closeLabel="Close filters"
+              closeButtonRef={attachFilterCloseButton}
+              onClose={closeFilterPanel}
+            >
+              {/* The summary bar leaves the count to this panel while it's open. */}
+              <p role="status" aria-live="polite" aria-atomic="true">
+                {filterState.totalCount !== null &&
+                  `${filterState.totalCount.toLocaleString()} crashes`}
+              </p>
+            </PanelErrorFallback>
+          }
+        >
+          <Sidebar closeButtonRef={attachFilterCloseButton} onClose={closeFilterPanel} />
+        </ErrorBoundary>
       )}
     </div>
   )
