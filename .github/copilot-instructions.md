@@ -53,4 +53,5 @@ catch. If nothing significant turns up, say so.
   and run `npm run codegen`, never edit it by hand.
 - Map severity values dynamically: new `MostSevereInjuryType` values may
   arrive with new data.
-- Call `map.resize()` after any panel opens or closes.
+- `MapContainer` calls `map.resize()` whenever the map's container changes
+  size; don't add resize calls elsewhere.
