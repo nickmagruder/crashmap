@@ -26,6 +26,10 @@ describe('severity filter', () => {
 
     expect(state().severity).toEqual(['Death', 'Minor Injury'])
     expect(state().includeNoInjury).toBe(false)
+
+    await userEvent.click(checkbox('Major Injury'))
+
+    expect(state().severity).toContain('Major Injury')
   })
 
   it('flips includeNoInjury with No Injury / Unknown', async () => {
@@ -54,6 +58,33 @@ describe('location selects', () => {
 
     expect(state().county).toBe('Pierce')
     expect(state().city).toBe('Seattle')
+  })
+
+  it('sets the city and leaves the county alone', async () => {
+    const { state } = renderWithFilters(<GeographicFilter />, [
+      { type: 'SET_COUNTY', payload: 'King' },
+    ])
+
+    await userEvent.click(select('City'))
+    await userEvent.click(screen.getByRole('option', { name: 'Tacoma' }))
+
+    expect(state().city).toBe('Tacoma')
+    expect(state().county).toBe('King')
+  })
+
+  it('clears the county and city with the "All" options', async () => {
+    const { state } = renderWithFilters(<GeographicFilter />, [
+      { type: 'SET_COUNTY', payload: 'King' },
+      { type: 'SET_CITY', payload: 'Seattle' },
+    ])
+
+    await userEvent.click(select('County'))
+    await userEvent.click(screen.getByRole('option', { name: 'All counties' }))
+    await userEvent.click(select('City'))
+    await userEvent.click(screen.getByRole('option', { name: 'All cities' }))
+
+    expect(state().county).toBeNull()
+    expect(state().city).toBeNull()
   })
 
   it('enables both while the search does not follow the map', () => {
