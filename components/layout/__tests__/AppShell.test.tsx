@@ -219,3 +219,16 @@ describe('info views', () => {
     expect(await violations(panel('CrashMap'))).toEqual([])
   })
 })
+
+describe.each([true, false])('the accessible colors button (desktop: %s)', (wide) => {
+  it('keeps its name and reports whether it is on', async () => {
+    await renderAtWidth(wide)
+    expect(button('Accessible colors').getAttribute('aria-pressed')).toBe('false')
+
+    await click('Accessible colors')
+    expect(button('Accessible colors').getAttribute('aria-pressed')).toBe('true')
+
+    await click('Accessible colors')
+    expect(button('Accessible colors').getAttribute('aria-pressed')).toBe('false')
+  })
+})
