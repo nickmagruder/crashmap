@@ -5,7 +5,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
+    # Restyle freeze (AGENTS.md, "Restyle freeze"): 0 stops version-update PRs;
+    # security updates still open. Restore to 5 at the release (#384).
+    open-pull-requests-limit: 0
     # Wait out compromised fresh releases (e.g. Shai-Hulud) before proposing them.
     cooldown:
       default-days: 3
@@ -43,6 +45,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # Restyle freeze, as above. Remove this line at the release (#384).
+    open-pull-requests-limit: 0
     cooldown:
       default-days: 3
     groups:

@@ -656,7 +656,7 @@ Every push, on any branch, runs the `check` job: lint, knip, change guards, vers
 3. `lighthouse` audits the live site.
 4. `smoke` runs the Playwright tests in `smoke/` against it, even if Lighthouse failed.
 
-`render.yaml` also defines a staging service for a `staging` branch, which doesn't currently exist.
+`render.yaml` also defines a staging service for the `staging` branch (the restyle branch, see "Restyle freeze" in `AGENTS.md`); it doesn't serve anything until #357.
 
 ### Testing Challenges
 
