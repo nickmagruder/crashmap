@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.42
+**Version:** 0.7.44
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1207,7 +1207,15 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - The GraphQL API's depth limit now counts the fields inside named fragments at the level where each fragment is spread, and inline fragments no longer add a level. The app's own queries are unchanged. Bumped version to 0.7.41.
 
+### 2026-12-31 — Keep Keyboard Focus When the Desktop Panels Disappear
+
+- Narrowing the window, or zooming far enough in, removes the desktop side panels. Keyboard focus that was in one now moves to the map instead of being lost (#330). Bumped version to 0.7.42.
+
+### 2026-12-31 — Correct Outdated Tutorial Statements
+
+- `tutorial.md` statements that no longer matched the code are corrected, and passages that describe an earlier stage now carry a "Later change" note. Bumped version to 0.7.43.
+
 ### 2026-12-31 — Freeze `main` for the Restyle
 
 - `main` takes only urgent fixes until the derailleur restyle is released; restyle work goes to a `staging` branch (`AGENTS.md`, "Restyle freeze").
-- Dependabot version updates are paused for npm and GitHub Actions; security updates still open pull requests. The app is unchanged. Bumped version to 0.7.42.
+- Dependabot version updates are paused for npm and GitHub Actions; security updates still open pull requests. The app is unchanged. Bumped version to 0.7.44.

@@ -16,7 +16,7 @@ import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useFilterContext, getActiveFilterLabels, hasNoSeverity } from '@/context/FilterContext'
 import { GET_FILTER_OPTIONS, type GetFilterOptionsQuery } from '@/lib/graphql/queries'
 import { useIsDesktop } from '@/lib/useIsDesktop'
-import { usePanelFocus } from '@/lib/usePanelFocus'
+import { useFocusOnPanelRemoval, usePanelFocus } from '@/lib/usePanelFocus'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { toast } from 'sonner'
 
@@ -76,6 +76,7 @@ export function AppShell() {
     focusPanel: focusFilterPanel,
     restoreFocus: restoreFilterPanelFocus,
   } = usePanelFocus()
+  const panelFocusHandlers = useFocusOnPanelRemoval(isDesktop, mapRegionRef)
   const { filterState, dispatch } = useFilterContext()
 
   // Fetch min/max crash date bounds immediately so CrashLayer does not wait for Sidebar/DateFilter.
@@ -155,24 +156,26 @@ export function AppShell() {
     <div className="flex w-full h-full">
       {/* Left: info panel (desktop, pinned) */}
       {isDesktop && infoPanelOpen && (
-        <ErrorBoundary
-          fallback={
-            <PanelErrorFallback
-              title="CrashMap"
-              side="left"
-              closeLabel="Close"
+        <div className="contents" {...panelFocusHandlers}>
+          <ErrorBoundary
+            fallback={
+              <PanelErrorFallback
+                title="CrashMap"
+                side="left"
+                closeLabel="Close"
+                closeButtonRef={attachInfoCloseButton}
+                onClose={closeInfoPanel}
+              />
+            }
+          >
+            <InfoSidePanel
               closeButtonRef={attachInfoCloseButton}
               onClose={closeInfoPanel}
+              view={infoPanelView}
+              onSwitchView={setInfoPanelView}
             />
-          }
-        >
-          <InfoSidePanel
-            closeButtonRef={attachInfoCloseButton}
-            onClose={closeInfoPanel}
-            view={infoPanelView}
-            onSwitchView={setInfoPanelView}
-          />
-        </ErrorBoundary>
+          </ErrorBoundary>
+        </div>
       )}
 
       {/* Center: map + overlays + controls */}
@@ -389,25 +392,27 @@ export function AppShell() {
 
       {/* Right: filter panel (desktop, pinned) */}
       {isDesktop && sidebarOpen && (
-        <ErrorBoundary
-          fallback={
-            <PanelErrorFallback
-              title="Filters"
-              side="right"
-              closeLabel="Close filters"
-              closeButtonRef={attachFilterCloseButton}
-              onClose={closeFilterPanel}
-            >
-              {/* The summary bar leaves the count to this panel while it's open. */}
-              <p role="status" aria-live="polite" aria-atomic="true">
-                {filterState.totalCount !== null &&
-                  `${filterState.totalCount.toLocaleString()} crashes`}
-              </p>
-            </PanelErrorFallback>
-          }
-        >
-          <Sidebar closeButtonRef={attachFilterCloseButton} onClose={closeFilterPanel} />
-        </ErrorBoundary>
+        <div className="contents" {...panelFocusHandlers}>
+          <ErrorBoundary
+            fallback={
+              <PanelErrorFallback
+                title="Filters"
+                side="right"
+                closeLabel="Close filters"
+                closeButtonRef={attachFilterCloseButton}
+                onClose={closeFilterPanel}
+              >
+                {/* The summary bar leaves the count to this panel while it's open. */}
+                <p role="status" aria-live="polite" aria-atomic="true">
+                  {filterState.totalCount !== null &&
+                    `${filterState.totalCount.toLocaleString()} crashes`}
+                </p>
+              </PanelErrorFallback>
+            }
+          >
+            <Sidebar closeButtonRef={attachFilterCloseButton} onClose={closeFilterPanel} />
+          </ErrorBoundary>
+        </div>
       )}
     </div>
   )
