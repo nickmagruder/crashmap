@@ -773,6 +773,8 @@ The `<NextRequest>` generic ensures the request type is properly inferred if you
 
 Start the dev server and navigate to `http://localhost:3000/api/graphql` in your browser. Apollo Server automatically serves the Apollo Sandbox Explorer on GET requests, where you can run test queries.
 
+> **Later change:** once Phase 5 adds the Content-Security-Policy, the browser blocks the Sandbox script. Send test queries with `curl` or an API client instead.
+
 Run the hello query to confirm everything is wired up:
 
 ```graphql
@@ -821,7 +823,7 @@ A few things to note:
 
 - **Import path:** Unlike traditional Prisma (which exports from `@prisma/client`), the new generator outputs to a custom path. With `output = "../lib/generated/prisma"` in the schema, there's no `index.ts` — the entry point is `@/lib/generated/prisma/client`.
 - **`globalThis` pattern:** In production (persistent Node.js process on Render), the module is cached normally so a single instance is created. In development, `globalForPrisma.prisma` persists across hot reloads so the same instance is reused.
-- **`DATABASE_URL!`:** The `!` non-null assertion is appropriate here — if `DATABASE_URL` is missing, we want a hard crash at startup rather than a confusing error later.
+- **`DATABASE_URL!`:** The `!` only tells TypeScript that the value is set. Nothing checks it at runtime, so a missing `DATABASE_URL` shows up as a connection error on the first query.
 
 **Also add `postinstall: prisma generate` to `package.json`:**
 
@@ -837,7 +839,7 @@ With a working hello-world endpoint confirmed, replace the inline schema with th
 
 **Why a separate file?**
 
-Keeping the schema in `route.ts` works for hello-world, but it quickly becomes unmanageable. A dedicated `typeDefs.ts` file keeps the schema readable on its own, allows `graphql-codegen` to import it directly (Step 6), and lets `resolvers.ts` import shared types.
+Keeping the schema in `route.ts` works for hello-world, but it quickly becomes unmanageable. A dedicated `typeDefs.ts` file keeps the schema readable on its own and allows `graphql-codegen` to read it directly (Step 6).
 
 **`lib/graphql/typeDefs.ts`:**
 
@@ -993,7 +995,7 @@ const SEVERITY_BUCKETS: Record<string, string[]> = {
 
 #### `buildWhere` — translating GraphQL filter input to a Prisma where clause
 
-All four queries share the same filter logic. Rather than repeating it, we extract a `buildWhere` function:
+`crashes` and `crashStats` share the same filter logic. Rather than repeating it, we extract a `buildWhere` function:
 
 - `mode`, `state`, `county`, `city` → simple equality filters on the mapped Prisma field names
 - `year` → shortcut that sets `crashDate >= Jan 1` and `crashDate <= Dec 31` of that year
@@ -1073,8 +1075,8 @@ FilterOptions: {
   },
 
   // cities has three branches: both state+county, state only, or no filters.
-  // This is more complex than counties because the cascading dropdown supports
-  // filtering by county independently of state (they are decoupled in the UI).
+  // One more branch than counties: cities can be narrowed by state, or by state
+  // and county. A county without a state is ignored.
   cities: async (_, { state, county }) => {
     const rows =
       state && county
@@ -1167,7 +1169,7 @@ export default config
 
 **Key config decisions:**
 
-- `schema: './lib/graphql/typeDefs.ts'` — codegen uses `@graphql-tools/code-file-loader`, which dynamically imports the TS file and picks up the named `typeDefs` export. No separate `.graphql` file needed.
+- `schema: './lib/graphql/typeDefs.ts'` — codegen uses `@graphql-tools/code-file-loader`, which reads the TS file and extracts the template literal marked `#graphql`. No separate `.graphql` file needed.
 - `mappers.Crash` — tells codegen that the "parent" object flowing into `Crash` field resolvers is `CrashData` (the Prisma model), not the GraphQL `Crash` type. This means `state: (parent) => parent.stateOrProvinceName` is fully typed — TypeScript knows `parent` is `CrashData` and that `stateOrProvinceName` exists on it.
 - `mappers.FilterOptions` — the `filterOptions` Query resolver returns `{}` (empty object); each field resolver queries the DB independently. The `{}` mapper reflects this parent type.
 - `ignoreNoDocuments: true` — suppresses the warning about missing client-side query documents (those come in Phase 3 when the frontend is built).
@@ -1253,6 +1255,8 @@ const depthLimitRule: ValidationRule = (context: ValidationContext) => ({
 
 `queryDepth` recursively walks the AST, counting field nesting depth. `Math.max` over all branches finds the deepest path. The guard for `sels.length === 0` prevents `Math.max()` returning `-Infinity` on empty selection sets.
 
+> **Later change:** this version doesn't follow fragment spreads, so fields inside a fragment weren't counted. The rule in `route.ts` now counts them at the level where the fragment is spread (#351).
+
 `ValidationRule` is `(context: ValidationContext) => ASTVisitor` — Apollo Server calls our rule during the validation phase on every incoming document, before execution begins.
 
 ### Choosing the depth limit
@@ -1265,7 +1269,7 @@ Our schema's maximum legitimate depth:
 | `crashStats { byMode { count } }` | query → `byMode` → field | 3     |
 | `filterOptions { counties }`      | query → field            | 2     |
 
-A limit of 5 allows all real queries with two levels of headroom for introspection and future schema additions.
+A limit of 5 allows all real queries with two levels of headroom for future schema additions. The standard introspection query is deeper than 5 once its fragments are counted, so it is rejected.
 
 ### Wiring it up
 
@@ -1430,10 +1434,11 @@ This file tests the three pure helper functions with no mocking needed.
 - `null`/`undefined` elements are filtered out
 - Unknown bucket names pass through as-is
 
-**`buildWhere`** — 17 tests covering:
+**`buildWhere`** — 18 tests covering:
 
 - Default behavior: excludes "None" severity when no filter is provided
 - `includeNoInjury: true` removes the default exclusion
+- An empty severity list matches nothing
 - Severity filter expands bucket names to raw values with `{ in: [...] }`
 - Each simple field filter (mode, state, county, city) maps to the correct Prisma field
 - Year shortcut converts to a `crashDate` range (Jan 1 to Dec 31)
@@ -1495,7 +1500,7 @@ expect(result.body.singleResult.data?.crashes.totalCount).toBe(1)
 ### Running the tests
 
 ```bash
-npm test          # 56 tests, all passing
+npm test          # runs the full suite
 npm run test:watch  # watch mode for development
 ```
 
@@ -1678,7 +1683,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 }
 ```
 
-Any Client Component in the tree can now call `useQuery`, `useLazyQuery`, or `useSuspenseQuery` from `@apollo/client` without any additional setup.
+Any Client Component in the tree can now call `useQuery`, `useLazyQuery`, or `useSuspenseQuery` from `@apollo/client/react` without any additional setup.
 
 **Verify:**
 
@@ -1695,7 +1700,7 @@ Before building the interactive frontend, it's worth deploying the app now and c
 
 #### Why `output: 'standalone'`?
 
-Next.js's standalone output mode bundles only the files needed to run the server — no `node_modules` tree, no dev dependencies. The result is a much smaller artifact that starts faster on Render. The tradeoff is that the start command changes from `next start` to `node .next/standalone/server.js`, and you need to manually copy static assets into the standalone directory after the build.
+Next.js's standalone output mode bundles only the files needed to run the server — only the `node_modules` files the server uses, no dev dependencies. The result is a much smaller artifact that starts faster on Render. The tradeoff is that the start command changes from `next start` to `node .next/standalone/server.js`, and you need to manually copy static assets into the standalone directory after the build.
 
 Set it in `next.config.ts`:
 
@@ -1795,7 +1800,7 @@ Once Render deploys, hit the endpoint with a browser GET request:
 https://YOUR-APP.onrender.com/api/graphql
 ```
 
-You should see the Apollo Sandbox Explorer. Run a quick query to confirm the database connection is live:
+A browser shows Apollo's production landing page, not Sandbox. To confirm the database connection is live, POST a query with `curl` or an API client:
 
 ```graphql
 query {
@@ -1895,7 +1900,7 @@ npm install react-map-gl mapbox-gl
 ```
 
 - `react-map-gl@8` — React component wrapper; v8 restructured imports by library: use `react-map-gl/mapbox` for mapbox-gl >= 3.5
-- `mapbox-gl@3` — the GL rendering engine (current: v3.18.1); CSS must be imported separately. It ships its own TypeScript types, so `@types/mapbox-gl` (now an empty stub) isn't needed
+- `mapbox-gl@3` — the GL rendering engine; CSS must be imported separately. It ships its own TypeScript types, so `@types/mapbox-gl` (now an empty stub) isn't needed
 
 #### Next.js App Router compatibility
 
@@ -1913,7 +1918,7 @@ const nextConfig: NextConfig = {
 }
 ```
 
-> **Note:** Some older guides recommend `dynamic(() => import('./MapComponent'), { ssr: false })`. With App Router and `'use client'`, this is no longer necessary — the `'use client'` boundary already ensures the component only runs in the browser.
+> **Note:** Some older guides recommend `dynamic(() => import('./MapComponent'), { ssr: false })`. With App Router, this isn't necessary — Next.js does prerender Client Components on the server, but `react-map-gl` loads `mapbox-gl` only in the browser, so the component is safe to prerender.
 
 #### Mapbox CSS
 
@@ -2251,7 +2256,7 @@ A few details:
 
 - **`fixed inset-0`** — covers the full viewport regardless of scroll position; `inset-0` is shorthand for `top: 0; right: 0; bottom: 0; left: 0`
 - **`z-20`** — sits above the map (`z-10`) and the floating toggle button
-- **`md:hidden`** — the overlay is completely absent from the DOM tree at desktop widths; the `Sheet` sidebar handles that breakpoint
+- **`md:hidden`** — hides the overlay with CSS at desktop widths; the `Sheet` sidebar handles that breakpoint (later, `AppShell` also stops rendering the overlay on desktop)
 - **`bg-background`** — uses the shadcn/ui CSS custom property for the page background color so it respects any future theming
 - **`flex flex-col`** — header is fixed-height; the content area grows to fill the rest with `flex-1`
 - **`role="dialog"` + `aria-modal="true"`** — tells screen readers this is a modal dialog; `aria-label="Filters"` provides the accessible name
@@ -2418,7 +2423,7 @@ The solution involves two changes:
 
 #### Why `map.resize()`?
 
-Mapbox GL JS renders into an HTML canvas. The canvas size is computed once on initialization and again whenever you explicitly call `map.resize()`. CSS changes to the surrounding layout (even animated ones) don't trigger Mapbox's internal resize logic — you have to call it manually.
+Mapbox GL JS renders into an HTML canvas. The canvas size is computed on initialization, when the browser window resizes, and whenever you call `map.resize()`. CSS changes to the surrounding layout (even animated ones) don't trigger Mapbox's internal resize logic — you have to call it manually.
 
 The Sheet sidebar animates open/closed with a CSS transition (~300ms). Calling `resize()` immediately when state changes means Mapbox recomputes size before the animation finishes, which can cause a momentary glitch. A short `setTimeout` deferred past the animation duration fixes this.
 
@@ -2513,7 +2518,7 @@ The fix is straightforward: detect the viewport width at render time and pick on
 
 #### Why read `window.innerWidth` directly?
 
-`MapContainer` is already a `'use client'` component. Client components are never server-rendered in isolation — by the time this function runs in the browser, `window` is always defined. More importantly, `initialViewState` is only consumed **once on mount** by Mapbox; it is not reactive. There is no re-render to cause hydration drift, and no `useEffect` or `useState` is needed.
+`MapContainer` is already a `'use client'` component, but Next.js also renders Client Components on the server for the first HTML, where `window` doesn't exist, so the `typeof window !== 'undefined'` check is required. As for hydration, `initialViewState` is only consumed **once on mount** by Mapbox; it is not reactive. There is no re-render to cause hydration drift, and no `useEffect` or `useState` is needed.
 
 #### Update `components/map/MapContainer.tsx`
 
@@ -2545,7 +2550,7 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
 })
 ```
 
-The `typeof window !== 'undefined'` guard is defensive boilerplate — it is not technically needed in a client component but communicates intent clearly and prevents any future accidental SSR.
+The `typeof window !== 'undefined'` guard is required: without it, the server render would throw.
 
 The 768px breakpoint matches the `md` Tailwind breakpoint used throughout the project (`md:hidden`, `hidden md:block`) for consistent mobile/desktop splitting.
 
@@ -2886,19 +2891,19 @@ Children of react-map-gl's `<Map>` are rendered into the map's canvas context �
 
 #### Pitfall: Apollo Client v4 import changes
 
-Apollo Client v4 moved several exports to dedicated subpaths (breaking change from v3):
+Apollo Client v4 moved the React hooks to a dedicated subpath (a breaking change from v3) and added subpaths for other exports:
 
-| Export                          | v3               | v4                           |
-| ------------------------------- | ---------------- | ---------------------------- |
-| `useQuery`, `useMutation`, etc. | `@apollo/client` | `@apollo/client/react`       |
-| `HttpLink`                      | `@apollo/client` | `@apollo/client/link/http`   |
-| `gql`                           | `@apollo/client` | `@apollo/client` (unchanged) |
+| Export                          | v3               | v4                                                                  |
+| ------------------------------- | ---------------- | ------------------------------------------------------------------- |
+| `useQuery`, `useMutation`, etc. | `@apollo/client` | `@apollo/client/react`                                              |
+| `HttpLink`                      | `@apollo/client` | `@apollo/client` (unchanged; `@apollo/client/link/http` also works) |
+| `gql`                           | `@apollo/client` | `@apollo/client` (unchanged)                                        |
 
-Update all files importing `HttpLink` (`app/apollo-provider.tsx`) and all React hook imports.
+Update all React hook imports. `app/apollo-provider.tsx` can keep importing `HttpLink` from `@apollo/client`.
 
-#### Pitfall: PrismaPg requires a PoolConfig, not a raw string
+#### Pitfall: pass PrismaPg a PoolConfig
 
-The `@prisma/adapter-pg` constructor signature is `pg.Pool | pg.PoolConfig` — it never accepted a raw string. Passing one causes:
+The app passes `@prisma/adapter-pg` a `pg.PoolConfig` object. Passing a raw connection string failed here with the error below (the current types do accept a string):
 
 ```text
 Cannot use 'in' operator to search for 'password' in postgresql://...
@@ -2907,10 +2912,10 @@ Cannot use 'in' operator to search for 'password' in postgresql://...
 This happens because `pg` internally does `'password' in config` to detect a config object, and `in` throws on a primitive string.
 
 ```ts
-// Wrong:
+// Failed here:
 new PrismaPg(process.env.DATABASE_URL!)
 
-// Correct:
+// Works:
 new PrismaPg({ connectionString: process.env.DATABASE_URL! })
 ```
 
@@ -3079,7 +3084,7 @@ severity: (parent) => rawToBucket(parent.mostSevereInjuryType),
 injuryType: (parent) => parent.mostSevereInjuryType,
 ```
 
-Because the generated types file is committed (and not regenerated automatically in this workflow), also add the new field manually to `lib/graphql/__generated__/types.ts` in both the `Crash` output type and the `CrashResolvers` type.
+The generated types file (`lib/graphql/__generated__/types.ts`) is committed, so run `npm run codegen` after the schema change. CI fails if it is stale. Don't edit it by hand.
 
 The popup uses `injuryType` as the label and `severity` for the color dot — giving users the precise raw value while still providing the visual color hierarchy.
 
@@ -3344,25 +3349,23 @@ The natural fix is a global CSS override targeting `.dark .mapboxgl-popup-conten
 
 This uses the shadcn/ui CSS variables (`--card`, `--card-foreground`) already defined on `:root` and `.dark`.
 
-#### Issue 2: Muted Text Inside the Popup Doesn't Update
+#### Issue 2: Muted Text Inside the Popup
 
-The popup content uses muted text for secondary info (time, location, report number). The Tailwind class `text-muted-foreground` doesn't respond to theme changes here.
+The popup content uses muted text for secondary info (time, location, report number). The popup sets that color with inline styles.
 
-**Root cause:** Tailwind v4 uses `@theme inline` to define color variables, which may compile utility classes like `text-muted-foreground` with the color value resolved at build time rather than as a live `var()` reference. When used inside a third-party container like the Mapbox popup — which sits at the boundary of what Tailwind can reason about — this means the class color stays static.
-
-**The fix:** reference CSS custom properties directly in inline styles. Unlike Tailwind's compiled classes, `style` attribute `var()` references are always resolved at runtime against the current value of the CSS variable:
+**Why inline styles:** with `@theme inline`, Tailwind v4 compiles `text-muted-foreground` to a live `var(--muted-foreground)`, so the class follows the theme. The popup's inline styles do the same thing by referencing the CSS custom property directly:
 
 ```tsx
-// ❌ Static — may not update when .dark toggles
+// Follows the theme
 <div className="text-muted-foreground">King County</div>
 
-// ✅ Live — always reflects the current theme
+// Also follows the theme (what the popup uses)
 <div style={{ color: 'var(--muted-foreground)' }}>King County</div>
 ```
 
-Because `--muted-foreground` is defined on both `:root` (light) and `.dark` in `globals.css`, this inline reference updates immediately whenever next-themes toggles the theme class on `<html>`.
+Because `--muted-foreground` is defined on both `:root` (light) and `.dark` in `globals.css`, either form updates immediately whenever next-themes toggles the theme class on `<html>`.
 
-This pattern is useful any time you need theme-responsive colors inside components rendered by third-party libraries that manage their own DOM.
+An inline `var()` reference is also an option for third-party elements that don't take a class name.
 
 ---
 
@@ -3490,6 +3493,8 @@ import { ModeToggle } from '@/components/filters/ModeToggle'
 </div>
 ```
 
+> **Later change:** the sidebar now spaces its sections with `space-y-2`; the overlay still uses `space-y-6`.
+
 Because both components call `useFilterContext()` through `ModeToggle`, they share the same underlying state. Selecting "Bicyclist" in the mobile overlay and then switching to desktop view shows "Bicyclist" already selected in the sidebar — they're the same context.
 
 #### End-to-End Flow
@@ -3499,9 +3504,9 @@ Selecting a mode in the UI triggers this chain:
 1. `ModeToggle` dispatches `SET_MODE` → `FilterContext` reducer updates `filterState.mode`
 2. `toCrashFilter(filterState)` includes `{ mode: "Bicyclist" }` in the returned object
 3. `CrashLayer` passes this to the `GET_CRASHES` query variables
-4. Apollo re-executes the query; the resolver's `buildWhere()` adds `where: { mode: { equals: "Bicyclist" } }`
+4. Apollo re-executes the query; the resolver's `buildWhere()` adds `where: { mode: "Bicyclist" }`
 5. PostgreSQL returns only bicyclist crashes; the map re-renders with the filtered GeoJSON
-6. `getActiveFilterLabels(filterState)` returns `["🚲"]`; `SummaryBar` renders it as a badge
+6. `getActiveFilterLabels(filterState)` returns `["🚲"]`; `SummaryBar` renders it as a badge (later, each entry is an object with `icon`, `text` and `srText`, and the list includes the date)
 
 ### Step 2: Severity Filter
 
@@ -3655,7 +3660,7 @@ A few design decisions worth noting:
 
 #### Wiring SeverityFilter to Both Surfaces
 
-Drop `<SeverityFilter />` below `<ModeToggle />` in both surfaces. The `space-y-6` wrapper on both containers provides consistent spacing between sections:
+Drop `<SeverityFilter />` below `<ModeToggle />` in both surfaces. The spacing wrapper on both containers provides consistent spacing between sections:
 
 ```tsx
 <div className="space-y-6 px-4 pb-4">
@@ -3676,7 +3681,7 @@ An initial design used four buttons for the most recent calendar years (2024, 20
 
 - **Year buttons go stale.** A hardcoded "2024" button becomes misleading once the dataset has 2026 data.
 - **Presets stay meaningful.** "YTD" always means "this year so far"; "Last Year" always means the previous full calendar year — no hardcoding, no maintenance.
-- **Flexible anchoring.** Preset ranges are computed relative to `dataBounds.maxDate` (the most recent crash in the database), so they never extend beyond available data.
+- **Flexible anchoring.** Every preset except Last Year ends at `dataBounds.maxDate` (the most recent crash in the database); Last Year is always the previous full calendar year.
 
 The four presets defined in `FilterContext`:
 
@@ -4036,7 +4041,7 @@ import { GeographicFilter } from '@/components/filters/GeographicFilter'
 <GeographicFilter />
 ```
 
-Apollo Client deduplicates network requests — `GET_COUNTIES` and `GET_CITIES` are sent only one time each once the `merge: true` policy is in place, regardless of how many `GeographicFilter` instances are mounted (desktop sidebar and mobile overlay both mount it).
+Apollo Client deduplicates network requests — `GET_COUNTIES` and `GET_CITIES` are sent only one time each once the `merge: true` policy is in place, regardless of how many `GeographicFilter` instances are mounted (the desktop sidebar and mobile overlay each render it, but normally only one is mounted at a time).
 
 ---
 
@@ -4221,7 +4226,7 @@ Before writing any code, it's worth being precise about **when** auto-zoom shoul
 
 - ✅ State, county, or city filter changes → zoom to fit crashes
 - ❌ Severity, mode, or date changes → do **not** zoom; the user may have panned and their viewport should be respected
-- ❌ Geographic filter cleared back to null → do **not** zoom; no target to zoom to
+- ❌ All geographic filters cleared back to null → do **not** zoom; no target to zoom to. Clearing only the county or city does zoom, to fit the results for the filters that remain, because `state` is still set
 
 This means we can't simply react to `data` changing. Every filter change causes a refetch and a `data` update, but we only want to zoom for geographic ones.
 
@@ -4331,7 +4336,7 @@ If the dataset grows beyond the display limit and the limit is raised accordingl
 | 0 crashes match the geo filter        | No zoom — the guard clause exits early before touching the map                               |
 | 1 crash matches                       | `flyTo` at zoom 13 — `fitBounds` on a single point would zoom to `maxZoom` (too close)       |
 | Many crashes spread across a state    | `fitBounds` with 80px padding, capped at zoom 14 to avoid zooming in too far on sparse areas |
-| Geo filter cleared to null            | Effect 1 sets `zoomPendingRef = false` — Effect 2 exits immediately                          |
+| All geo filters cleared to null       | Effect 1 sets `zoomPendingRef = false` — Effect 2 exits immediately                          |
 | User pans away, then changes severity | Effect 1 doesn't fire (no geo change) — Effect 2 exits (flag is false)                       |
 
 ---
@@ -4585,7 +4590,7 @@ const nextConfig: NextConfig = {
 - **`script-src 'unsafe-eval'` (dev only)** — Next.js HMR uses `eval()` for fast module reloading. We detect `NODE_ENV === 'development'` in `next.config.ts` at startup so the production build never gets this directive.
 - **`style-src 'unsafe-inline'`** — Mapbox GL and Tailwind both inject inline styles. No way around this without nonces on every style element.
 - **`img-src blob: https://*.mapbox.com`** — Mapbox loads tile images and sprites from its CDN. `blob:` covers canvas snapshot operations.
-- **`connect-src https://*.mapbox.com https://events.mapbox.com`** — all Mapbox API requests (tiles, geocoding, telemetry). The wildcard subdomain covers `api.mapbox.com`, `events.mapbox.com` is separate. When Sentry error tracking is added later, you will also need `https://*.ingest.sentry.io https://*.ingest.us.sentry.io` here.
+- **`connect-src https://*.mapbox.com https://events.mapbox.com`** — all Mapbox API requests (tiles, geocoding, telemetry). The wildcard covers both `api.mapbox.com` and `events.mapbox.com`; the second is listed only to be explicit. When Sentry error tracking is added later, you will also need `https://*.ingest.sentry.io https://*.ingest.us.sentry.io` here.
 - **`worker-src blob:`** — Mapbox GL spawns its WebWorker from a blob URL. Without this the map silently fails to render in browsers that enforce CSP for workers.
 - **`font-src 'self'`** — `next/font/google` downloads Geist at build time and serves it from `_next/static/`. The browser never fetches from `fonts.googleapis.com`.
 - **`object-src 'none'`** — disables Flash and other plugins (belt-and-suspenders; they're gone from modern browsers anyway).
@@ -4663,7 +4668,7 @@ Note that `Access-Control-Allow-Origin` must be a single origin value (not a lis
 
 #### Verify It
 
-Run `npm run build` to confirm TypeScript and the build both pass. Then start the dev server and open the browser DevTools Network tab — every HTML and API response should now carry the security headers. You can verify CSP enforcement by temporarily adding an inline script that tries to call `eval()` and observing the console error.
+Run `npm run build` to confirm TypeScript and the build both pass. Then start the production build (development allows `eval()` for hot reloading) and open the browser DevTools Network tab — every HTML and API response should now carry the security headers. You can verify CSP enforcement by temporarily adding an inline script that tries to call `eval()` and observing the console error.
 
 For CORS, use `curl` with an `Origin` header:
 
@@ -4741,6 +4746,8 @@ const { data: citiesData, loading: citiesLoading } = useQuery<GetCitiesQuery>(GE
 
 The spinner is muted (`text-muted-foreground`) so it doesn't compete with the filter labels; `aria-label="Loading"` gives screen readers a description since there's no visible text.
 
+> **Later change:** the spinner is now `aria-hidden` (and spins only when motion is allowed, `motion-safe:animate-spin`), and `aria-busy` on the Location group tells assistive technology that it is loading.
+
 #### Design Principles
 
 A few principles guided the choices here:
@@ -4797,7 +4804,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
 #### Next.js route-level boundary (`app/error.tsx`)
 
-Next.js App Router uses file-based error boundaries via `error.tsx`. Place this file in `app/` to catch any error thrown by a page or layout segment:
+Next.js App Router uses file-based error boundaries via `error.tsx`. Place this file in `app/` to catch errors thrown by the page and its children (errors in the root layout go to `app/global-error.tsx`):
 
 ```tsx
 // app/error.tsx
@@ -4864,6 +4871,8 @@ const mapFallback = (
 - **Granularity over breadth** — A single root boundary would protect the whole page, but it would also take down the map if filters crash. Separate boundaries let independent subtrees fail independently.
 - **`fallback={null}` is a valid strategy** — For the filters, a blank panel with a working map is better than a broken-looking fallback UI. The `ErrorBoundary` still catches and logs the error; it just doesn't show anything.
 - **`window.location.reload()` for the map** — The map error is catastrophic enough that a full reload (which re-initializes Mapbox's WebGL context) is the right recovery path. For filters, there's nothing to recover to, so we suppress.
+
+> **Later change:** `AppShell` now has a separate boundary around each of the map, info panel, summary bar, mobile overlays and sidebar. Only the overlay boundary still uses `fallback={null}`. The desktop panels show a `PanelErrorFallback` that can be closed.
 
 ---
 
@@ -4934,7 +4943,9 @@ if (optionsLoading) {
 }
 ```
 
-`h-9` matches shadcn's default `<SelectTrigger>` height, so the skeleton has the same footprint as the dropdowns it's replacing. Three stacked skeletons map to State, County, and City (two now, since the State selector was removed). Once `optionsLoading` flips to false, the component renders the real dropdowns as before.
+`h-9` matches shadcn's default `<SelectTrigger>` height, so the skeleton has the same footprint as the dropdowns it's replacing. Three stacked skeletons map to State, County, and City. Once `optionsLoading` flips to false, the component renders the real dropdowns as before.
+
+> **Later change:** since the State selector was removed, `GeographicFilter` loads only the county and city lists and shows two skeletons until the first data arrives. `optionsLoading` is gone.
 
 #### Skeleton for the crash count
 
@@ -5184,7 +5195,7 @@ export function FilterUrlSync() {
 - Effect 1 dispatches `INIT_FROM_URL`. The dispatch is queued — the reducer hasn't processed it yet.
 - Effect 2 fires next. `skipFirstSyncRef.current` is `true` → skips the URL write, sets the ref to `false`.
 - On the next render (after the dispatch processes), `filterState` now reflects the URL values.
-- Effect 2 fires again. `skipFirstSyncRef.current` is `false` → encodes the new `filterState` → writes to URL. Since the state was just decoded from the URL, encoding it back produces the same params → no visible change.
+- Effect 2 fires again. `skipFirstSyncRef.current` is `false` → encodes the new `filterState`. Since the state was just decoded from the URL, the params normally match the current URL, so it skips the write.
 
 Without this guard, Effect 2 on the first render would encode `initialState` (Washington, 2025, etc.) and call `router.replace`, overwriting the incoming shared URL before the hydration dispatch takes effect.
 
@@ -5294,14 +5305,14 @@ const handleCopyReportNum = useCallback((num: string) => {
 }, [])
 ```
 
-> **Later change:** `CrashPopup.tsx` now calls `copyText()` from `lib/clipboard.ts` instead of `navigator.clipboard` directly.
+> **Later change:** the `copied` state and handler now live in `CrashPopup.tsx`, which calls `copyText()` from `lib/clipboard.ts` instead of `navigator.clipboard` directly. The timer is kept in a ref and cleared on unmount and before a new one starts.
 
 A few notes:
 
 - **`useCallback` with empty deps** — `handleCopyReportNum` never changes; wrapping it avoids re-creating the function on every render
 - **`lineHeight: 1` on the button** — removes the extra line-height gap that would otherwise push the icon slightly off center relative to the text
 - **`!` non-null assertion** on `colliRptNum` in the `onClick` — safe because the entire block is gated on `selectedCrash.colliRptNum &&`
-- **`Check` icon for 2 seconds** — a standard confirmation pattern; the timeout resets automatically without any cleanup needed since the component remounts when a new crash is selected
+- **`Check` icon for 2 seconds** — a standard confirmation pattern. This version never clears the timeout, and selecting another crash doesn't remount the component that holds it (see the note above)
 
 ---
 
@@ -5315,7 +5326,7 @@ CSV is the most universally compatible format for tabular data: it opens in Exce
 
 #### The CSV utility
 
-Create `lib/csv-export.ts` with two pure functions — no external dependencies needed:
+Create `lib/csv-export.ts` with two functions, `generateCsv` (pure) and `downloadCsv` (starts the browser download) — no external dependencies needed:
 
 ```typescript
 type CrashRow = {
@@ -5555,11 +5566,13 @@ At this point the app has rich filtering but no context for users: what is this 
 
 Three new files:
 
-- `components/info/InfoPanelContent.tsx` — the static content itself (no hooks, no client state)
+- `components/info/InfoPanelContent.tsx` — the panel content (static at first; it now reads the accessible-colors setting from `FilterContext`; the data range is still hard-coded)
 - `components/info/InfoOverlay.tsx` — mobile full-screen overlay (same pattern as `FilterOverlay`, `md:hidden`)
 - `components/info/InfoSidePanel.tsx` — desktop panel; flex-column sibling that pushes the map
 
 `InfoPanelContent` renders four sections: a dedication paragraph, "The Data" (methodology + link to the WSDOT Crash Data Portal), a map key (colored circles matching the actual Mapbox layer colors and opacities), and a data disclaimer. An "About" `<h2>` with a version/date sub-line sits at the top.
+
+> **Later change:** the panel now renders, in order, a credit line, the dedication, The Data, a support link, Map Key, Get Involved!, Data Disclaimer, then the version, date and copyright. There is no "About" heading.
 
 #### Desktop panel layout
 
@@ -5823,6 +5836,8 @@ if (!feature || feature.geometry.type !== 'Point') {
 
 The result: clicking a crash zooms the map to street level (zoom 15.5) with a 45° pitch, and clicking anywhere else (or the X) smoothly returns to exactly where the user was before.
 
+> **Later change:** the click now zooms halfway from the saved view's zoom toward 15.5 (Step 13: Metered Zoom), and pans and zooms made while the popup is open update the saved view. Closing returns to the view from before the first click, or to wherever the user moved the map since.
+
 ---
 
 ### Step 11: Update Search as Map Moves
@@ -6083,7 +6098,7 @@ Feature branch → PR → CI (check job) runs on the branch
 push to staging → Render auto-deploys crashmap-staging immediately
 ```
 
-Branch protection on `main` (configured in GitHub → Settings → Branches) ensures the `check` job must pass before a PR can be merged, closing the loop.
+A ruleset on `main` (GitHub → Settings → Rules → Rulesets) requires the `check` job to pass before a PR can be merged, closing the loop.
 
 ---
 
@@ -6095,7 +6110,7 @@ The Mapbox SDK ships several basemap styles. We want to let users switch to the 
 
 #### Store the preference in FilterContext
 
-Add `satellite: boolean` to `FilterState`, `SET_SATELLITE` to `FilterAction`, `satellite: false` to `initialState`, and the matching reducer case in `context/FilterContext.tsx`. This follows the same pattern as `updateWithMovement` — a display preference that doesn't affect the data query.
+Add `satellite: boolean` to `FilterState`, `SET_SATELLITE` to `FilterAction`, `satellite: false` to `initialState`, and the matching reducer case in `context/FilterContext.tsx`. Like `updateWithMovement`, it is a boolean toggle, but it is only a display preference and doesn't affect the data query.
 
 #### Add the toggle to the filter panel
 
@@ -6383,7 +6398,7 @@ export function GET() {
 }
 ```
 
-`force-dynamic` tells Next.js not to statically cache this route. Without it, the build would pre-render the response and every request would receive the cached output — defeating the purpose of a live health check.
+`force-dynamic` states explicitly that this route runs on every request. Since Next.js 15 that is already the default for `GET` handlers; before that, the build could pre-render the response, and every request would get the cached output — defeating the purpose of a live health check.
 
 > **Later change:** the route also returns the deployed commit (`RENDER_GIT_COMMIT`) and sends `Cache-Control: no-store`, so CI can wait for the new build before testing it.
 
@@ -6461,6 +6476,8 @@ A free public app still has hosting costs. Adding a visible but non-intrusive wa
 Rather than adding a third panel type, we reuse the existing left info panel and add a `view` prop (`'info' | 'support'`). A new Heart button in the top-left map controls opens the panel in `'support'` view; the original Info button opens it in `'info'` view. Both views share the same panel shell (header, pin/close buttons, scroll area) — only the content component swaps.
 
 View switching is managed in `AppShell` via `infoPanelView` state and an `onSwitchView` callback passed down to the content components. The content components render a "← Back to Info" or "❤️ Support this App" link that calls the callback, switching the view in-place without closing the panel.
+
+> **Later change:** the pin button is gone; the panel header now has only a close button.
 
 #### Key files
 
@@ -6587,7 +6604,7 @@ minDate: async () => {
 },
 ```
 
-On the client side, `dataBounds: { minDate: string; maxDate: string } | null` was added to `FilterState` (initialized to `null`). A `useQuery(GET_FILTER_OPTIONS)` call in `DateFilter` dispatches `SET_DATE_BOUNDS` when the data arrives. Once the `merge: true` policy is in place, Apollo keeps the result cached, so this runs once per app load.
+On the client side, `dataBounds: { minDate: string; maxDate: string } | null` was added to `FilterState` (initialized to `null`). A `useQuery(GET_FILTER_OPTIONS)` call in `AppShell` dispatches `SET_DATE_BOUNDS` when the data arrives, so the map doesn't wait for the filter panel to mount. Once the `merge: true` policy is in place, Apollo keeps the result cached, so this runs once per app load.
 
 #### Toast validation errors
 
@@ -7302,13 +7319,13 @@ Regenerate the client:
 npx prisma generate
 ```
 
-Push to `main` to trigger a Render redeploy. No `prisma migrate` is needed — the DB change was applied manually.
+Merge the change to `main` through a PR to trigger a Render redeploy. No `prisma migrate` is needed — the DB change was applied manually.
 
 ### Step 6: Run the Initial Backfill
 
 With the database prepared and the pipeline deployed, run the 10-year backfill. The WSDOT API goes back approximately 10 years.
 
-**Always import Pedestrian data first, then Bicyclist.** Some crashes appear in both reports (e.g., a car hits a cyclist who was walking their bike). Both records have the same `ColliRptNum`. The pipeline uses `ON CONFLICT DO NOTHING`, so the first import wins. Pedestrian is the canonical record for shared crashes.
+**Always import Pedestrian data first, then Bicyclist.** Some crashes appear in both reports (e.g., a car hits a cyclist who was walking their bike). Both records have the same `ColliRptNum`. The pipeline uses a guarded upsert: a Pedestrian record may replace a Bicyclist one, but never the reverse. Pedestrian is the canonical record for shared crashes.
 
 For each year (or multi-year range):
 
@@ -7357,7 +7374,7 @@ SELECT COUNT(*) FROM crashdata WHERE geom IS NULL;
 Then open CrashMap and confirm:
 
 - New records appear as dots on the map
-- Year filter includes newly imported years
+- The date presets and the custom date range reach the newest imported crash
 - County and city filters include newly imported locations
 
 ### What We Have
