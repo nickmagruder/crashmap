@@ -21,6 +21,8 @@ const plexMono = IBM_Plex_Mono({
   variable: '--font-mono',
   subsets: ['latin'],
   weight: ['400', '500'],
+  // No screen renders mono yet, so don't make every visitor download it.
+  preload: false,
 })
 
 export const metadata: Metadata = {

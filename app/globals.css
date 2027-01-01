@@ -162,6 +162,11 @@
   }
 }
 
+/* Mapbox sets its own font on the map container. */
+.mapboxgl-map {
+  font-family: var(--font-sans), sans-serif;
+}
+
 /* Keep an open crash popup above the map loading overlay (z-1, MapLoadingOverlay.tsx)
    and below the z-10 map controls. */
 .mapboxgl-popup {

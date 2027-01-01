@@ -11,7 +11,7 @@ function declarations(selector: string): Record<string, string> {
   const blocks = [...css.matchAll(new RegExp(`^${escaped} \\{([^}]*)\\}`, 'gm'))]
   return Object.fromEntries(
     blocks.flatMap(([, body]) =>
-      [...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value])
+      [...body.matchAll(/([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value])
     )
   )
 }
@@ -25,6 +25,11 @@ describe('derailleur theme', () => {
 
   it.each([':root', '.dark'])('defines the four level colors in %s', (selector) => {
     expect(Object.keys(declarations(selector))).toEqual(expect.arrayContaining(LEVELS))
+  })
+
+  // mapbox-gl.css sets its own font on the map container, which covers the popup and attribution.
+  it('gives the map container the site font', () => {
+    expect(declarations('.mapboxgl-map')['font-family']).toBe('var(--font-sans), sans-serif')
   })
 
   // At half strength the focus ring falls under 3:1 against the light page.
