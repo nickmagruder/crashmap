@@ -17,6 +17,8 @@ describe('Toaster', () => {
 
     await screen.findByText('Saved')
     expect(screen.getByRole('list').style.pointerEvents).toBe('auto')
+    // Sonner sets the system font on its container; only an inline style beats it.
+    expect(screen.getByRole('list').style.fontFamily).toBe('var(--font-sans), sans-serif')
     expect((await axe(container)).violations).toEqual([])
   })
 })
