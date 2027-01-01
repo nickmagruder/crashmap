@@ -103,13 +103,24 @@ describe('version-check.ts', () => {
   it.each(['staging', 'main'])(
     'skips a push to %s',
     (branch) => {
-      // As CI checks it out: the pushed branch, with GUARDS_BASE from ci.yml.
+      // Detached, so only GITHUB_REF names the branch.
       git('switch', '--quiet', '--detach')
       const { status, output } = run(VERSION_CHECK, {
         GUARDS_BASE: branch,
         GITHUB_REF: `refs/heads/${branch}`,
       })
       expect(output).toContain(`on ${branch}, nothing to compare`)
+      expect(status).toBe(0)
+    },
+    TIMEOUT
+  )
+
+  it(
+    'skips a local run on the base branch itself',
+    () => {
+      git('switch', '--quiet', 'staging')
+      const { status, output } = run(VERSION_CHECK, { GUARDS_BASE: 'staging' })
+      expect(output).toContain('on staging, nothing to compare')
       expect(status).toBe(0)
     },
     TIMEOUT
