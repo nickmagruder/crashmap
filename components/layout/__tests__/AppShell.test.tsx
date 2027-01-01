@@ -135,6 +135,17 @@ describe('from 768px', () => {
   })
 
   it.each([
+    { opener: 'Open about panel', close: 'Close' },
+    { opener: 'Open filters', close: 'Close filters' },
+  ])('"$opener" moves focus into a panel that is already open', async ({ opener, close }) => {
+    await renderAtWidth(true)
+
+    await click(opener)
+
+    expect(document.activeElement).toBe(button(close))
+  })
+
+  it.each([
     { opener: 'Open about panel', name: 'CrashMap', close: 'Close', view: 'About this app' },
     { opener: 'Support this app', name: 'CrashMap', close: 'Close', view: 'Support this app' },
     { opener: 'Open filters', name: 'Filters', close: 'Close filters', view: null },
