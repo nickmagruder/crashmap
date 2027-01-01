@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef, type RefObject } from 'react'
+import { getDesktopSnapshot } from '@/lib/useIsDesktop'
 
 /**
  * Keyboard focus for a panel that opens beside the map: opening moves focus to its close button,
@@ -35,4 +36,35 @@ export function usePanelFocus() {
   }, [])
 
   return { attachCloseButton, defaultOpenerRef, focusPanel, restoreFocus }
+}
+
+/**
+ * Narrowing past the mobile width removes the desktop panels. Focus that was in one moves to
+ * `fallbackRef` instead of dropping to `<body>`. Spread the returned handlers around each panel;
+ * React also delivers them for its portals, such as popovers.
+ */
+export function useFocusOnPanelRemoval(
+  isDesktop: boolean,
+  fallbackRef: RefObject<HTMLElement | null>
+) {
+  const focusInPanelRef = useRef(false)
+
+  useEffect(() => {
+    if (isDesktop) return
+    // A control can disappear from a panel without a blur, so check that focus was really lost.
+    if (focusInPanelRef.current && document.activeElement === document.body) {
+      fallbackRef.current?.focus()
+    }
+    focusInPanelRef.current = false
+  }, [isDesktop, fallbackRef])
+
+  const onFocus = useCallback(() => {
+    focusInPanelRef.current = true
+  }, [])
+  const onBlur = useCallback(() => {
+    // Some browsers blur a control as soon as CSS hides it, before the panel is removed.
+    if (getDesktopSnapshot()) focusInPanelRef.current = false
+  }, [])
+
+  return { onFocus, onBlur }
 }
