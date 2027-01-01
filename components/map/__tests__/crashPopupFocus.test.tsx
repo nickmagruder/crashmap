@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MapContainer } from '@/components/map/MapContainer'
 import { MobileOverlay } from '@/components/overlay/MobileOverlay'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { Dialog } from 'radix-ui'
 
 type MapClick = (event: { features?: unknown[] }) => void
@@ -94,7 +93,7 @@ async function pressEscape() {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  // Radix's select and popover use these, and jsdom has neither.
+  // Radix's popover uses this, and jsdom doesn't have it.
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -103,7 +102,6 @@ beforeEach(() => {
       disconnect() {}
     }
   )
-  Element.prototype.scrollIntoView = () => {}
   container = document.body.appendChild(document.createElement('div'))
   root = createRoot(container)
 })
@@ -175,18 +173,10 @@ describe('crash popup Escape', () => {
   })
 
   // Stateful, so the layer really closes and the second Escape reaches the popup.
-  function OnTop({ layer }: { layer: 'list' | 'calendar' | 'dialog' }) {
+  // The county and city lists are native selects: the browser closes an open one on Escape itself,
+  // and jsdom can't open one, so there is no case for them here.
+  function OnTop({ layer }: { layer: 'calendar' | 'dialog' }) {
     const [open, setOpen] = useState(true)
-    if (layer === 'list') {
-      return (
-        <Select open={open} onOpenChange={setOpen}>
-          <SelectTrigger />
-          <SelectContent>
-            <SelectItem value="king">On top</SelectItem>
-          </SelectContent>
-        </Select>
-      )
-    }
     if (layer === 'calendar') {
       return (
         <Popover open={open} onOpenChange={setOpen}>
@@ -204,7 +194,7 @@ describe('crash popup Escape', () => {
     )
   }
 
-  it.each(['list', 'calendar', 'dialog'] as const)(
+  it.each(['calendar', 'dialog'] as const)(
     'closes only the %s on top, then the popup on the next press',
     async (layer) => {
       await render(<MapContainer />)
