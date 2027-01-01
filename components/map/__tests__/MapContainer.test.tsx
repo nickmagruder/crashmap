@@ -8,18 +8,22 @@ type MapProps = {
   onClick: (event: { features: unknown[] }) => void
   onMoveEnd: (event: { originalEvent?: { type: string } }) => void
   children: ReactNode
+  mapStyle: string
 }
 
 const rendered = vi.hoisted(() => ({ props: undefined as unknown }))
+const appearance = vi.hoisted(() => ({ resolvedTheme: 'light', satellite: false }))
 vi.mock('react-map-gl/mapbox', () => ({
   default: (props: unknown) => {
     rendered.props = props
     return null
   },
 }))
-vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
+vi.mock('next-themes', () => ({
+  useTheme: () => ({ resolvedTheme: appearance.resolvedTheme }),
+}))
 vi.mock('@/context/FilterContext', () => ({
-  useFilterContext: () => ({ filterState: { satellite: false } }),
+  useFilterContext: () => ({ filterState: { satellite: appearance.satellite } }),
 }))
 vi.mock('@/components/map/CrashLayer', () => ({ CrashLayer: () => null }))
 
@@ -69,6 +73,8 @@ beforeEach(() => {
   )
 
   view = start
+  appearance.resolvedTheme = 'light'
+  appearance.satellite = false
   renderToStaticMarkup(<MapContainer />)
   const map = {
     getCenter: () => ({ lng: view.center[0], lat: view.center[1] }),
@@ -121,5 +127,21 @@ describe('closing a crash', () => {
     vi.runAllTimers()
     closeCrash()
     expect(view).toMatchObject(panned)
+  })
+})
+
+describe('basemap', () => {
+  it.each([
+    ['light', false, 'mapbox://styles/mapbox/light-v11'],
+    ['dark', false, 'mapbox://styles/mapbox/dark-v11'],
+    ['light', true, 'mapbox://styles/mapbox/satellite-streets-v12'],
+    ['dark', true, 'mapbox://styles/mapbox/satellite-streets-v12'],
+  ])('in %s mode with satellite %s is %s', (resolvedTheme, satellite, style) => {
+    appearance.resolvedTheme = resolvedTheme
+    appearance.satellite = satellite
+
+    renderToStaticMarkup(<MapContainer />)
+
+    expect(props().mapStyle).toBe(style)
   })
 })
