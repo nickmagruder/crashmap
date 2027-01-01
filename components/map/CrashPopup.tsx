@@ -108,6 +108,7 @@ export function CrashPopup({ crash, onClose }: CrashPopupProps) {
               <SeverityDot bucket={crash.severity} />
             ) : (
               <span
+                data-severity="unknown"
                 aria-hidden="true"
                 className="rounded-full"
                 style={{

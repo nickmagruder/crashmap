@@ -17,6 +17,7 @@ export function SeverityDot({ bucket }: { bucket: SeverityBucket }) {
 
   return (
     <span
+      data-severity={bucket}
       className="shrink-0 rounded-full"
       style={{
         width: SIZE[bucket],

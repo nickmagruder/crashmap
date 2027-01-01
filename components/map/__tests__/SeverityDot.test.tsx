@@ -51,7 +51,7 @@ function expected(colors: typeof STANDARD, bucket: SeverityBucket) {
 
 /** The dots inside `root`, in document order. */
 function dots(root: ParentNode) {
-  return [...root.querySelectorAll<HTMLElement>('span.rounded-full')].map((dot) => ({
+  return [...root.querySelectorAll<HTMLElement>('[data-severity]')].map((dot) => ({
     width: dot.style.width,
     height: dot.style.height,
     color: dot.style.backgroundColor,
