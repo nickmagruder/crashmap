@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test'
 // scroll, the public API answers, and search engines get the right
 // tags. The full manual checklist stays in AGENTS.md ("Smoke testing").
 
+const STAGING_HOST = 'crashmap-staging.onrender.com'
+
 async function expectPageNotToScroll(page: Page, state: string) {
   const { scrollHeight, innerHeight } = await page.evaluate(() => ({
     scrollHeight: document.documentElement.scrollHeight,
@@ -167,6 +169,7 @@ test('the GraphQL API answers a filter-options query', async ({ request }) => {
 test('search engines get a canonical URL, a sharing card, robots.txt and a sitemap', async ({
   page,
   request,
+  baseURL,
 }) => {
   // A filtered URL must still name the bare home page as the original.
   await page.goto('/?severity=Death')
@@ -174,8 +177,10 @@ test('search engines get a canonical URL, a sharing card, robots.txt and a sitem
     'href',
     /^https:\/\/crashmap\.io\/?$/
   )
-  // Production must stay indexable. Staging has this tag on purpose, so this fails there.
-  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0)
+  // Staging is kept out of search results on purpose; everywhere else must stay indexable.
+  const noindex = page.locator('meta[name="robots"][content*="noindex"]')
+  if (new URL(baseURL!).hostname === STAGING_HOST) await expect(noindex).toBeAttached()
+  else await expect(noindex).toHaveCount(0)
 
   const image = await page.locator('meta[property="og:image"]').getAttribute('content')
   // The tag names crashmap.io; fetch the same path from the site under test.

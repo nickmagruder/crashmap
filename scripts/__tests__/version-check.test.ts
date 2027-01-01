@@ -15,8 +15,8 @@ const readme = (v: string) => `# CrashMap\n\n**Version:** ${v}\n\nBody\n`
 // The merge base defaults to main (a branch just updated from main) and
 // nothing removed, unless a test says otherwise.
 const input = (
-  over: Partial<VersionCheckInput> & Pick<VersionCheckInput, 'readme' | 'mainReadme' | 'added'>
-): VersionCheckInput => ({ baseReadme: over.mainReadme, removed: [], ...over })
+  over: Partial<VersionCheckInput> & Pick<VersionCheckInput, 'readme' | 'tipReadme' | 'added'>
+): VersionCheckInput => ({ baseReadme: over.tipReadme, removed: [], ...over })
 
 describe('parseVersion', () => {
   it('reads the version line', () => {
@@ -79,7 +79,7 @@ describe('checkVersion', () => {
     const r = checkVersion(
       input({
         readme: readme('0.7.8'),
-        mainReadme: readme('0.7.8'),
+        tipReadme: readme('0.7.8'),
         added: ['- a fix'],
       })
     )
@@ -90,7 +90,7 @@ describe('checkVersion', () => {
     const r = checkVersion(
       input({
         readme: readme('0.7.9'),
-        mainReadme: readme('0.7.8'),
+        tipReadme: readme('0.7.8'),
         added: ['- entry. Bumped version to 0.7.9.'],
       })
     )
@@ -101,7 +101,7 @@ describe('checkVersion', () => {
     const r = checkVersion(
       input({
         readme: readme('0.7.8'),
-        mainReadme: readme('0.7.8'),
+        tipReadme: readme('0.7.8'),
         added: ['- close-out notes. Bumped version to 0.7.8.'],
       })
     )
@@ -116,7 +116,7 @@ describe('checkVersion', () => {
     const r = checkVersion(
       input({
         readme: readme('0.7.9'),
-        mainReadme: readme('0.7.8'),
+        tipReadme: readme('0.7.8'),
         added: ['- entry. Bumped version to 0.7.10.'],
       })
     )
@@ -128,7 +128,7 @@ describe('checkVersion', () => {
     const r = checkVersion(
       input({
         readme: readme('0.7.7'),
-        mainReadme: readme('0.7.9'),
+        tipReadme: readme('0.7.9'),
         added: ['- entry. Bumped version to 0.7.7.'],
       })
     )
@@ -139,7 +139,7 @@ describe('checkVersion', () => {
     const r = checkVersion(
       input({
         readme: '# CrashMap\n',
-        mainReadme: readme('0.7.8'),
+        tipReadme: readme('0.7.8'),
         added: ['- entry. Bumped version to 0.7.9.'],
       })
     )
@@ -149,7 +149,7 @@ describe('checkVersion', () => {
   it('ignores a moved older entry (#276 moving the 0.7.8 entry of #271)', () => {
     const r = checkVersion({
       readme: readme('0.7.10'),
-      mainReadme: readme('0.7.9'),
+      tipReadme: readme('0.7.9'),
       baseReadme: readme('0.7.9'),
       added: ['- #271 entry. Bumped version to 0.7.8.', '- new entry. Bumped version to 0.7.10.'],
       removed: ['- #271 entry. Bumped version to 0.7.8.'],
@@ -160,7 +160,7 @@ describe('checkVersion', () => {
   it('ignores a reworded older entry that keeps its claim', () => {
     const r = checkVersion({
       readme: readme('0.7.9'),
-      mainReadme: readme('0.7.9'),
+      tipReadme: readme('0.7.9'),
       baseReadme: readme('0.7.9'),
       added: ['- Fixed a typo. Bumped version to 0.7.8.'],
       removed: ['- Fixed a tpyo. Bumped version to 0.7.8.'],
@@ -171,7 +171,7 @@ describe('checkVersion', () => {
   it('fails a changed version line with no claim when it is not ahead of main', () => {
     const r = checkVersion({
       readme: readme('0.7.9'),
-      mainReadme: readme('0.7.9'),
+      tipReadme: readme('0.7.9'),
       baseReadme: readme('0.7.8'),
       added: ['**Version:** 0.7.9', '- entry. Version 0.7.9.'],
       removed: ['**Version:** 0.7.8'],
@@ -183,7 +183,7 @@ describe('checkVersion', () => {
   it('fails a conflict resolved by keeping the older version line', () => {
     const r = checkVersion({
       readme: readme('0.7.8'),
-      mainReadme: readme('0.7.9'),
+      tipReadme: readme('0.7.9'),
       baseReadme: readme('0.7.9'),
       added: ['**Version:** 0.7.8'],
       removed: ['**Version:** 0.7.9'],
