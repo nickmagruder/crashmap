@@ -1246,4 +1246,4 @@ This project is developed in the open. To report issues or suggest features, ple
 
 ### 2026-12-31 — Tidy `components/ui/`
 
-- `components/ui/` now holds only shadcn files: CrashMap's toast wrapper moved to `components/app-toaster.tsx` and its color mode button to `components/theme-toggle.tsx`, and the unused `dialog.tsx`, `sheet.tsx` and `input.tsx` are deleted (#363). The app is unchanged. Bumped version to 0.7.51.
+- `components/ui/` now holds only shadcn files: CrashMap's toast wrapper moved to `components/app-toaster.tsx` and its color mode button to `components/theme-toggle.tsx`, and the unused `dialog.tsx`, `sheet.tsx` and `input.tsx` are deleted (#363). Each moved file now counts toward coverage and has a render test. The app is unchanged. Bumped version to 0.7.51.
