@@ -1855,7 +1855,7 @@ Both are added to `dependencies` in `package.json`.
 
 #### What gets created
 
-All components are copied into `components/ui/` as plain TypeScript/React files that you own:
+All components are copied into `components/ui/` as plain TypeScript/React files that you own (`dialog.tsx` and `sheet.tsx` were later deleted as unused):
 
 ```text
 components/ui/
@@ -2630,6 +2630,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 `defaultTheme="system"` and `enableSystem` mean first-time visitors get whatever their OS prefers. `disableTransitionOnChange` prevents all CSS transitions from running during the theme switch, which avoids a jarring animated color change across the whole UI.
 
 #### Create `components/ui/theme-toggle.tsx`
+
+> Later moved to `components/theme-toggle.tsx`, so that `components/ui/` holds only shadcn files.
 
 A minimal icon button using `useTheme()`. The icon swap is handled via CSS classes (`dark:hidden` / `hidden dark:block`) rather than JavaScript, so there's no flash on load:
 

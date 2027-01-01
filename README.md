@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.50
+**Version:** 0.7.51
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1243,3 +1243,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-31 — One `MapControlButton` for the Map's Buttons
 
 - The info, support, accessible colors, filters, tilt and zoom buttons are now one component, `MapControlButton` (#362). The accessible colors and tilt buttons keep one name each ("Accessible colors", "Tilt map") and report on or off with `aria-pressed`, instead of changing their names. Every map button that uses it now has a tooltip with its name. They look as before. Bumped version to 0.7.50.
+
+### 2026-12-31 — Tidy `components/ui/`
+
+- `components/ui/` now holds only shadcn files: CrashMap's toast wrapper moved to `components/app-toaster.tsx` and its color mode button to `components/theme-toggle.tsx`, and the unused `dialog.tsx`, `sheet.tsx` and `input.tsx` are deleted (#363). The app is unchanged. Bumped version to 0.7.51.

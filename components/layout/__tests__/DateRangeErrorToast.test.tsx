@@ -31,7 +31,7 @@ vi.mock('@/context/FilterContext', async (importOriginal) => ({
   useFilterContext: () => ({ filterState: mocks.filterState, dispatch: vi.fn() }),
 }))
 vi.mock('@/components/map/MapContainer', () => ({ MapContainer: () => null }))
-vi.mock('@/components/ui/theme-toggle', () => ({ ThemeToggle: () => null }))
+vi.mock('@/components/theme-toggle', () => ({ ThemeToggle: () => null }))
 
 import { AppShell } from '@/components/layout/AppShell'
 import {
