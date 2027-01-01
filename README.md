@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.41
+**Version:** 0.7.42
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -257,7 +257,7 @@ The API is rate-limited to **60 requests per minute per IP** and enforces a quer
 CrashMap is deployed on [Render](https://render.com/) using `output: 'standalone'` in Next.js.
 
 - **Production** (`main` branch): deploys automatically after CI passes via a Render deploy hook
-- **Staging** (`staging` branch): configured in `render.yaml` but idle; the branch doesn't currently exist
+- **Staging** (`staging` branch): the restyle branch while `main` is frozen (`AGENTS.md`, "Restyle freeze"); the service doesn't serve anything until [#357](https://github.com/nickmagruder/crashmap/issues/357)
 
 Build command:
 
@@ -1206,3 +1206,8 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-31 — Count Fragments in GraphQL Query Depth
 
 - The GraphQL API's depth limit now counts the fields inside named fragments at the level where each fragment is spread, and inline fragments no longer add a level. The app's own queries are unchanged. Bumped version to 0.7.41.
+
+### 2026-12-31 — Freeze `main` for the Restyle
+
+- `main` takes only urgent fixes until the derailleur restyle is released; restyle work goes to a `staging` branch (`AGENTS.md`, "Restyle freeze").
+- Dependabot version updates are paused for npm and GitHub Actions; security updates still open pull requests. The app is unchanged. Bumped version to 0.7.42.
