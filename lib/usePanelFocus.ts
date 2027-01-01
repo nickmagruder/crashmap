@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, type RefObject, type FocusEvent } from 'react'
 import { getDesktopSnapshot } from '@/lib/useIsDesktop'
 
 /**
@@ -61,9 +61,11 @@ export function useFocusOnPanelRemoval(
   const onFocus = useCallback(() => {
     focusInPanelRef.current = true
   }, [])
-  const onBlur = useCallback(() => {
-    // Some browsers blur a control as soon as CSS hides it, before the panel is removed.
-    if (getDesktopSnapshot()) focusInPanelRef.current = false
+  const onBlur = useCallback((event: FocusEvent) => {
+    // Switching windows blurs a control that keeps focus, and some browsers blur one as soon as
+    // CSS hides it, before the panel is removed.
+    if (document.activeElement === event.target || !getDesktopSnapshot()) return
+    focusInPanelRef.current = false
   }, [])
 
   return { onFocus, onBlur }

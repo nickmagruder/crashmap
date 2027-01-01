@@ -100,6 +100,16 @@ describe('AppShell focus when the window narrows', () => {
     expect(document.activeElement?.id).toBe('map-region')
   })
 
+  it('still moves focus after a switch to another window and back', async () => {
+    await focus('Filter control')
+    // Leaving the window fires a blur, but the control stays the focused element.
+    await act(async () => {
+      byLabel('Filter control')?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    })
+    await resize(false)
+    expect(document.activeElement?.id).toBe('map-region')
+  })
+
   it('leaves focus alone when it had moved out of the panel', async () => {
     await focus('Filter control')
     await focus('Zoom in')
