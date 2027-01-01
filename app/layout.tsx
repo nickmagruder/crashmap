@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { Geist, Geist_Mono, IBM_Plex_Sans, IBM_Plex_Mono } from 'next/font/google'
 import { ApolloProvider } from './apollo-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 import { FilterProvider } from '@/context/FilterContext'
@@ -10,6 +10,15 @@ import { SENTRY_ENVIRONMENT } from '@/lib/sentryConfig'
 import { robotsFor, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from '@/lib/siteMetadata'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import './globals.css'
+import { cn } from '@/lib/utils'
+
+const ibmPlexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400'], variable: '--font-mono' })
+
+const ibmPlexSans = IBM_Plex_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-sans',
+})
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -46,7 +55,11 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={cn('font-sans', ibmPlexSans.variable, ibmPlexMono.variable)}
+    >
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <ThemeProvider
           attribute="class"
