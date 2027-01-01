@@ -29,7 +29,7 @@ describe('severity filter', () => {
 
     await userEvent.click(checkbox('Major Injury'))
 
-    expect(state().severity).toContain('Major Injury')
+    expect(state().severity).toEqual(['Death', 'Minor Injury', 'Major Injury'])
   })
 
   it('flips includeNoInjury with No Injury / Unknown', async () => {
