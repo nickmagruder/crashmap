@@ -14,7 +14,16 @@ describe('SummaryBar', () => {
     })
     expect(html).toContain('<span aria-hidden="true">🚶🏽‍♀️</span>')
     expect(html).toContain('<span class="sr-only">Pedestrians</span>')
-    expect(html).toContain('<span aria-hidden="true">📍</span>Viewport')
+    expect(html).toContain('<span aria-hidden="true" class="mr-1">📍</span>Viewport')
+  })
+
+  it('draws each active filter as a tag', () => {
+    const html = render({ activeFilters: [{ icon: '📍', text: 'Viewport' }, { text: 'King' }] })
+    const tag = '<li><span data-slot="tag" class="[^"]*">'
+    expect(html).toMatch(
+      new RegExp(`${tag}<span aria-hidden="true" class="mr-1">📍</span>Viewport</span></li>`)
+    )
+    expect(html).toMatch(new RegExp(`${tag}King</span></li>`))
   })
 
   it('introduces the badges and lists them so screen readers pause between them', () => {
