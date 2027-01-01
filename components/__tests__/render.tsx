@@ -1,4 +1,4 @@
-import { useEffect, type ReactElement } from 'react'
+import { useEffect, type ReactElement, type ReactNode } from 'react'
 import { ApolloClient, ApolloLink } from '@apollo/client'
 import { ApolloProvider } from '@apollo/client/react'
 import { render, type RenderResult } from '@testing-library/react'
@@ -49,13 +49,20 @@ export function renderWithFilters(
     return null
   }
 
-  const result = render(
-    <ApolloProvider client={seededClient()}>
-      <FilterProvider>
-        <Harness onState={(state) => (latest = state)} />
-        {ui}
-      </FilterProvider>
-    </ApolloProvider>
-  )
+  const client = seededClient()
+
+  // A wrapper, so that `rerender` keeps the providers and their state.
+  function Providers({ children }: { children: ReactNode }) {
+    return (
+      <ApolloProvider client={client}>
+        <FilterProvider>
+          <Harness onState={(state) => (latest = state)} />
+          {children}
+        </FilterProvider>
+      </ApolloProvider>
+    )
+  }
+
+  const result = render(ui, { wrapper: Providers })
   return { ...result, state: () => latest }
 }
