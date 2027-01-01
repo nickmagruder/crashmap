@@ -29,6 +29,7 @@ CrashMap is being restyled with derailleur (nickmagruder/derailleur#15, which ho
 - **`staging` is the restyle branch.** It's long-lived, every restyle task PR targets it, and its task branches are named `restyle/<task>`. The clankers registry lists this exception, including who may merge into it.
 - **`main` is frozen.** Nothing merges to `main` except a fix for a broken site or a serious security hole, and the release. `main` still deploys to production, so each of those merges waits for Nick's explicit ask.
 - **After a freeze fix,** merge `main` into `staging` before the next task PR: a local merge commit, pushed, never a squashed PR, which would make the release conflict. In a README version or changelog conflict, keep `staging`'s entries and add the fix's under a newer version. Freeze-fix branches aren't named `restyle/`.
+- **CI still compares every branch with `main`** (`version-check` and the change guards) until [#357](https://github.com/nickmagruder/crashmap/issues/357) makes `restyle/*` branches compare with `staging`, so don't stack a second restyle version bump or `Test-guard:` line on `staging` before it merges.
 - **Dependabot version updates are paused** (`open-pull-requests-limit: 0`), and the `dependabot-auto-merge` workflow is disabled in GitHub Actions. Security-update PRs still open; one that fixes a serious hole is a freeze fix, and the rest wait.
 
 The release PR restores the Dependabot limits and this file, and the workflow is enabled again.
@@ -256,7 +257,8 @@ with these CrashMap-specific additions.
 - **Production changes:** don't change Render or Sentry settings, or resolve
   or archive Sentry issues, without Nick's yes. Record production results in
   `PLAN.md` beside the item they verify.
-- **Ship:** offer to ship. On Nick's yes, branch from current `main`, stage
+- **Ship:** offer to ship. On Nick's yes, branch from current `main` (during
+  the restyle freeze, from `staging` and into it, except a freeze fix), stage
   only this session's files, commit and open a PR. Never push to `main`,
   merge, or enable auto-merge; merging deploys to production, so Nick must
   explicitly ask for it in chat.
