@@ -1111,6 +1111,10 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - Deleted `lib/apollo-client.ts`, the Apollo Client for Server Components, which nothing imported; the app queries from the browser through `app/apollo-provider.tsx`. Removed `@types/mapbox-gl`, an empty stub, because `mapbox-gl` ships its own types. knip no longer ignores either one (#243). Bumped version to 0.7.23.
 
+### 2026-12-29 — Research: Crash Data Beyond Washington
+
+- Added `docs/crash-data-expansion-research.md`: publicly available bicycle and pedestrian crash data for Oregon, Idaho, British Columbia, the ten most populous US states, Ontario, Quebec and national sources, with ratings, republishing terms and the schema and pipeline changes expansion would need. No code or data changed.
+
 ### 2026-12-30 — Docs Audit
 
 - Checked the docs against the code and fixed what was wrong or stale, mostly in `ARCHITECTURE.md` and `tutorial.md`: the filter panel and map layers, API limits, security headers, and the CI and deploy steps. The README no longer lists `NEXT_PUBLIC_APP_URL`, which nothing reads (#158).
