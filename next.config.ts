@@ -12,7 +12,7 @@ const isDev = process.env.NODE_ENV === 'development'
 //   - script-src 'unsafe-inline': inline scripts for hydration
 //   - script-src 'unsafe-eval': HMR eval in dev only
 //   - style-src 'unsafe-inline': Tailwind / Mapbox inject inline styles
-// Geist font via next/font/google is self-hosted at build time — no external font-src needed.
+// IBM Plex fonts via next/font/google are self-hosted at build time — no external font-src needed.
 const cspDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
