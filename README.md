@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.45
+**Version:** 0.7.46
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1223,3 +1223,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-31 — CI and Smoke Tests for Staging
 
 - A push to `staging` now waits for the staging service to run the commit, then smoke-tests it. Restyle task branches are compared with `staging` by the change guards and version check (#357). The app is unchanged. Bumped version to 0.7.45.
+
+### 2026-12-31 — Filter Interaction and Accessibility Tests
+
+- Component tests now click the severity, location, date and mode filters and check the filter state that results, and run axe on them (Testing Library and jest-axe, new dev dependencies; #358). The app is unchanged. Bumped version to 0.7.46.
