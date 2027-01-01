@@ -1,7 +1,8 @@
 // Rules for the CI version check (scripts/version-check.ts). A PR bumps the
 // version when it adds a new "Bumped version to X" claim to the changelog or
 // changes the README version line. A PR that bumps must set the version line
-// to every new claim, and the version must be greater than main's. This
+// to every new claim, and the version must be greater than the base branch's
+// (main, or `staging` for a restyle task branch). This
 // catches the stale bump left behind when a branch is brought up to date after
 // another changelog PR merges (#271 and #278 each fixed one by hand).
 
@@ -74,9 +75,11 @@ export function removedLines(diff: string): string[] {
 export type VersionCheckInput = {
   /** README.md as it is on the PR branch. */
   readme: string
-  /** README.md as it is on the tip of main. */
-  mainReadme: string
-  /** README.md at the merge base of the PR branch and main. */
+  /** The branch the PR is compared with, for the messages. Defaults to main. */
+  baseName?: string
+  /** README.md as it is on the tip of the base branch. */
+  tipReadme: string
+  /** README.md at the merge base of the PR branch and the base branch. */
   baseReadme: string
   /** Lines the PR adds to README.md. */
   added: string[]
@@ -88,7 +91,8 @@ export type VersionCheckResult = { ok: true; note: string } | { ok: false; error
 
 export function checkVersion({
   readme,
-  mainReadme,
+  baseName = 'main',
+  tipReadme,
   baseReadme,
   added,
   removed,
@@ -100,11 +104,11 @@ export function checkVersion({
   if (claims.length === 0 && !lineChanged) {
     return { ok: true, note: 'version-check: no version bump in this PR' }
   }
-  const onMain = parseVersion(mainReadme)
-  if (!current || !onMain) {
+  const onTip = parseVersion(tipReadme)
+  if (!current || !onTip) {
     return {
       ok: false,
-      errors: ['README.md must have a line reading "**Version:** X.Y.Z" here and on main'],
+      errors: [`README.md must have a line reading "**Version:** X.Y.Z" here and on ${baseName}`],
     }
   }
   const errors: string[] = []
@@ -115,9 +119,9 @@ export function checkVersion({
       )
     }
   }
-  if (compareVersions(current, onMain) <= 0) {
+  if (compareVersions(current, onTip) <= 0) {
     errors.push(
-      `the README version line is ${formatVersion(current)}, but main is already at ${formatVersion(onMain)}: ` +
+      `the README version line is ${formatVersion(current)}, but ${baseName} is already at ${formatVersion(onTip)}: ` +
         'another PR merged first, so bump past it and reword this changelog entry'
     )
   }
@@ -125,6 +129,6 @@ export function checkVersion({
     ? { ok: false, errors }
     : {
         ok: true,
-        note: `version-check: ok (${formatVersion(onMain)} -> ${formatVersion(current)})`,
+        note: `version-check: ok (${formatVersion(onTip)} -> ${formatVersion(current)})`,
       }
 }

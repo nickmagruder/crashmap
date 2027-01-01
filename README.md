@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.44
+**Version:** 0.7.45
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -182,7 +182,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. The GraphQL
 | `npm run version-check` | Check a version bump against `main`            |
 | `npm run smoke`         | Playwright smoke tests against the live site   |
 
-The full CI pipeline runs: **Lint → Knip → Change guards → Version check → Format check → Typecheck → Tests with coverage thresholds → Codegen drift check → Build**. On `main` it then runs **Deploy → Wait for deploy → Lighthouse and smoke tests**.
+The full CI pipeline runs: **Lint → Knip → Change guards → Version check → Format check → Typecheck → Tests with coverage thresholds → Codegen drift check → Build**. On `main` it then runs **Deploy → Wait for deploy → Lighthouse and smoke tests**. On `staging` it runs **Wait for staging → Smoke test**.
 
 ---
 
@@ -257,7 +257,7 @@ The API is rate-limited to **60 requests per minute per IP** and enforces a quer
 CrashMap is deployed on [Render](https://render.com/) using `output: 'standalone'` in Next.js.
 
 - **Production** (`main` branch): deploys automatically after CI passes via a Render deploy hook
-- **Staging** (`staging` branch): the restyle branch while `main` is frozen (`AGENTS.md`, "Restyle freeze"); the service doesn't serve anything until [#357](https://github.com/nickmagruder/crashmap/issues/357)
+- **Staging** (`staging` branch): the restyle branch while `main` is frozen (`AGENTS.md`, "Restyle freeze"); once the service is switched on, Render deploys it on every push, and CI then waits for the commit and smoke-tests it
 
 Build command:
 
@@ -1219,3 +1219,7 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - `main` takes only urgent fixes until the derailleur restyle is released; restyle work goes to a `staging` branch (`AGENTS.md`, "Restyle freeze").
 - Dependabot version updates are paused for npm and GitHub Actions; security updates still open pull requests. The app is unchanged. Bumped version to 0.7.44.
+
+### 2026-12-31 — CI and Smoke Tests for Staging
+
+- A push to `staging` now waits for the staging service to run the commit, then smoke-tests it. Restyle task branches are compared with `staging` by the change guards and version check (#357). The app is unchanged. Bumped version to 0.7.45.
