@@ -1,21 +1,13 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { axe, toHaveNoViolations } from 'jest-axe'
+import { axe } from 'jest-axe'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { renderWithFilters } from '@/components/__tests__/render'
 import { DateFilter } from '@/components/filters/DateFilter'
 import { GeographicFilter } from '@/components/filters/GeographicFilter'
 import { ModeToggle } from '@/components/filters/ModeToggle'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
-
-expect.extend(toHaveNoViolations)
-
-declare module 'vitest' {
-  interface Matchers<T> {
-    toHaveNoViolations(): T
-  }
-}
 
 beforeAll(() => {
   // Radix Select uses these and jsdom has none of them.
@@ -126,7 +118,7 @@ describe('filter accessibility', () => {
   it('has no axe violations', async () => {
     const { container } = renderWithFilters(filters)
 
-    expect(await axe(container)).toHaveNoViolations()
+    expect((await axe(container)).violations).toEqual([])
   })
 
   it('has no axe violations while the search follows the map', async () => {
@@ -134,6 +126,6 @@ describe('filter accessibility', () => {
       { type: 'SET_UPDATE_WITH_MOVEMENT', payload: true },
     ])
 
-    expect(await axe(container)).toHaveNoViolations()
+    expect((await axe(container)).violations).toEqual([])
   })
 })
