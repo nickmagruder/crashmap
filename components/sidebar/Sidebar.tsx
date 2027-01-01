@@ -2,10 +2,7 @@
 
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ModeToggle } from '@/components/filters/ModeToggle'
-import { SeverityFilter } from '@/components/filters/SeverityFilter'
-import { DateFilter } from '@/components/filters/DateFilter'
-import { GeographicFilter } from '@/components/filters/GeographicFilter'
+import { FilterControls } from '@/components/filters/FilterControls'
 import { ExportButton } from '@/components/export/ExportButton'
 import { useFilterContext } from '@/context/FilterContext'
 
@@ -26,10 +23,7 @@ function FilterContent() {
       >
         {filterState.totalCount !== null && `${filterState.totalCount.toLocaleString()} crashes`}
       </p>
-      <ModeToggle />
-      <DateFilter />
-      <SeverityFilter />
-      <GeographicFilter />
+      <FilterControls />
       <ExportButton variant="full" />
     </div>
   )

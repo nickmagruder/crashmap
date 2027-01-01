@@ -3,10 +3,7 @@
 import { X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { Button } from '@/components/ui/button'
-import { ModeToggle } from '@/components/filters/ModeToggle'
-import { SeverityFilter } from '@/components/filters/SeverityFilter'
-import { DateFilter } from '@/components/filters/DateFilter'
-import { GeographicFilter } from '@/components/filters/GeographicFilter'
+import { FilterControls } from '@/components/filters/FilterControls'
 import { ExportButton } from '@/components/export/ExportButton'
 import { MobileOverlay } from '@/components/overlay/MobileOverlay'
 import { useFilterContext } from '@/context/FilterContext'
@@ -39,10 +36,7 @@ export function FilterOverlay({ onClose }: FilterOverlayProps) {
       </div>
 
       <div className="relative flex-1 space-y-6 overflow-y-auto px-4 py-4">
-        <ModeToggle />
-        <DateFilter />
-        <SeverityFilter />
-        <GeographicFilter />
+        <FilterControls />
       </div>
 
       <div className="border-t px-4 py-3">

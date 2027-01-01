@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.47
+**Version:** 0.7.48
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1231,3 +1231,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-12-31 — AppShell and Basemap Tests
 
 - Tests now cover where focus goes when the filter and about panels and dialogs open and close at both layout widths, which basemap the map uses for the theme and satellite settings, and axe on the about and support views (#359). The app is unchanged. Bumped version to 0.7.47.
+
+### 2026-12-31 — One `FilterControls` for Both Filter Panels
+
+- The desktop sidebar and the mobile filter overlay now render the filters through one shared component, `FilterControls` (#360). The app is unchanged. Bumped version to 0.7.48.
