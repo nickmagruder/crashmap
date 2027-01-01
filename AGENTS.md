@@ -180,6 +180,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/map/MapContainer.tsx`: Mapbox map, styles, popup camera behavior
 - `components/map/CrashLayer.tsx`: crash query, GeoJSON layers, auto-zoom, display cap
 - `components/map/CrashPopup.tsx`: crash detail popup
+- `components/map/MapControlButton.tsx`: the icon button floating over the map
 - `components/map/MapLoadingOverlay.tsx`: centered, delayed loading overlay over the map
 - `components/filters/`: date, geographic, mode and severity filters, and `FilterControls`, which both filter panels render
 - `components/sidebar/Sidebar.tsx`, `components/overlay/FilterOverlay.tsx`: desktop and mobile filter panels

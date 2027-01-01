@@ -7,6 +7,7 @@ import { Box, Eye, Heart, Info, Loader2, Minus, Plus, SlidersHorizontal } from '
 import type { MapRef } from 'react-map-gl/mapbox'
 import { DateRangeErrorToast } from '@/components/layout/DateRangeErrorToast'
 import { MapContainer } from '@/components/map/MapContainer'
+import { MapControlButton, MAP_CONTROL_SURFACE } from '@/components/map/MapControlButton'
 import { MapLoadingOverlay } from '@/components/map/MapLoadingOverlay'
 import type { InfoPanelView } from '@/components/info/InfoPanelBody'
 import { SummaryBar, SummaryBarErrorFallback } from '@/components/summary/SummaryBar'
@@ -199,103 +200,77 @@ export function AppShell() {
         <div className="absolute top-4 left-4 z-10 flex gap-2">
           {/* Desktop version */}
           <div className="hidden md:flex gap-2">
-            <Button
+            <MapControlButton
               ref={infoPanelOpenerRef}
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
               onClick={(e) => {
                 setInfoPanelView('info')
                 setInfoPanelOpen(true)
                 focusInfoPanel(e.currentTarget)
               }}
-              aria-label="Open about panel"
+              label="Open about panel"
             >
               <Info className="size-4" suppressHydrationWarning />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
+            </MapControlButton>
+            <MapControlButton
               onClick={(e) => {
                 setInfoPanelView('support')
                 setInfoPanelOpen(true)
                 focusInfoPanel(e.currentTarget)
               }}
-              aria-label="Support this app"
+              label="Support this app"
             >
               <Heart className="size-4" suppressHydrationWarning />
-            </Button>
+            </MapControlButton>
           </div>
           {/* Mobile version */}
           <div className="md:hidden flex gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
+            <MapControlButton
               onClick={(e) => {
                 infoOpenerRef.current = e.currentTarget
                 setInfoPanelView('info')
                 setInfoOverlayOpen(true)
               }}
-              aria-label="Open about"
+              label="Open about"
             >
               <Info className="size-4" suppressHydrationWarning />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
+            </MapControlButton>
+            <MapControlButton
               onClick={(e) => {
                 infoOpenerRef.current = e.currentTarget
                 setInfoPanelView('support')
                 setInfoOverlayOpen(true)
               }}
-              aria-label="Support this app"
+              label="Support this app"
             >
               <Heart className="size-4" suppressHydrationWarning />
-            </Button>
+            </MapControlButton>
           </div>
         </div>
 
         {/* Top-right controls */}
         <div className="absolute top-4 right-4 z-10 flex gap-2">
-          <Button
-            variant={filterState.accessibleColors ? 'default' : 'outline'}
-            size="icon"
-            className={filterState.accessibleColors ? '' : 'dark:bg-zinc-900 dark:border-zinc-700'}
+          <MapControlButton
             onClick={() =>
               dispatch({
                 type: 'SET_ACCESSIBLE_COLORS',
                 payload: !filterState.accessibleColors,
               })
             }
-            aria-label={
-              filterState.accessibleColors
-                ? 'Disable accessible colors'
-                : 'Enable accessible colors'
-            }
-            title={
-              filterState.accessibleColors
-                ? 'Disable accessible colors'
-                : 'Enable accessible colors'
-            }
+            label="Accessible colors"
+            pressed={filterState.accessibleColors}
           >
             <Eye className="size-4" suppressHydrationWarning />
-          </Button>
-          <ThemeToggle className="dark:bg-zinc-900 dark:border-zinc-700" />
+          </MapControlButton>
+          <ThemeToggle className={MAP_CONTROL_SURFACE} />
           {/* Sidebar toggle — desktop only */}
           <div className="hidden md:block">
-            <Button
+            <MapControlButton
               ref={filterPanelOpenerRef}
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
               onClick={(e) => {
                 setSidebarOpen(true)
                 focusFilterPanel(e.currentTarget)
               }}
-              aria-label="Open filters"
+              label="Open filters"
             >
               {filterState.isLoading ? (
                 <Loader2
@@ -306,17 +281,14 @@ export function AppShell() {
               ) : (
                 <SlidersHorizontal className="size-4" suppressHydrationWarning />
               )}
-            </Button>
+            </MapControlButton>
           </div>
           {/* Filter overlay toggle — mobile only */}
           <div className="md:hidden">
-            <Button
+            <MapControlButton
               ref={filterTriggerRef}
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
               onClick={() => setOverlayOpen(true)}
-              aria-label="Open filters"
+              label="Open filters"
             >
               {filterState.isLoading ? (
                 <Loader2
@@ -327,16 +299,13 @@ export function AppShell() {
               ) : (
                 <SlidersHorizontal className="size-4" suppressHydrationWarning />
               )}
-            </Button>
+            </MapControlButton>
           </div>
         </div>
 
         {/* Bottom-left: tilt + zoom controls */}
         <div className="absolute bottom-14 left-4 z-10 flex flex-col gap-2 md:bottom-6">
-          <Button
-            variant={tilted ? 'default' : 'outline'}
-            size="icon"
-            className={tilted ? '' : 'dark:bg-zinc-900 dark:border-zinc-700'}
+          <MapControlButton
             onClick={() => {
               const map = mapRef.current?.getMap()
               if (!map) return
@@ -344,29 +313,17 @@ export function AppShell() {
               map.easeTo({ pitch: isTilted ? 0 : 45, duration: 1000 })
               setTilted(!isTilted)
             }}
-            aria-label={tilted ? 'Reset to flat view' : 'Tilt map to 3D view'}
-            title={tilted ? 'Reset to flat view' : 'Tilt map to 3D view'}
+            label="Tilt map"
+            pressed={tilted}
           >
             <Box className="size-4" suppressHydrationWarning />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="dark:bg-zinc-900 dark:border-zinc-700"
-            onClick={() => mapRef.current?.getMap()?.zoomIn()}
-            aria-label="Zoom in"
-          >
+          </MapControlButton>
+          <MapControlButton onClick={() => mapRef.current?.getMap()?.zoomIn()} label="Zoom in">
             <Plus className="size-4" suppressHydrationWarning />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="dark:bg-zinc-900 dark:border-zinc-700"
-            onClick={() => mapRef.current?.getMap()?.zoomOut()}
-            aria-label="Zoom out"
-          >
+          </MapControlButton>
+          <MapControlButton onClick={() => mapRef.current?.getMap()?.zoomOut()} label="Zoom out">
             <Minus className="size-4" suppressHydrationWarning />
-          </Button>
+          </MapControlButton>
         </div>
 
         <ErrorBoundary fallback={<SummaryBarErrorFallback />}>
