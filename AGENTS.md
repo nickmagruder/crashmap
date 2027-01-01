@@ -104,7 +104,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 | Filter                                                                 | Component                          | Column                                            |
 | ---------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------- |
 | Date presets (90 Days, YTD, 1 Year, Last Year, 3 Years) + custom range | `Button`s + `Popover` + `Calendar` | `CrashDate`                                       |
-| County / City (state is Washington; no selector)                       | `Select`                           | `StateOrProvinceName` / `CountyName` / `CityName` |
+| County / City (state is Washington; no selector)                       | `NativeSelect`                     | `StateOrProvinceName` / `CountyName` / `CityName` |
 | Mode                                                                   | `ToggleGroup`                      | `Mode`                                            |
 | Injury severity (multi-select)                                         | `Checkbox` + native `<label>`      | `MostSevereInjuryType`                            |
 

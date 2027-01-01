@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.52
+**Version:** 0.7.53
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1251,3 +1251,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2027-01-01 — derailleur Theme and IBM Plex Fonts
 
 - The site now uses derailleur's theme (v0.3.0) in place of the stock neutral one, so colors, corners and type sizes change in both color modes, and IBM Plex Sans and Mono replace Geist (#364). Focus rings are drawn at full strength. Bumped version to 0.7.52.
+
+### 2027-01-01 — Native County and City Selects
+
+- The County and City filters are now the browser's own selects, so a phone opens its own picker (#365). While the lists load, each shows a disabled "Loading…" option in place of the gray placeholder bars. A county or city from a link that isn't in the list now shows by name. Bumped version to 0.7.53.
