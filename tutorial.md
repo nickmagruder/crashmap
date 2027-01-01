@@ -4226,7 +4226,7 @@ Before writing any code, it's worth being precise about **when** auto-zoom shoul
 
 - ✅ State, county, or city filter changes → zoom to fit crashes
 - ❌ Severity, mode, or date changes → do **not** zoom; the user may have panned and their viewport should be respected
-- ❌ All geographic filters cleared back to null → do **not** zoom; no target to zoom to. Clearing only the county or city does zoom, back out to the statewide results, because `state` is still set
+- ❌ All geographic filters cleared back to null → do **not** zoom; no target to zoom to. Clearing only the county or city does zoom, to fit the results for the filters that remain, because `state` is still set
 
 This means we can't simply react to `data` changing. Every filter change causes a refetch and a `data` update, but we only want to zoom for geographic ones.
 
@@ -5566,7 +5566,7 @@ At this point the app has rich filtering but no context for users: what is this 
 
 Three new files:
 
-- `components/info/InfoPanelContent.tsx` — the panel content (static at first; it now reads the data range from `FilterContext`)
+- `components/info/InfoPanelContent.tsx` — the panel content (static at first; it now reads the accessible-colors setting from `FilterContext`; the data range is still hard-coded)
 - `components/info/InfoOverlay.tsx` — mobile full-screen overlay (same pattern as `FilterOverlay`, `md:hidden`)
 - `components/info/InfoSidePanel.tsx` — desktop panel; flex-column sibling that pushes the map
 
@@ -5836,7 +5836,7 @@ if (!feature || feature.geometry.type !== 'Point') {
 
 The result: clicking a crash zooms the map to street level (zoom 15.5) with a 45° pitch, and clicking anywhere else (or the X) smoothly returns to exactly where the user was before.
 
-> **Later change:** the click now zooms halfway from the current zoom toward 15.5 (Step 13: Metered Zoom), and pans and zooms made while the popup is open update the saved view. Closing returns to the view from before the first click, or to wherever the user moved the map since.
+> **Later change:** the click now zooms halfway from the saved view's zoom toward 15.5 (Step 13: Metered Zoom), and pans and zooms made while the popup is open update the saved view. Closing returns to the view from before the first click, or to wherever the user moved the map since.
 
 ---
 
