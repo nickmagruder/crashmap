@@ -6529,6 +6529,8 @@ The result: users can enable the accessible palette from either the map toolbar 
 
 > **Note:** `CrashPopup.tsx` retains its own hardcoded `SEVERITY_COLORS` map and does not yet read `filterState.accessibleColors` — the color dot inside the popup won't switch palettes when accessible mode is active. This is a known gap to address in a future iteration.
 
+> **Later change:** the popup gap is closed (#361). `lib/crashColors.ts` now exports `severityColors(accessible)` and `SEVERITY_OPACITY` instead of the two maps, and the filters, map key and popup all draw one `SeverityDot` component.
+
 ---
 
 ### Step 9: Date Filter Overhaul

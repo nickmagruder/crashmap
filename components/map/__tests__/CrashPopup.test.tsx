@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { CrashPopup, type SelectedCrash } from '@/components/map/CrashPopup'
+import { FilterProvider } from '@/context/FilterContext'
 
 const popupProps = vi.hoisted(() => vi.fn())
 vi.mock('react-map-gl/mapbox', () => ({
@@ -26,7 +27,13 @@ const crash: SelectedCrash = {
   jurisdiction: 'Seattle Police',
 }
 
-const render = () => renderToStaticMarkup(<CrashPopup crash={crash} onClose={() => {}} />)
+// The popup's severity dot follows the accessible colors setting.
+const render = () =>
+  renderToStaticMarkup(
+    <FilterProvider>
+      <CrashPopup crash={crash} onClose={() => {}} />
+    </FilterProvider>
+  )
 
 describe('CrashPopup', () => {
   it('names the crash details, makes them focusable and turns off the focus move Mapbox makes', () => {
