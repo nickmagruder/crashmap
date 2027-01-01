@@ -1,3 +1,4 @@
+import { isValid, parseISO } from 'date-fns'
 import type {
   DateFilter,
   DatePreset,
@@ -27,6 +28,11 @@ const VALID_SEVERITY_BUCKETS = new Set<string>(['Death', 'Major Injury', 'Minor 
 const VALID_MODES = new Set<string>(['Bicyclist', 'Pedestrian'])
 const VALID_PRESETS = new Set<string>(['90d', 'ytd', '1y', 'last-year', '3y'])
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/** True for a real calendar date written as YYYY-MM-DD, so not 2025-02-30. */
+function isCalendarDate(value: string): boolean {
+  return ISO_DATE_RE.test(value) && isValid(parseISO(value))
+}
 
 function isDefaultSeverity(severity: SeverityBucket[], includeNoInjury: boolean): boolean {
   if (includeNoInjury) return false
@@ -138,7 +144,7 @@ export function decodeFilterParams(params: URLSearchParams): UrlFilterState {
   } else if (rawDate !== null && VALID_PRESETS.has(rawDate)) {
     dateFilter = { type: 'preset', preset: rawDate as DatePreset }
   } else if (rawDateFrom !== null && rawDateTo !== null) {
-    if (ISO_DATE_RE.test(rawDateFrom) && ISO_DATE_RE.test(rawDateTo)) {
+    if (isCalendarDate(rawDateFrom) && isCalendarDate(rawDateTo)) {
       dateFilter = { type: 'range', startDate: rawDateFrom, endDate: rawDateTo }
     }
   } else if (rawYear !== null) {

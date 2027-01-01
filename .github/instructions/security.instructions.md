@@ -1,5 +1,5 @@
 ---
-applyTo: 'app/api/**/*.ts,lib/rate-limit.ts,lib/graphql/resolvers.ts,lib/graphql/typeDefs.ts,lib/prisma.ts,next.config.ts,instrumentation.ts,instrumentation-client.ts,sentry.*.config.ts,lib/sentryConfig.ts,render.yaml,.github/workflows/**'
+applyTo: 'app/api/**/*.ts,lib/rate-limit.ts,lib/graphql/resolvers.ts,lib/graphql/typeDefs.ts,lib/graphql/oneNamePerField.ts,lib/prisma.ts,next.config.ts,instrumentation.ts,instrumentation-client.ts,sentry.*.config.ts,lib/sentryConfig.ts,render.yaml,.github/workflows/**'
 ---
 
 # Security-critical code
