@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, render, screen } from '@testing-library/react'
+import { axe } from 'jest-axe'
 import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { Toaster } from '@/components/app-toaster'
@@ -8,7 +9,7 @@ vi.mock('next-themes', () => ({ useTheme: () => ({ theme: 'light' }) }))
 
 describe('Toaster', () => {
   it('shows a toast that stays clickable over an open overlay', async () => {
-    render(<Toaster />)
+    const { container } = render(<Toaster />)
 
     act(() => {
       toast('Saved')
@@ -16,5 +17,6 @@ describe('Toaster', () => {
 
     await screen.findByText('Saved')
     expect(screen.getByRole('list').style.pointerEvents).toBe('auto')
+    expect((await axe(container)).violations).toEqual([])
   })
 })
