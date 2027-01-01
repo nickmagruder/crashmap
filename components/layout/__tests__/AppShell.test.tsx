@@ -85,6 +85,7 @@ afterEach(() => {
 describe.each([
   { opener: 'Open filters', name: 'Filters', close: 'Close filters' },
   { opener: 'Open about', name: 'CrashMap', close: 'Close' },
+  { opener: 'Support this app', name: 'CrashMap', close: 'Close' },
 ])('below 768px, "$opener"', ({ opener, name, close }) => {
   it('opens a dialog that Escape closes, returning focus to the button', async () => {
     await renderAtWidth(false)
