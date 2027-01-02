@@ -48,7 +48,8 @@ const flyTo = vi.fn((target: Partial<View>) => {
   calls.push('flyTo')
   view = { ...view, ...target }
 })
-const jumpTo = vi.fn()
+// Like Mapbox: a jump ends with `moveend`, carrying the data the caller passed in.
+const jumpTo = vi.fn((_target: object, eventData?: object) => moveEnd(eventData))
 const onTiltChange = vi.fn()
 
 const props = () => rendered.props as MapProps
@@ -173,6 +174,18 @@ describe('crossing 768px with a crash open', () => {
       { padding: { top: 0, bottom: 400, left: 0, right: 0 } },
       expect.anything()
     )
+  })
+
+  it('still returns to the view from before, narrowing and widening again', async () => {
+    await openCrash()
+    await resizeTo(false)
+    await resizeTo(true)
+    expect(jumpTo).toHaveBeenLastCalledWith(
+      { padding: { top: 0, bottom: 0, left: 0, right: 0 } },
+      expect.anything()
+    )
+    await closeCrash()
+    expect(view).toMatchObject(start)
   })
 
   it('flies again at the same zoom if the flight was still running', async () => {

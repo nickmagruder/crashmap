@@ -330,6 +330,16 @@ describe.each([
     expect(byLabel('Working crash details')).not.toBeNull()
   })
 
+  it('reports once when the panel throws for another dot', async () => {
+    desktop = toDesktop
+    await renderWithBroken(null)
+    await click(byLabel('Press a crash'))
+    failure.part = 'crash details'
+    await click(byLabel('Press a crash'))
+    expect(fallback()).toBeDefined()
+    expect(Sentry.captureException).toHaveBeenCalledOnce()
+  })
+
   it('closes on Escape', async () => {
     desktop = toDesktop
     await renderWithBroken('crash details')

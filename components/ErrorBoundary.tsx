@@ -21,8 +21,10 @@ export class ErrorBoundary extends Component<Props, State> {
     return { hasError: true }
   }
 
-  componentDidUpdate(previous: Props) {
-    if (this.state.hasError && previous.resetKey !== this.props.resetKey) {
+  componentDidUpdate(previous: Props, previousState: State) {
+    // Only an error from before this update is retried: one thrown by the new value itself would
+    // throw again at once, and be reported twice.
+    if (previousState.hasError && previous.resetKey !== this.props.resetKey) {
       this.setState({ hasError: false })
     }
   }

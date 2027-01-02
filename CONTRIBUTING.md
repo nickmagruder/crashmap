@@ -9,9 +9,6 @@ below, and [`AGENTS.md`](AGENTS.md) holds the agent-facing version.
 
 ## How changes are made
 
-- **Restyle freeze.** Until the derailleur restyle is released, `main` takes only
-  urgent fixes and other changes wait: see "Restyle freeze" in
-  [`AGENTS.md`](AGENTS.md).
 - **Trunk-based.** `main` is always releasable and every merge deploys to
   production. Work happens on short-lived branches named for their issue
   (`feat/166-stacked-crashes`, `fix/`, `chore/`, `docs/`), merged by squash PR.
