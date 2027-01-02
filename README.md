@@ -1314,5 +1314,6 @@ Bumped version to 0.7.64.
 - About is one panel at every width, using derailleur's `detail-panel`: beside the map on wide screens, a sheet from the bottom on narrow ones, titled "About CrashMap" or "Support CrashMap" (#375)
 - Escape closes it beside the map too, and widening the window keeps an open sheet open as the side panel
 - "Support this App" and "Back to Info" are at least 44px
+- The branch coverage threshold goes up to 82%
 
 Bumped version to 0.7.65.
