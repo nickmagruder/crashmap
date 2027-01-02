@@ -17,6 +17,6 @@ describe('FilterControls', () => {
       }
     )
 
-    expect(names).toEqual(['Mode', 'Date', 'Severity', 'Location', 'Map Controls'])
+    expect(names).toEqual(['Mode', 'Date', 'Severity', 'Location', 'Map options'])
   })
 })

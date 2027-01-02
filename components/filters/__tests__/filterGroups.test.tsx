@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { DateFilter } from '@/components/filters/DateFilter'
 import { GeographicFilter } from '@/components/filters/GeographicFilter'
+import { MapOptions } from '@/components/filters/MapOptions'
 import { ModeToggle } from '@/components/filters/ModeToggle'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
 import { FilterProvider } from '@/context/FilterContext'
@@ -63,8 +64,9 @@ describe('filter group names', () => {
     expect(legendsOf(render(<SeverityFilter />))).toEqual(['Severity'])
   })
 
-  it('names the location and map control groups', () => {
-    expect(namesOf(render(<GeographicFilter />), 'group')).toEqual(['Location', 'Map Controls'])
+  it('names the location and map option groups', () => {
+    expect(namesOf(render(<GeographicFilter />), 'group')).toEqual(['Location'])
+    expect(legendsOf(render(<MapOptions />))).toEqual(['Map options'])
   })
 
   it('names the location group while the counties and cities load', () => {

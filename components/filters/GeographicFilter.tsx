@@ -4,8 +4,6 @@ import { useId } from 'react'
 import { useQuery } from '@apollo/client/react'
 import { Loader2 } from 'lucide-react'
 import { Field } from '@/components/ui/field'
-import { Switch } from '@/components/ui/switch'
-import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useFilterContext } from '@/context/FilterContext'
 import {
@@ -70,7 +68,6 @@ function LocationSelect({
 export function GeographicFilter() {
   const { filterState, dispatch } = useFilterContext()
   const locationLabelId = useId()
-  const controlsLabelId = useId()
 
   // Always load all counties for Washington (no state selector in UI).
   const { data: countiesData, loading: countiesLoading } = useQuery<GetCountiesQuery>(
@@ -87,9 +84,6 @@ export function GeographicFilter() {
   const cities = citiesData?.filterOptions?.cities ?? []
 
   const isDisabled = filterState.updateWithMovement
-  // Map Controls wait until at least one of the two lists has arrived or failed.
-  const isFirstLoad = countiesLoading && citiesLoading && !countiesData && !citiesData
-
   function handleCountyChange(value: string | null) {
     dispatch({ type: 'SET_COUNTY', payload: value })
   }
@@ -98,103 +92,44 @@ export function GeographicFilter() {
     dispatch({ type: 'SET_CITY', payload: value })
   }
 
-  function handleMovementToggle(checked: boolean) {
-    dispatch({ type: 'SET_UPDATE_WITH_MOVEMENT', payload: checked })
-  }
-
-  function handleSatelliteToggle(checked: boolean) {
-    dispatch({ type: 'SET_SATELLITE', payload: checked })
-  }
-
-  function handleAccessibleColorsToggle(checked: boolean) {
-    dispatch({ type: 'SET_ACCESSIBLE_COLORS', payload: checked })
-  }
-
   return (
-    <div className="space-y-4">
-      {/* Location selectors */}
-      <div
-        className="space-y-2"
-        role="group"
-        aria-labelledby={locationLabelId}
-        aria-busy={countiesLoading || citiesLoading}
-      >
-        <div className="flex items-center gap-1.5">
-          <p id={locationLabelId} className="text-sm font-medium">
-            Location
-          </p>
-          {(countiesLoading || citiesLoading) && (
-            <Loader2
-              className="size-3 motion-safe:animate-spin text-muted-foreground"
-              aria-hidden="true"
-              suppressHydrationWarning
-            />
-          )}
-        </div>
-
-        <LocationSelect
-          label="County"
-          allLabel="All counties"
-          value={filterState.county}
-          options={counties}
-          loading={countiesLoading && !countiesData}
-          disabled={isDisabled}
-          onChange={handleCountyChange}
-        />
-        <LocationSelect
-          label="City"
-          allLabel="All cities"
-          value={filterState.city}
-          options={cities}
-          loading={citiesLoading && !citiesData}
-          disabled={isDisabled}
-          onChange={handleCityChange}
-        />
+    <div
+      className="space-y-2"
+      role="group"
+      aria-labelledby={locationLabelId}
+      aria-busy={countiesLoading || citiesLoading}
+    >
+      <div className="flex items-center gap-1.5">
+        <p id={locationLabelId} className="text-sm font-medium">
+          Location
+        </p>
+        {(countiesLoading || citiesLoading) && (
+          <Loader2
+            className="size-3 motion-safe:animate-spin text-muted-foreground"
+            aria-hidden="true"
+            suppressHydrationWarning
+          />
+        )}
       </div>
 
-      {/* Map Controls */}
-      {!isFirstLoad && (
-        <div className="space-y-2" role="group" aria-labelledby={controlsLabelId}>
-          <p id={controlsLabelId} className="text-sm font-medium">
-            Map Controls
-          </p>
-          <div className="flex items-center gap-2">
-            <Switch
-              id="update-with-movement"
-              checked={filterState.updateWithMovement}
-              onCheckedChange={handleMovementToggle}
-            />
-            <Label htmlFor="update-with-movement" className="text-sm cursor-pointer">
-              Update search as map moves
-            </Label>
-          </div>
-          {filterState.updateWithMovement && (
-            <p className="text-xs text-muted-foreground">
-              Showing crashes within the current viewport. Pan or zoom to update results.
-            </p>
-          )}
-          <div className="flex items-center gap-2">
-            <Switch
-              id="satellite-view"
-              checked={filterState.satellite}
-              onCheckedChange={handleSatelliteToggle}
-            />
-            <Label htmlFor="satellite-view" className="text-sm cursor-pointer">
-              Satellite view
-            </Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <Switch
-              id="accessible-colors"
-              checked={filterState.accessibleColors}
-              onCheckedChange={handleAccessibleColorsToggle}
-            />
-            <Label htmlFor="accessible-colors" className="text-sm cursor-pointer">
-              Accessible colors
-            </Label>
-          </div>
-        </div>
-      )}
+      <LocationSelect
+        label="County"
+        allLabel="All counties"
+        value={filterState.county}
+        options={counties}
+        loading={countiesLoading && !countiesData}
+        disabled={isDisabled}
+        onChange={handleCountyChange}
+      />
+      <LocationSelect
+        label="City"
+        allLabel="All cities"
+        value={filterState.city}
+        options={cities}
+        loading={citiesLoading && !citiesData}
+        disabled={isDisabled}
+        onChange={handleCityChange}
+      />
     </div>
   )
 }
