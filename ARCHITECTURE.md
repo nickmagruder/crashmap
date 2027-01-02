@@ -682,14 +682,14 @@ The web service runs on a **paid instance type**, with the **Basic PostgreSQL pl
 
 ### Deployment pipeline
 
-Every push, on any branch, runs the `check` job: lint, knip, change guards, version check, format check, typecheck, tests with coverage thresholds, codegen drift and build. The change guards and version check compare with `GUARDS_BASE`: `staging` on `restyle/*` branches and on `staging` itself, otherwise `main`. A push to either of those two long-lived branches only warns from the guards and skips the version check. A push to `main` runs `check` again, then:
+Every push, on any branch, runs the `check` job: lint, knip, change guards, version check, format check, typecheck, tests with coverage thresholds, codegen drift and build. The change guards and version check compare with `GUARDS_BASE`: `staging` on `restyle/*` branches and on `staging` itself, otherwise `main`. A push to `main` or `staging` only warns from the guards and skips the version check. A push to `main` runs `check` again, then:
 
 1. `deploy` calls Render's deploy hook.
 2. `wait-for-deploy` polls `/api/health` until it reports the pushed commit or a newer one.
 3. `lighthouse` audits the live site.
 4. `smoke` runs the Playwright tests in `smoke/` against it, even if Lighthouse failed.
 
-`render.yaml` also defines a staging service for the `staging` branch (the restyle branch, see "Restyle freeze" in `AGENTS.md`), which Render deploys by itself on every push. A push to `staging` runs `check`, then:
+`render.yaml` also defines a staging service for a `staging` branch, which doesn't currently exist. If one is pushed, Render deploys it while the service is on, and CI runs `check`, then:
 
 1. `wait-for-staging` polls `https://crashmap-staging.onrender.com/api/health` as `wait-for-deploy` does.
 2. `smoke-staging` runs the smoke tests with `SMOKE_URL` set to staging, where they require the `noindex` tag that production must not have.
