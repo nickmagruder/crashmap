@@ -23,7 +23,7 @@ Working rules → Smoke testing.
   clipboard. That happens only if the copy succeeds (otherwise an error toast
   shows) and lasts 2 seconds.
 - The theme toggle is at the top right of the map. "Accessible colors" is a
-  switch under Map Controls in the filter panel, and an eye button beside the
+  switch under Map options in the filter panel, and an eye button beside the
   theme toggle. Set both back afterwards.
 - URL round-trip: reload a filtered URL and confirm the filters and count
   return.
