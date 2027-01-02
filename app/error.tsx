@@ -13,7 +13,7 @@ export default function Error({ error, reset }: { error: Error; reset: () => voi
     <div className="flex h-dvh w-full items-center justify-center bg-background">
       <div className="space-y-3 text-center">
         <p className="text-sm text-muted-foreground">Something went wrong.</p>
-        <Button variant="outline" size="sm" onClick={reset}>
+        <Button variant="ghost" onClick={reset}>
           Try again
         </Button>
       </div>

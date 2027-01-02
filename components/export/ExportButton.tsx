@@ -55,13 +55,7 @@ export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
 
   if (variant === 'full') {
     return (
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={handleExport}
-        disabled={disabled}
-        className="w-full gap-2"
-      >
+      <Button variant="ghost" onClick={handleExport} disabled={disabled} className="w-full">
         {loading ? (
           <Loader2 className="size-4 motion-safe:animate-spin" suppressHydrationWarning />
         ) : (
@@ -75,7 +69,7 @@ export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
   return (
     <Button
       variant="ghost"
-      size="icon"
+      className="size-11 p-0"
       onClick={handleExport}
       disabled={disabled}
       aria-label="Export CSV"

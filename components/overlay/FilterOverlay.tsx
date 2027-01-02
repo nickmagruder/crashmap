@@ -36,7 +36,7 @@ export function FilterOverlay({ onClose }: FilterOverlayProps) {
               `${filterState.totalCount.toLocaleString()} crashes`}
           </p>
         </div>
-        <Button variant="ghost" size="icon" onClick={close} aria-label="Close filters">
+        <Button variant="ghost" className="size-11 p-0" onClick={close} aria-label="Close filters">
           <X className="size-4" suppressHydrationWarning />
         </Button>
       </div>
