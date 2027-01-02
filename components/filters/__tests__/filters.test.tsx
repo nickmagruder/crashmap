@@ -12,6 +12,7 @@ import { ModeFilter } from '@/components/filters/ModeFilter'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
 import { FilterProvider } from '@/context/FilterContext'
 import { makeApolloCache } from '@/lib/apollo-cache'
+import { decodeFilterParams } from '@/lib/filterUrlState'
 
 const checkbox = (name: string) => screen.getByRole('checkbox', { name })
 
@@ -197,9 +198,13 @@ describe('mode select', () => {
     expect(state().mode).toBe(mode)
   })
 
-  // A shared link sets the mode through the same action.
-  it('shows the mode already set', () => {
-    renderWithFilters(<ModeFilter />, [{ type: 'SET_MODE', payload: 'Pedestrian' }])
+  it('shows the mode from a shared link', () => {
+    renderWithFilters(<ModeFilter />, [
+      {
+        type: 'INIT_FROM_URL',
+        payload: decodeFilterParams(new URLSearchParams('mode=Pedestrian')),
+      },
+    ])
 
     expect(select().selectedOptions[0].text).toBe('Pedestrian')
   })
