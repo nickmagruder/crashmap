@@ -221,6 +221,8 @@ export function AppShell() {
         <div
           ref={mapRegionRef}
           id="map-region"
+          role="region"
+          aria-label="Crash map"
           className="relative min-h-0 flex-1 outline-none"
           tabIndex={-1}
         >

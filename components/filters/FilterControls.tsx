@@ -8,7 +8,7 @@ import { GeographicFilter } from '@/components/filters/GeographicFilter'
 import { MapOptions } from '@/components/filters/MapOptions'
 
 // A filter's width in the bar. The sheet gets no wrapper, so its spacing reaches the filter itself.
-function Field({
+function BarItem({
   inBar,
   className,
   children,
@@ -25,18 +25,18 @@ function Field({
 export function FilterControls({ inBar = false }: { inBar?: boolean }) {
   return (
     <>
-      <Field inBar={inBar} className="w-28">
+      <BarItem inBar={inBar} className="w-28">
         <ModeFilter />
-      </Field>
-      <Field inBar={inBar} className="w-44">
+      </BarItem>
+      <BarItem inBar={inBar} className="w-44">
         <DateFilter />
-      </Field>
-      <Field inBar={inBar} className="w-48">
+      </BarItem>
+      <BarItem inBar={inBar} className="w-48">
         <SeverityFilter />
-      </Field>
-      <Field inBar={inBar} className="w-40">
+      </BarItem>
+      <BarItem inBar={inBar} className="w-40">
         <GeographicFilter />
-      </Field>
+      </BarItem>
       <MapOptions inline={inBar} />
     </>
   )

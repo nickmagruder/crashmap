@@ -97,7 +97,7 @@ async function renderWithBroken(part: Part | null) {
       </FilterProvider>
     )
   )
-  // The panels and the export button load on demand.
+  // The panels load on demand.
   await act(() => vi.dynamicImportSettled())
 }
 

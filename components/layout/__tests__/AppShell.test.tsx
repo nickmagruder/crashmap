@@ -159,6 +159,17 @@ describe.each([
 const severity = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Death' })
 
 describe('the filter sheet', () => {
+  it('leaves one crash count announced while it is closed', async () => {
+    const counts = () =>
+      screen.getAllByRole('status').filter((el) => el.textContent === '1,234 crashes')
+    await renderAtWidth(false)
+    expect(counts()).toHaveLength(1)
+
+    await click('Open filters')
+    await pressEscape()
+    expect(counts()).toHaveLength(1)
+  })
+
   it('announces the crash count, once, while it is open', async () => {
     await renderAtWidth(false)
     await click('Open filters')
@@ -233,7 +244,7 @@ describe('crossing 768px with the filters', () => {
     },
     {
       how: 'a press on something that takes no focus',
-      // The bar's control lost focus without a blur, then the press landed outside it.
+      // The bar's control was blurred, then the press landed outside it.
       leave: async () => {
         await act(async () => severity().blur())
         await userEvent.click(document.body)

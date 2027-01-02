@@ -22,7 +22,8 @@ export function FiltersBar() {
           role="status"
           aria-live="polite"
           aria-atomic="true"
-          className="text-sm text-muted-foreground"
+          // A fixed least width, so a changing count can't rewrap the bar and resize the map.
+          className="min-w-[16ch] text-right text-sm text-muted-foreground tabular-nums"
         >
           {filterState.totalCount !== null && `${filterState.totalCount.toLocaleString()} crashes`}
         </p>
