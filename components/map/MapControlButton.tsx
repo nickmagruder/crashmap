@@ -23,7 +23,13 @@ export function MapControlButton({
     <Button
       ref={ref}
       variant={pressed ? 'primary' : 'ghost'}
-      className={cn('size-11 p-0', !pressed && MAP_CONTROL_SURFACE)}
+      // Forced colors drop the fill that marks a pressed button, so use the system's selection pair.
+      className={cn(
+        'size-11 p-0',
+        pressed
+          ? 'forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:hover:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none forced-colors:focus-visible:outline-[CanvasText]'
+          : MAP_CONTROL_SURFACE
+      )}
       onClick={onClick}
       aria-label={label}
       aria-pressed={pressed}

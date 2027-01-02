@@ -1,20 +1,25 @@
 // @vitest-environment jsdom
 // Focus and repeat clicks need a DOM and the real button.
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ExportButton } from '@/components/export/ExportButton'
 import { initialState } from '@/context/FilterContext'
 
-const mocks = vi.hoisted(() => ({ fetchCrashes: vi.fn() }))
+const mocks = vi.hoisted(() => ({ fetchCrashes: vi.fn(), severity: undefined as [] | undefined }))
 
 vi.mock('@/context/FilterContext', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/context/FilterContext')>()
   return {
     ...original,
     useFilterContext: () => ({
-      filterState: { ...original.initialState, dateFilter: { type: 'year', year: 2025 } },
+      filterState: {
+        ...original.initialState,
+        dateFilter: { type: 'year', year: 2025 },
+        // Every severity unchecked: the map loads nothing, so there's nothing to export
+        ...(mocks.severity && { severity: mocks.severity, includeNoInjury: false }),
+      },
     }),
   }
 })
@@ -30,6 +35,8 @@ vi.mock('@apollo/client/react', () => ({
     return [fetchCrashes, { loading }]
   },
 }))
+
+afterEach(cleanup)
 
 describe('ExportButton while exporting', () => {
   it.each(['icon', 'full'] as const)(
@@ -52,4 +59,16 @@ describe('ExportButton while exporting', () => {
       expect(mocks.fetchCrashes).toHaveBeenCalledOnce()
     }
   )
+  it('stays focusable when the filters stop matching anything mid-export', async () => {
+    const { rerender } = render(<ExportButton />)
+    const button = screen.getByRole('button', { name: 'Export CSV' })
+    await userEvent.click(button)
+
+    mocks.severity = []
+    rerender(<ExportButton />)
+
+    expect(button.hasAttribute('disabled')).toBe(false)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    mocks.severity = undefined
+  })
 })

@@ -176,10 +176,15 @@ describe('AppShell when a part throws', () => {
 
 describe('map fallback', () => {
   it('is an alert with a button that reloads the page', async () => {
+    const reload = vi.fn()
+    vi.stubGlobal('location', { ...window.location, reload })
     await renderWithBroken('map')
     const alert = document.querySelector('[role="alert"]')
     expect(alert?.textContent).toContain('Map failed to load.')
-    expect(alert?.querySelector('button')?.textContent).toBe('Refresh')
+    const button = alert?.querySelector('button')
+    expect(button?.textContent).toBe('Refresh')
+    await click(button)
+    expect(reload).toHaveBeenCalledOnce()
   })
 })
 
