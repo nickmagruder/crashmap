@@ -10,15 +10,20 @@ import { SENTRY_ENVIRONMENT } from '@/lib/sentryConfig'
 import { robotsFor, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from '@/lib/siteMetadata'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import './globals.css'
-import { cn } from '@/lib/utils'
 
-const ibmPlexSans = IBM_Plex_Sans({
+const plexSans = IBM_Plex_Sans({
+  variable: '--font-sans',
   subsets: ['latin'],
   weight: ['400', '500', '600'],
-  variable: '--font-sans',
 })
 
-const ibmPlexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400'], variable: '--font-mono' })
+const plexMono = IBM_Plex_Mono({
+  variable: '--font-mono',
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  // Only the summary bar's filter tags use mono, so don't preload it ahead of the body text.
+  preload: false,
+})
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -48,7 +53,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn('font-sans', ibmPlexSans.variable, ibmPlexMono.variable)}
+      className={`${plexSans.variable} ${plexMono.variable}`}
     >
       <body className="antialiased">
         <ThemeProvider
