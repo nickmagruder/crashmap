@@ -26,7 +26,9 @@ export function SeverityDot({ bucket }: { bucket: SeverityBucket }) {
   return (
     <span
       data-severity={bucket}
-      className="shrink-0 rounded-full"
+      // Forced colors would blank the fill that tells the levels apart, so keep it, with an outline
+      // in the system's text color.
+      className="shrink-0 rounded-full forced-colors:border-[CanvasText]! forced-colors:forced-color-adjust-none"
       style={{
         width: SIZE[bucket],
         height: SIZE[bucket],
