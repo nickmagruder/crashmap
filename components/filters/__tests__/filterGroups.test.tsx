@@ -45,6 +45,14 @@ function namesOf(html: string, role: string): (string | undefined)[] {
   })
 }
 
+/** The legend of each `fieldset`. */
+function legendsOf(html: string): (string | undefined)[] {
+  return Array.from(
+    html.matchAll(/<fieldset[^>]*><legend[^>]*>([^<]*)<\/legend>/g),
+    (match) => match[1]
+  )
+}
+
 describe('filter group names', () => {
   it('names the mode choices', () => {
     expect(namesOf(render(<ModeToggle />), 'radiogroup')).toEqual(['Mode'])
@@ -52,7 +60,7 @@ describe('filter group names', () => {
 
   it('names the date and severity groups', () => {
     expect(namesOf(render(<DateFilter />), 'group')).toEqual(['Date'])
-    expect(namesOf(render(<SeverityFilter />), 'group')).toEqual(['Severity'])
+    expect(legendsOf(render(<SeverityFilter />))).toEqual(['Severity'])
   })
 
   it('names the location and map control groups', () => {
