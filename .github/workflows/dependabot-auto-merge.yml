@@ -19,6 +19,11 @@ name: dependabot-auto-merge
 permissions:
   contents: read
 
+# One run at a time per PR, so an older run can't turn auto-merge back on after
+# a newer one turned it off.
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+
 jobs:
   auto-merge:
     runs-on: ubuntu-latest
@@ -34,7 +39,9 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+          # Assigned first: a failed lookup then fails the step.
+          enabled=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$enabled" = "true" ]; then
             gh pr merge --disable-auto "$PR_URL"
           fi
 
@@ -50,22 +57,29 @@ jobs:
         with:
           fail-on-severity: high
 
-      - name: Enable auto-merge for devDependency patches
+      - name: Enable auto-merge for tooling patches
         env:
           DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMITS: ${{ github.event.pull_request.commits }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          # The metadata describes the first commit only.
+          if [ "$COMMITS" != "1" ]; then
+            echo "More than one commit; leaving it for review."
+            exit 0
+          fi
           eligible=$(node -e '
             const deps = JSON.parse(process.env.DEPS || "[]");
-            const tooling = /^(@testing-library\/|@types\/|@vitest\/|@playwright\/|eslint|typescript-eslint$|vitest$|jsdom$|jest-axe$|prettier$|husky$|lint-staged$|knip$)/;
+            const tooling = /^(@testing-library\/|@types\/|@vitest\/|@playwright\/|eslint|typescript-eslint$|vitest$|jsdom$|jest-axe$|prettier$|lint-staged$|knip$)/;
             const ok = deps.length > 0 && deps.every(
               (d) => d.updateType === "version-update:semver-patch" && d.dependencyType === "direct:development"
                 && tooling.test(d.dependencyName));
             process.stdout.write(ok ? "yes" : "no");
           ')
           if [ "$eligible" = "yes" ]; then
-            gh pr merge --auto --squash "$PR_URL"
+            gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
           else
             echo "Not a tooling-only patch update; leaving it for review."
           fi
