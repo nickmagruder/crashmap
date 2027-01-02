@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.68
+**Version:** 0.7.69
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1336,9 +1336,17 @@ Bumped version to 0.7.66.
 
 Bumped version to 0.7.67.
 
+### 2027-01-02 — Phone filters in a sheet
+
+- Below 768px the filters open in a sheet from the bottom, using derailleur's `detail-panel`, in place of the full-screen overlay (#376)
+- Narrowing the window with focus in the filter side panel moves focus to "Open filters"
+- If the sheet fails to load, its error message shows and can be closed
+
+Bumped version to 0.7.68.
+
 ### 2027-01-02 — Color Mode Toggle
 
 - The map's light/dark button is now derailleur's `color-mode-toggle`: it cycles system, light and dark, so you can go back to following your system (#373)
 - After a click it shows the chosen mode for two seconds
 
-Bumped version to 0.7.68.
+Bumped version to 0.7.69.

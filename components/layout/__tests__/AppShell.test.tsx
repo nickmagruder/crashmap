@@ -1,21 +1,26 @@
 // @vitest-environment jsdom
 // The page layout at both widths: which panels and overlays open, and where focus goes. The panels
 // and overlays are the real ones; only the map is replaced, since jsdom can't draw it.
-import { act } from 'react'
-import { screen } from '@testing-library/react'
+import { act, useEffect } from 'react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithFilters } from '@/components/__tests__/render'
+import { useFilterContext } from '@/context/FilterContext'
+import { Toaster } from '@/components/app-toaster'
 import { AppShell } from '@/components/layout/AppShell'
 
 const map = vi.hoisted(() => ({
   onTiltChange: undefined as ((tilted: boolean) => void) | undefined,
 }))
 vi.mock('@/components/map/MapContainer', () => ({
+  // The real map sets the crash count once its data loads. The button stands in for its controls.
   MapContainer: ({ onTiltChange }: { onTiltChange: (tilted: boolean) => void }) => {
+    const { dispatch } = useFilterContext()
+    useEffect(() => dispatch({ type: 'SET_TOTAL_COUNT', payload: 1234 }), [dispatch])
     map.onTiltChange = onTiltChange
-    return <p>Map</p>
+    return <button>Map control</button>
   },
 }))
 
@@ -70,6 +75,8 @@ async function renderAtWidth(toDesktop: boolean) {
 beforeAll(() => {
   // The info panel scrolls to the top when it switches views, and jsdom has no scrollTo.
   Element.prototype.scrollTo = () => {}
+  // Sonner captures the pointer on a toast, and jsdom can't.
+  Element.prototype.setPointerCapture = () => {}
 })
 
 beforeEach(() => {
@@ -108,7 +115,7 @@ function watchForDialogs() {
 }
 
 describe.each([
-  { opener: 'Open filters', name: 'Filters', close: 'Close filters' },
+  { opener: 'Open filters', name: 'Filters', close: 'Close' },
   { opener: 'Open about', name: ABOUT, close: 'Close' },
   { opener: 'Support this app', name: SUPPORT, close: 'Close' },
 ])('below 768px, "$opener"', ({ opener, name, close }) => {
@@ -146,6 +153,110 @@ describe.each([
       await userEvent.tab()
       expect(dialog(name).contains(document.activeElement)).toBe(true)
     }
+  })
+})
+
+const severity = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Death' })
+
+describe('the filter sheet', () => {
+  it('announces the crash count, once, while it is open', async () => {
+    await renderAtWidth(false)
+    await click('Open filters')
+
+    const status = within(dialog('Filters'))
+      .getAllByRole('status')
+      .filter((el) => el.textContent === '1,234 crashes')
+    expect(status).toHaveLength(1)
+  })
+
+  it('stays open when the toast is touched, and closes on a press on the overlay', async () => {
+    setWidth(false)
+    renderWithFilters(
+      <>
+        <AppShell />
+        <Toaster />
+      </>
+    )
+    await settle()
+    await click('Open filters')
+    for (const name of ['Death', 'Major Injury', 'Minor Injury']) {
+      await userEvent.click(within(dialog('Filters')).getByRole('checkbox', { name }))
+    }
+    await settle()
+
+    await userEvent.click(screen.getByText(/No severities selected/))
+    await settle()
+    expect(dialog('Filters')).toBeTruthy()
+
+    await userEvent.click(document.querySelector('[data-slot="detail-panel-overlay"]')!)
+    await settle()
+    expect(dialogs()).toEqual([])
+  })
+})
+
+describe('crossing 768px with the filters', () => {
+  it('keeps every filter value both ways', async () => {
+    await renderAtWidth(false)
+    await click('Open filters')
+    await userEvent.click(severity())
+    const checked = severity().checked
+    expect(checked).toBe(false)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Mode' }), 'Bicyclist')
+    const expectKept = () => {
+      expect(severity().checked).toBe(checked)
+      expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Mode' }).value).toBe(
+        screen.getByRole<HTMLOptionElement>('option', { name: 'Bicyclist' }).value
+      )
+    }
+
+    await resize(true)
+    expectKept()
+
+    await resize(false)
+    await click('Open filters')
+    expectKept()
+  })
+
+  it('moves focus from the side panel to "Open filters" on narrowing', async () => {
+    await renderAtWidth(true)
+    await act(async () => severity().focus())
+
+    await resize(false)
+
+    expect(document.activeElement).toBe(button('Open filters'))
+  })
+
+  it.each([
+    {
+      how: 'a press on the map',
+      leave: () => userEvent.click(document.getElementById('map-region')!),
+    },
+    {
+      how: 'a press on something that takes no focus',
+      // The panel's control lost focus without a blur, then the press landed outside it.
+      leave: async () => {
+        await act(async () => severity().blur())
+        await userEvent.click(document.body)
+      },
+    },
+    { how: 'moving to a map button', leave: async () => button('Map control').focus() },
+    {
+      how: 'moving to a map button that then loses focus',
+      leave: async () => {
+        button('Map control').focus()
+        button('Map control').blur()
+      },
+    },
+  ])('leaves focus alone on narrowing after $how', async ({ leave }) => {
+    await renderAtWidth(true)
+    await act(async () => severity().focus())
+    await act(async () => {
+      await leave()
+    })
+
+    await resize(false)
+
+    expect(document.activeElement).not.toBe(button('Open filters'))
   })
 })
 

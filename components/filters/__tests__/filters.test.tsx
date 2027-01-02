@@ -5,14 +5,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { useEffect, type ReactElement } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { renderWithFilters } from '@/components/__tests__/render'
 import { DateFilter } from '@/components/filters/DateFilter'
 import { GeographicFilter } from '@/components/filters/GeographicFilter'
+import { FilterSheet } from '@/components/filters/FilterSheet'
 import { MapOptions } from '@/components/filters/MapOptions'
 import { ModeFilter } from '@/components/filters/ModeFilter'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
-import { FilterOverlay } from '@/components/overlay/FilterOverlay'
 import {
   FilterProvider,
   useFilterContext,
@@ -450,14 +450,23 @@ describe('date inputs', () => {
     expect(startDate().value).toBe('2025-07-28')
   })
 
-  it('applies a finished pair when the phone overlay closes', () => {
+  it('applies a finished pair when the phone sheet closes', () => {
+    // jsdom has no matchMedia; no match means a phone.
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
     const onClose = vi.fn()
-    const { changes } = renderDates([BOUNDS, RANGE], <FilterOverlay onClose={onClose} />)
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const { changes } = renderDates([BOUNDS, RANGE], <FilterSheet open onClose={onClose} />)
     endDate().focus()
     enter(endDate(), '2025-03-01')
 
     // Unlike userEvent, this leaves focus where it is, as a tap does in some browsers.
-    fireEvent.click(screen.getByRole('button', { name: 'Close filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(onClose).toHaveBeenCalledOnce()
     expect(changes()).toEqual([{ type: 'range', startDate: '2025-01-01', endDate: '2025-03-01' }])
