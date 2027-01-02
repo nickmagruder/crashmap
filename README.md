@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.66
+**Version:** 0.7.67
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -272,6 +272,8 @@ Start command:
 ```bash
 node .next/standalone/server.js
 ```
+
+Set `HOSTNAME=0.0.0.0` in the service's environment. `render.yaml` declares it; add it by hand to a service created in the dashboard.
 
 The health check endpoint (`GET /api/health`) returns `{"status":"ok","commit":"<deployed SHA>"}` (`commit` is `null` outside Render), is never cached, and is used by Render's Health & Alerts monitoring and by CI to tell when a deploy is live.
 
@@ -1327,3 +1329,9 @@ Bumped version to 0.7.66.
 ### 2027-01-02 — Satellite opacity note corrected
 
 - The 2026-02-23 "Satellite Map" entry said dot opacity goes down on satellite view. It goes up, by 0.15 today (#399)
+
+### 2027-01-02 — Render listens on every interface
+
+- `render.yaml` sets `HOSTNAME=0.0.0.0` for both services, so a recreated one does not answer 502 as staging did (#397)
+
+Bumped version to 0.7.67.

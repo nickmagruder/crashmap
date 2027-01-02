@@ -6009,7 +6009,7 @@ git checkout -b staging main
 git push origin staging
 ```
 
-In the Render dashboard, create the `crashmap-staging` web service manually (there's no Blueprint sync UI in all plan tiers): connect the same GitHub repo, set branch to `staging`, use the same build/start commands, set `autoDeploy` to on. Then set the three env vars (`DATABASE_URL`, `NEXT_PUBLIC_MAPBOX_TOKEN`, `NEXT_PUBLIC_APP_URL`).
+In the Render dashboard, create the `crashmap-staging` web service manually (there's no Blueprint sync UI in all plan tiers): connect the same GitHub repo, set branch to `staging`, use the same build/start commands, set `autoDeploy` to on. Then set the three env vars (`DATABASE_URL`, `NEXT_PUBLIC_MAPBOX_TOKEN`, `NEXT_PUBLIC_APP_URL`). Also set `HOSTNAME=0.0.0.0`, or the standalone server may not be reachable and Render answers 502.
 
 #### Wiring the Deploy Hook to GitHub Actions
 
