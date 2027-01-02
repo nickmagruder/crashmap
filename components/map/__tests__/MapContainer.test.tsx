@@ -6,7 +6,7 @@ import { MapContainer } from '@/components/map/MapContainer'
 type MapProps = {
   ref: (map: unknown) => void
   onClick: (event: { features: unknown[] }) => void
-  onMoveEnd: (event: { originalEvent?: { type: string } }) => void
+  onMoveEnd: (event: { originalEvent?: { type: string }; viewState: { pitch: number } }) => void
   children: ReactNode
   mapStyle: string
 }
@@ -38,11 +38,14 @@ const crash = {
 
 let view: View
 let containerResized: () => void
+const onTiltChange = vi.fn()
 
 const props = () => rendered.props as MapProps
 
 // Like Mapbox with a still map: a resize ends with `moveend`, carrying the data the caller passed in.
-const resize = (eventData = {}) => props().onMoveEnd(eventData)
+const moveEnd = (eventData = {}) =>
+  props().onMoveEnd({ ...eventData, viewState: { pitch: view.pitch } })
+const resize = moveEnd
 const flyTo = (target: Partial<View>) => {
   view = { ...view, ...target }
 }
@@ -73,9 +76,10 @@ beforeEach(() => {
   )
 
   view = start
+  onTiltChange.mockClear()
   appearance.resolvedTheme = 'light'
   appearance.satellite = false
-  renderToStaticMarkup(<MapContainer />)
+  renderToStaticMarkup(<MapContainer onTiltChange={onTiltChange} />)
   const map = {
     getCenter: () => ({ lng: view.center[0], lat: view.center[1] }),
     getZoom: () => view.zoom,
@@ -122,11 +126,34 @@ describe('closing a crash', () => {
   ])('stays where the map was moved %s, even after a resize', (_, event) => {
     openCrash()
     view = panned
-    props().onMoveEnd(event)
+    moveEnd(event)
     containerResized()
     vi.runAllTimers()
     closeCrash()
     expect(view).toMatchObject(panned)
+  })
+})
+
+describe('reporting the tilt', () => {
+  it.each([
+    [45, true],
+    [0, false],
+  ])('after a move that ends at pitch %s is %s', (pitch, tilted) => {
+    view = { ...start, pitch }
+    moveEnd()
+    expect(onTiltChange).toHaveBeenLastCalledWith(tilted)
+  })
+
+  it('includes the flights to a crash and back', () => {
+    // The flight has only just started, so its `moveend` is one `handleMoveEnd` ignores.
+    props().onClick({ features: [crash] })
+    moveEnd()
+    expect(onTiltChange).toHaveBeenLastCalledWith(true)
+    vi.runAllTimers()
+
+    props().onClick({ features: [] })
+    moveEnd()
+    expect(onTiltChange).toHaveBeenLastCalledWith(false)
   })
 })
 
