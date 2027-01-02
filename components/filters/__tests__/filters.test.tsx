@@ -3,6 +3,7 @@ import { ApolloClient, ApolloLink, Observable } from '@apollo/client'
 import { ApolloProvider } from '@apollo/client/react'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { format } from 'date-fns'
 import { axe } from 'jest-axe'
 import { describe, expect, it } from 'vitest'
 import { renderWithFilters } from '@/components/__tests__/render'
@@ -223,6 +224,19 @@ describe('date select', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('sets the range picked in the calendar after Custom', async () => {
+    const { state } = renderWithFilters(<DateFilter />, [{ type: 'CLEAR_DATE' }])
+    await userEvent.selectOptions(select(), 'Custom')
+    await userEvent.click(screen.getByRole('button', { name: 'Custom range…' }))
+
+    await userEvent.click(await screen.findByRole('button', { name: / 10th, / }))
+    await userEvent.click(screen.getByRole('button', { name: / 12th, / }))
+
+    const day = (d: number) => format(new Date().setDate(d), 'yyyy-MM-dd')
+    expect(state().dateFilter).toEqual({ type: 'range', startDate: day(10), endDate: day(12) })
+    expect(shown()).toBe('Custom')
+  })
+
   it('keeps the calendar and its focus after Clear', async () => {
     const { state } = renderWithFilters(<DateFilter />, [
       { type: 'SET_DATE_RANGE', payload: { startDate: '2025-01-01', endDate: '2025-02-01' } },
@@ -234,6 +248,23 @@ describe('date select', () => {
     expect(state().dateFilter).toEqual({ type: 'none' })
     expect(shown()).toBe('Custom')
     expect(screen.getByRole('dialog', { name: 'Choose a date range' })).toBe(document.activeElement)
+  })
+})
+
+describe('mode choices', () => {
+  it.each([
+    ['All modes', null],
+    ['Bicyclists only', 'Bicyclist'],
+    ['Pedestrians only', 'Pedestrian'],
+  ] as const)('%s sets the mode to %s', async (name, mode) => {
+    // Starting on another mode, so that every choice is a change.
+    const { state } = renderWithFilters(<ModeToggle />, [
+      { type: 'SET_MODE', payload: mode === 'Bicyclist' ? 'Pedestrian' : 'Bicyclist' },
+    ])
+
+    await userEvent.click(screen.getByRole('radio', { name }))
+
+    expect(state().mode).toBe(mode)
   })
 })
 
