@@ -48,6 +48,8 @@ const flyTo = vi.fn((target: Partial<View>) => {
   calls.push('flyTo')
   view = { ...view, ...target }
 })
+// Like Mapbox: a jump ends with `moveend`, carrying the data the caller passed in.
+const jumpTo = vi.fn((_target: object, eventData?: object) => moveEnd(eventData))
 const onTiltChange = vi.fn()
 
 const props = () => rendered.props as MapProps
@@ -102,6 +104,7 @@ beforeEach(async () => {
   view = start
   calls.length = 0
   flyTo.mockClear()
+  jumpTo.mockClear()
   onTiltChange.mockClear()
   appearance.resolvedTheme = 'light'
   appearance.satellite = false
@@ -111,6 +114,7 @@ beforeEach(async () => {
     getBearing: () => view.bearing,
     getPitch: () => view.pitch,
     flyTo,
+    jumpTo,
   }
   rendered.map = {
     getMap: () => map,
@@ -147,6 +151,52 @@ describe('flying to a crash', () => {
     await openCrash()
     expect(flyTo).toHaveBeenLastCalledWith(
       expect.objectContaining({ padding: { top: 0, bottom, left: 0, right: 0 } })
+    )
+  })
+})
+
+describe('crossing 768px with a crash open', () => {
+  // Enough for the deferred flight, well short of its end.
+  const startFlight = () => act(async () => void vi.advanceTimersByTime(1))
+
+  const resizeTo = async (wide: boolean) => {
+    desktop = wide
+    await act(async () => listeners.forEach((listener) => listener()))
+    await startFlight()
+  }
+
+  it('moves only the padding once the flight has ended', async () => {
+    await openCrash()
+    view = panned
+    await resizeTo(false)
+    expect(flyTo).toHaveBeenCalledOnce()
+    expect(jumpTo).toHaveBeenLastCalledWith(
+      { padding: { top: 0, bottom: 400, left: 0, right: 0 } },
+      expect.anything()
+    )
+  })
+
+  it('still returns to the view from before, narrowing and widening again', async () => {
+    await openCrash()
+    await resizeTo(false)
+    await resizeTo(true)
+    expect(jumpTo).toHaveBeenLastCalledWith(
+      { padding: { top: 0, bottom: 0, left: 0, right: 0 } },
+      expect.anything()
+    )
+    await closeCrash()
+    expect(view).toMatchObject(start)
+  })
+
+  it('flies again at the same zoom if the flight was still running', async () => {
+    await press([crash])
+    await startFlight()
+    const [{ zoom }] = flyTo.mock.calls[0]
+    view = panned
+    await resizeTo(false)
+    expect(jumpTo).not.toHaveBeenCalled()
+    expect(flyTo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ zoom, padding: { top: 0, bottom: 400, left: 0, right: 0 } })
     )
   })
 })

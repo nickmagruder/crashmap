@@ -319,6 +319,36 @@ describe.each([
     await click(byLabel('Press a crash'))
     expect(byLabel('Working crash details')).not.toBeNull()
   })
+
+  it('tries again when another dot is pressed', async () => {
+    desktop = toDesktop
+    await renderWithBroken('crash details')
+    await click(byLabel('Press a crash'))
+    failure.part = null
+    await click(byLabel('Press a crash'))
+    expect(fallback()).toBeUndefined()
+    expect(byLabel('Working crash details')).not.toBeNull()
+  })
+
+  it('reports once when the panel throws for another dot', async () => {
+    desktop = toDesktop
+    await renderWithBroken(null)
+    await click(byLabel('Press a crash'))
+    failure.part = 'crash details'
+    await click(byLabel('Press a crash'))
+    expect(fallback()).toBeDefined()
+    expect(Sentry.captureException).toHaveBeenCalledOnce()
+  })
+
+  it('closes on Escape', async () => {
+    desktop = toDesktop
+    await renderWithBroken('crash details')
+    await click(byLabel('Press a crash'))
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(fallback()).toBeUndefined()
+  })
 })
 
 describe('one panel at a time below 768px', () => {

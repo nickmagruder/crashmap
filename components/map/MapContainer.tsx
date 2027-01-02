@@ -82,6 +82,8 @@ export const MapContainer = forwardRef<MapRef, MapContainerProps>(function MapCo
   const flyingRef = useRef(false)
   const flyingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const isDesktop = useIsDesktop()
+  // The crash last flown to and the zoom it got, so that crossing 768px only moves the padding.
+  const flownRef = useRef<{ crash: SelectedCrash; zoom: number } | null>(null)
 
   const handleMoveEnd = useCallback(
     (e: ViewStateChangeEvent) => {
@@ -135,16 +137,26 @@ export const MapContainer = forwardRef<MapRef, MapContainerProps>(function MapCo
     const timer = setTimeout(() => {
       resizeMap(mapRefValue)
       if (!selectedCrash) {
+        flownRef.current = null
         savedViewportRef.current = null
         flyTo({ ...saved, padding: { top: 0, bottom: 0, left: 0, right: 0 } })
         return
       }
+      // Below the desktop width the details are a sheet over the bottom half of the window.
+      const padding = { top: 0, bottom: isDesktop ? 0 : window.innerHeight / 2, left: 0, right: 0 }
+      if (flownRef.current?.crash !== selectedCrash) {
+        flownRef.current = { crash: selectedCrash, zoom: (saved.zoom + TARGET_ZOOM) / 2 }
+      } else if (!flyingRef.current) {
+        // Same crash at another width: leave the view where the visitor put it. Marked as a resize
+        // so that `handleMoveEnd` doesn't save it as the view to return to.
+        map.jumpTo({ padding }, { originalEvent: new Event('resize') })
+        return
+      }
       flyTo({
         center: [selectedCrash.longitude, selectedCrash.latitude],
-        zoom: (saved.zoom + TARGET_ZOOM) / 2,
+        zoom: flownRef.current.zoom,
         pitch: 45,
-        // Below the desktop width the details are a sheet over the bottom half of the window.
-        padding: { top: 0, bottom: isDesktop ? 0 : window.innerHeight / 2, left: 0, right: 0 },
+        padding,
       })
     }, 0)
     return () => clearTimeout(timer)

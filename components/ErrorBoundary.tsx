@@ -6,6 +6,8 @@ import * as Sentry from '@sentry/nextjs'
 type Props = {
   children: ReactNode
   fallback: ReactNode
+  /** A new value tries the children again after they threw. */
+  resetKey?: unknown
 }
 
 type State = {
@@ -17,6 +19,14 @@ export class ErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromError(): State {
     return { hasError: true }
+  }
+
+  componentDidUpdate(previous: Props, previousState: State) {
+    // Only an error from before this update is retried: one thrown by the new value itself would
+    // throw again at once, and be reported twice.
+    if (previousState.hasError && previous.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false })
+    }
   }
 
   componentDidCatch(error: Error) {
