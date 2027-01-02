@@ -33,7 +33,7 @@ describe('the global error page', () => {
     // It renders its own <html>, so it goes into the document itself.
     render(<GlobalError error={error} />, { container: document })
 
-    expect(screen.getByRole('main').textContent).toContain('error')
+    expect(screen.getByRole('main').textContent).toContain('Application error')
     expect(captureException).toHaveBeenCalledWith(error)
   })
 })
