@@ -1356,9 +1356,16 @@ Bumped version to 0.7.69.
 
 Bumped version to 0.7.70.
 
+### 2027-01-02 — Failure messages and the export's pending state
+
+- A failed map and the error page show derailleur's `status-message` as an alert with its retry button (#374)
+- While a CSV export runs, its button keeps keyboard focus (`aria-disabled` instead of `disabled`) and another click starts nothing
+
+Bumped version to 0.7.71.
+
 ### 2027-01-02 — Filter bar over the map
 
 - From 768px the filters, the crash count and the CSV export are in a bar above the map, using derailleur's `filter-bar`, in place of the right-hand panel (#377)
 - The bar is always there, so "Open filters" shows only below 768px, and the summary bar no longer has its own export button
 
-Bumped version to 0.7.71.
+Bumped version to 0.7.72.
