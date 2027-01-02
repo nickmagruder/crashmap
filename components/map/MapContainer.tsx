@@ -117,14 +117,7 @@ export const MapContainer = forwardRef<MapRef, MapContainerProps>(function MapCo
     const mapRefValue = internalMapRef.current
     const map = mapRefValue?.getMap()
     if (!mapRefValue || !map) return
-
-    if (!selectedCrash) {
-      const saved = savedViewportRef.current
-      if (!saved) return
-      savedViewportRef.current = null
-      flyTo({ ...saved, padding: { top: 0, bottom: 0, left: 0, right: 0 } })
-      return
-    }
+    if (!selectedCrash && !savedViewportRef.current) return
 
     // Save the view only once: going from crash to crash keeps the original.
     if (!savedViewportRef.current) {
@@ -136,14 +129,19 @@ export const MapContainer = forwardRef<MapRef, MapContainerProps>(function MapCo
         pitch: map.getPitch(),
       }
     }
-    const zoom = (savedViewportRef.current.zoom + TARGET_ZOOM) / 2
-    // The panel has just narrowed the map. Resize first, so the crash ends up in the middle of what
-    // is left, and a tick later, so the cleared canvas is never painted (see `attachMap`).
+    const saved = savedViewportRef.current
+    // The panel has just narrowed or widened the map. Resize first, since a flight keeps the middle
+    // it started with, and a tick later, so the cleared canvas is never painted (see `attachMap`).
     const timer = setTimeout(() => {
       resizeMap(mapRefValue)
+      if (!selectedCrash) {
+        savedViewportRef.current = null
+        flyTo({ ...saved, padding: { top: 0, bottom: 0, left: 0, right: 0 } })
+        return
+      }
       flyTo({
         center: [selectedCrash.longitude, selectedCrash.latitude],
-        zoom,
+        zoom: (saved.zoom + TARGET_ZOOM) / 2,
         pitch: 45,
         // Below the desktop width the details are a sheet over the bottom half of the window.
         padding: { top: 0, bottom: isDesktop ? 0 : window.innerHeight / 2, left: 0, right: 0 },

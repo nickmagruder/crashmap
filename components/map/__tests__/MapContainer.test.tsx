@@ -132,9 +132,10 @@ afterEach(async () => {
 })
 
 describe('flying to a crash', () => {
-  it('resizes the map for the panel before it flies', async () => {
+  it('resizes the map for the panel before it flies, there and back', async () => {
     await openCrash()
-    expect(calls).toEqual(['resize', 'flyTo'])
+    await closeCrash()
+    expect(calls).toEqual(['resize', 'flyTo', 'resize', 'flyTo'])
   })
 
   it.each([
@@ -210,6 +211,7 @@ describe('reporting the tilt', () => {
     await runTimers()
 
     await press([])
+    await act(async () => void vi.advanceTimersByTime(0))
     moveEnd()
     expect(onTiltChange).toHaveBeenLastCalledWith(false)
   })
