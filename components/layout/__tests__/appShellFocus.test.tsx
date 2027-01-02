@@ -9,12 +9,13 @@ import { FilterProvider } from '@/context/FilterContext'
 
 vi.mock('@apollo/client/react', () => ({ useQuery: () => ({ data: undefined }) }))
 vi.mock('@/components/map/MapContainer', () => ({ MapContainer: () => <p>Map</p> }))
-vi.mock('@/components/info/InfoSidePanel', () => ({
-  InfoSidePanel: () => (
-    <aside>
-      <button aria-label="Info control" />
-    </aside>
-  ),
+vi.mock('@/components/info/InfoPanel', () => ({
+  InfoPanel: ({ open }: { open: boolean }) =>
+    open && (
+      <aside>
+        <button aria-label="Info control" />
+      </aside>
+    ),
 }))
 vi.mock('@/components/sidebar/Sidebar', () => ({
   Sidebar: () => (
@@ -80,7 +81,14 @@ afterEach(async () => {
 })
 
 describe('AppShell focus when the window narrows', () => {
-  it.each(['Info control', 'Filter control', 'Popover control'])(
+  it('moves focus from the removed About panel to "Open about"', async () => {
+    await focus('Info control')
+    await resize(false)
+    expect(byLabel('Info control')).toBeNull()
+    expect(document.activeElement).toBe(byLabel('Open about'))
+  })
+
+  it.each(['Filter control', 'Popover control'])(
     'moves focus from the removed panel to the map (%s)',
     async (control) => {
       await focus(control)

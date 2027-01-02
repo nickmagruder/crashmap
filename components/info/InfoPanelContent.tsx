@@ -103,7 +103,7 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
       {onSwitchView && (
         <button
           onClick={onSwitchView}
-          className="text-sm text-primary underline flex items-center gap-1"
+          className="min-h-11 text-sm text-primary underline flex items-center gap-1"
         >
           <span aria-hidden="true">❤️</span> Support this App
         </button>

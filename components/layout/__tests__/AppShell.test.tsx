@@ -82,10 +82,27 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const ABOUT = 'About CrashMap'
+const SUPPORT = 'Support CrashMap'
+const content = (name: string) => screen.getByRole('group', { name })
+
+/** Watches for a dialog that appears, even one that is gone again by the next check. */
+function watchForDialogs() {
+  let seen = false
+  const observer = new MutationObserver(() => {
+    if (document.querySelector('[role="dialog"]')) seen = true
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
+  return () => {
+    observer.disconnect()
+    return seen
+  }
+}
+
 describe.each([
   { opener: 'Open filters', name: 'Filters', close: 'Close filters' },
-  { opener: 'Open about', name: 'CrashMap', close: 'Close' },
-  { opener: 'Support this app', name: 'CrashMap', close: 'Close' },
+  { opener: 'Open about', name: ABOUT, close: 'Close' },
+  { opener: 'Support this app', name: SUPPORT, close: 'Close' },
 ])('below 768px, "$opener"', ({ opener, name, close }) => {
   it('opens a dialog that Escape closes, returning focus to the button', async () => {
     await renderAtWidth(false)
@@ -112,9 +129,22 @@ describe.each([
     expect(document.activeElement).toBe(openButton)
   })
 
-  it('closes for good on widening, and moves focus to the map', async () => {
+  it('keeps Tab inside the dialog', { timeout: 20_000 }, async () => {
     await renderAtWidth(false)
     await click(opener)
+
+    // More presses than the dialog has controls, so that it wraps at least once.
+    for (let i = 0; i < 15; i++) {
+      await userEvent.tab()
+      expect(dialog(name).contains(document.activeElement)).toBe(true)
+    }
+  })
+})
+
+describe('widening an open sheet', () => {
+  it('closes the filters for good, and moves focus to the map', async () => {
+    await renderAtWidth(false)
+    await click('Open filters')
 
     await resize(true)
     expect(dialogs()).toEqual([])
@@ -123,49 +153,89 @@ describe.each([
     await resize(false)
     expect(dialogs()).toEqual([])
   })
+
+  it.each([
+    { opener: 'Open about', name: ABOUT, view: 'About this app' },
+    { opener: 'Support this app', name: SUPPORT, view: 'Support this app' },
+  ])('keeps "$name" open beside the map, with focus inside', async ({ opener, name, view }) => {
+    await renderAtWidth(false)
+    await click(opener)
+
+    await resize(true)
+
+    expect(dialogs()).toEqual([])
+    expect(content(view)).toBeTruthy()
+    expect(panel(name).contains(document.activeElement)).toBe(true)
+  })
 })
 
 describe('from 768px', () => {
   it('opens the About and filter panels at first, moving no focus', async () => {
     await renderAtWidth(true)
 
-    expect(screen.getAllByRole('complementary')).toEqual([panel('CrashMap'), panel('Filters')])
+    expect(screen.getAllByRole('complementary')).toEqual([panel(ABOUT), panel('Filters')])
     expect(dialogs()).toEqual([])
     expect(document.activeElement).toBe(document.body)
   })
 
-  it.each([
-    { opener: 'Open about panel', close: 'Close' },
-    { opener: 'Open filters', close: 'Close filters' },
-  ])('"$opener" moves focus into a panel that is already open', async ({ opener, close }) => {
+  it('moves focus to the content of an About panel that is already open', async () => {
     await renderAtWidth(true)
 
-    await click(opener)
+    await click('Open about panel')
 
-    expect(document.activeElement).toBe(button(close))
+    expect(document.activeElement).toBe(content('About this app'))
+  })
+
+  it('moves focus into a filter panel that is already open', async () => {
+    await renderAtWidth(true)
+
+    await click('Open filters')
+
+    expect(document.activeElement).toBe(button('Close filters'))
   })
 
   it.each([
-    { opener: 'Open about panel', name: 'CrashMap', close: 'Close', view: 'About this app' },
-    { opener: 'Support this app', name: 'CrashMap', close: 'Close', view: 'Support this app' },
-    { opener: 'Open filters', name: 'Filters', close: 'Close filters', view: null },
+    { opener: 'Open about panel', name: ABOUT, view: 'About this app' },
+    { opener: 'Support this app', name: SUPPORT, view: 'Support this app' },
   ])(
-    '"$opener" moves focus into its panel, and closing moves it back',
-    async ({ opener, name, close, view }) => {
+    '"$opener" moves focus to the content, and closing moves it back',
+    async ({ opener, name, view }) => {
       await renderAtWidth(true)
-      await click(close)
-      expect(screen.queryByRole('complementary', { name })).toBeNull()
+      await click('Close')
+      expect(screen.queryByRole('complementary', { name: ABOUT })).toBeNull()
 
       await click(opener)
-      expect(document.activeElement).toBe(button(close))
+      expect(document.activeElement).toBe(content(view))
       expect(panel(name).contains(document.activeElement)).toBe(true)
-      if (view) expect(screen.getByRole('group', { name: view })).toBeTruthy()
 
-      await click(close)
+      await click('Close')
       expect(screen.queryByRole('complementary', { name })).toBeNull()
       expect(document.activeElement).toBe(button(opener))
     }
   )
+
+  it('closes back to the button pressed last, not the one that opened the panel first', async () => {
+    await renderAtWidth(true)
+    await click('Close')
+    await click('Support this app')
+    await click('Open about panel')
+
+    await click('Close')
+
+    expect(document.activeElement).toBe(button('Open about panel'))
+  })
+
+  it('"Open filters" moves focus into its panel, and closing moves it back', async () => {
+    await renderAtWidth(true)
+    await click('Close filters')
+
+    await click('Open filters')
+    expect(document.activeElement).toBe(button('Close filters'))
+
+    await click('Close filters')
+    expect(screen.queryByRole('complementary', { name: 'Filters' })).toBeNull()
+    expect(document.activeElement).toBe(button('Open filters'))
+  })
 
   it.each([
     { close: 'Close', opener: 'Open about panel' },
@@ -181,13 +251,87 @@ describe('from 768px', () => {
     }
   )
 
-  it('opens no dialog when the window narrows', async () => {
+  it('moves focus to the new content when the view is switched', async () => {
     await renderAtWidth(true)
 
-    await resize(false)
+    await click('Support this App')
+    expect(document.activeElement).toBe(content('Support this app'))
+    expect(panel(SUPPORT)).toBeTruthy()
 
-    expect(dialogs()).toEqual([])
-    expect(screen.queryAllByRole('complementary', { hidden: true })).toEqual([])
+    await click('← Back to Info')
+    expect(document.activeElement).toBe(content('About this app'))
+    expect(panel(ABOUT)).toBeTruthy()
+  })
+
+  describe('Escape', () => {
+    it('closes the About panel and moves focus to its button', async () => {
+      await renderAtWidth(true)
+      await act(async () => content('About this app').focus())
+
+      await pressEscape()
+
+      expect(screen.queryByRole('complementary', { name: ABOUT })).toBeNull()
+      expect(document.activeElement).toBe(button('Open about panel'))
+    })
+
+    it('moves focus back to the button that opened the panel', async () => {
+      await renderAtWidth(true)
+      await click('Close')
+      await click('Support this app')
+
+      await pressEscape()
+
+      expect(screen.queryByRole('complementary', { name: SUPPORT })).toBeNull()
+      expect(document.activeElement).toBe(button('Support this app'))
+    })
+
+    it('leaves the panel open when focus is outside it', async () => {
+      await renderAtWidth(true)
+      await act(async () => button('Zoom in').focus())
+
+      await pressEscape()
+
+      expect(panel(ABOUT)).toBeTruthy()
+    })
+
+    it('leaves the panel open when something inside it has handled the key', async () => {
+      await renderAtWidth(true)
+      const group = content('About this app')
+      group.addEventListener('keydown', (event) => event.preventDefault())
+      await act(async () => group.focus())
+
+      await pressEscape()
+
+      expect(panel(ABOUT)).toBeTruthy()
+    })
+  })
+
+  describe.each([
+    { opened: 'the page', opener: null },
+    { opened: 'the visitor', opener: 'Open about panel' },
+  ])('narrowing with a panel that $opened opened', ({ opener }) => {
+    it('shows no dialog and moves focus to "Open about"', async () => {
+      await renderAtWidth(true)
+      if (opener) await click(opener)
+      else await act(async () => content('About this app').focus())
+      const sawDialog = watchForDialogs()
+
+      await resize(false)
+
+      expect(sawDialog()).toBe(false)
+      expect(screen.queryAllByRole('complementary', { hidden: true })).toEqual([])
+      expect(document.activeElement).toBe(button('Open about'))
+    })
+  })
+
+  it('keeps a closed About panel closed through narrowing and widening', async () => {
+    await renderAtWidth(true)
+    await click('Close')
+
+    await resize(false)
+    await resize(true)
+
+    expect(screen.queryByRole('complementary', { name: ABOUT })).toBeNull()
   })
 })
 
@@ -196,27 +340,27 @@ describe('info views', () => {
   const violations = async (element: Element) => (await axe(element)).violations
 
   it.each([
-    { opener: 'Open about', view: 'About this app' },
-    { opener: 'Support this app', view: 'Support this app' },
-  ])('has no axe violations in the overlay: $view', async ({ opener, view }) => {
+    { opener: 'Open about', name: ABOUT, view: 'About this app' },
+    { opener: 'Support this app', name: SUPPORT, view: 'Support this app' },
+  ])('has no axe violations in the sheet: $view', async ({ opener, name, view }) => {
     await renderAtWidth(false)
 
     await click(opener)
 
     expect(screen.getByRole('group', { name: view })).toBeTruthy()
-    expect(await violations(dialog('CrashMap'))).toEqual([])
+    expect(await violations(dialog(name))).toEqual([])
   })
 
   it.each([
-    { opener: 'Open about panel', view: 'About this app' },
-    { opener: 'Support this app', view: 'Support this app' },
-  ])('has no axe violations in the side panel: $view', async ({ opener, view }) => {
+    { opener: 'Open about panel', name: ABOUT, view: 'About this app' },
+    { opener: 'Support this app', name: SUPPORT, view: 'Support this app' },
+  ])('has no axe violations in the side panel: $view', async ({ opener, name, view }) => {
     await renderAtWidth(true)
 
     await click(opener)
 
     expect(screen.getByRole('group', { name: view })).toBeTruthy()
-    expect(await violations(panel('CrashMap'))).toEqual([])
+    expect(await violations(panel(name))).toEqual([])
   })
 })
 
