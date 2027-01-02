@@ -8,7 +8,7 @@
 
 1. **Keep it simple.** A three-tier monolithic deployment — single Next.js app serving both the React frontend and GraphQL API, backed by one PostgreSQL table. No microservices, no Redis, no DataLoader, no complex auth. Add complexity only when measurements justify it.
 2. **PostGIS** for spatial queries — essential for mapping crash locations, and it handles your scale trivially.
-3. **Mapbox GL JS** with severity-based color/opacity gradient (dark red → orange → yellow → pale green) makes crash severity instantly readable. Mode is a filter, not a visual distinction on the map.
+3. **Mapbox GL JS** with severity-based color and opacity ramp (gray for no injury, then three oranges) makes crash severity instantly readable. Mode is a filter, not a visual distinction on the map.
 4. **No server-side cache.** Apollo Client's InMemoryCache holds only the filter options; crash and export queries use `fetchPolicy: 'no-cache'`, because normalizing tens of thousands of records blocked the main thread.
 5. **`prisma db pull`** to map your existing schema rather than migrating from scratch — work with the table you have.
 
@@ -349,29 +349,55 @@ type Query {
 
 Crash points use a **severity-based color and opacity gradient** on the Mapbox circle layers. Bicyclist and pedestrian crashes look the same on the map.
 
-| Severity Bucket  | Raw DB Values                                          | Standard Color                | Accessible Color (Paul Tol Muted) | Opacity | Size (base) | Default Visibility   |
-| ---------------- | ------------------------------------------------------ | ----------------------------- | --------------------------------- | ------- | ----------- | -------------------- |
-| **Death**        | "Dead at Scene", "Died in Hospital", "Dead on Arrival" | Dark Red (`#B71C1C`)          | Indigo (`#332288`)                | ~85%    | 8px         | ✅ Shown             |
-| **Major Injury** | "Suspected Serious Injury"                             | Orange (`#F57C00`)            | Rose (`#CC6677`)                  | ~70%    | 7px         | ✅ Shown             |
-| **Minor Injury** | "Suspected Minor Injury", "Possible Injury"            | Yellow (`#FDD835`)            | Tan (`#DDCC77`)                   | ~55%    | 6px         | ✅ Shown             |
-| **None**         | "No Apparent Injury", "Unknown"                        | Pale Yellow-Green (`#C5E1A5`) | Teal (`#44AA99`)                  | ~50%    | 5px         | ❌ Hidden by default |
+| Severity Bucket  | Raw DB Values                                          | Light basemap | Dark and satellite | Accessible (Paul Tol Muted) | Opacity | Size (base) | Default Visibility   |
+| ---------------- | ------------------------------------------------------ | ------------- | ------------------ | --------------------------- | ------- | ----------- | -------------------- |
+| **Death**        | "Dead at Scene", "Died in Hospital", "Dead on Arrival" | `#7a1308`     | `#ffc2a1`          | Indigo (`#332288`)          | ~85%    | 8px         | ✅ Shown             |
+| **Major Injury** | "Suspected Serious Injury"                             | `#c4471c`     | `#e2703f`          | Rose (`#CC6677`)            | ~70%    | 7px         | ✅ Shown             |
+| **Minor Injury** | "Suspected Minor Injury", "Possible Injury"            | `#f08a4b`     | `#a8462a`          | Tan (`#DDCC77`)             | ~55%    | 6px         | ✅ Shown             |
+| **None**         | "No Apparent Injury", "Unknown"                        | `#6b7280`     | `#9ca3af`          | Teal (`#44AA99`)            | ~50%    | 5px         | ❌ Hidden by default |
 
-The accessible palette is toggled via an Eye button in the top-right controls bar (also a Switch in Map Controls in the filter panel). The Paul Tol Muted scheme is distinguishable under all forms of color vision deficiency (protanopia, deuteranopia, tritanopia). Severity colors, opacities and outlines live only in `lib/crashColors.ts` (`severityMarks(basemap, accessible)`), which `CrashLayer.tsx` reads for the map. The basemap is `light`, `dark` or `satellite`, from `useBasemap()` (`lib/useBasemap.ts`). Every dot outside the map is a `SeverityDot` (`components/map/SeverityDot.tsx`), used by `SeverityFilter.tsx`, the map key in `InfoPanelContent.tsx` and `CrashDetails.tsx`: the map's fill and opacity, following the accessible setting, a 1px outline in the page's `--foreground` (not the map's white on satellite, which would vanish on a light panel), and a size that grows with severity (None 10px, Minor 11px, Major 12px, Death 14px). The popup shows a gray dot for a severity that is none of the four. The sharing card (`app/opengraph-image.tsx`) always uses the standard palette at full opacity.
+The standard fills are `--level-none` and `--level-1` to `--level-3` from `app/globals.css`, repeated in `lib/crashColors.ts` because Mapbox can't read CSS variables; a test keeps the two the same (#383). The three injury levels ramp away from the basemap, dark on light and light on dark, and no injury is a neutral gray. Satellite imagery takes the dark fills.
 
-#### Contrast (checked 2026-11-21, #199)
+The accessible palette is toggled via an Eye button in the top-right controls bar (also a Switch in Map Controls in the filter panel). The Paul Tol Muted scheme is distinguishable under all forms of color vision deficiency (protanopia, deuteranopia, tritanopia). Severity colors, opacities and outlines live only in `lib/crashColors.ts` (`severityMarks(basemap, accessible)`), which `CrashLayer.tsx` reads for the map. The basemap is `light`, `dark` or `satellite`, from `useBasemap()` (`lib/useBasemap.ts`). Every dot outside the map is a `SeverityDot` (`components/map/SeverityDot.tsx`), used by `SeverityFilter.tsx`, the map key in `InfoPanelContent.tsx` and `CrashDetails.tsx`: the map's fill and opacity, following the accessible setting, a 1px outline in the page's `--foreground` (not the map's white on satellite, which would vanish on a light panel), and a size that grows with severity (None 10px, Minor 11px, Major 12px, Death 14px). The popup shows a gray dot for a severity that is none of the four. The sharing card (`app/opengraph-image.tsx`) always uses the dark basemap's standard fills at full opacity.
 
-WCAG 2.1 SC 1.4.11 asks for 3:1 between a meaningful graphic and what's next to it. The ratios below compare each dot's color, blended at its layer opacity, with the base map's land color (`light-v11` `hsl(220, 3%, 99%)`; `dark-v11` `hsl(0, 0%, 16%)`). The ratio at full opacity is in brackets. Water (`hsl(220, 1%, 86%)` light, `hsl(0, 0%, 12%)` dark) scores lower on the light map and slightly higher on the dark one. Satellite imagery varies too much to measure.
+#### Contrast (checked 2027-01-01, #199, #382, #383)
+
+WCAG 2.1 SC 1.4.11 asks for 3:1 between a meaningful graphic and what's next to it. The ratios below compare each dot's color, blended at its layer opacity, with the base map's land color (`light-v11` `hsl(220, 3%, 99%)`; `dark-v11` `hsl(0, 0%, 16%)`). The ratio at full opacity is in brackets. Satellite imagery varies too much to measure.
 
 | Bucket       | Standard, light | Standard, dark | Accessible, light | Accessible, dark |
 | ------------ | --------------- | -------------- | ----------------- | ---------------- |
-| Death        | 5.09 (6.41)     | 1.90 (2.21)    | 7.82 (11.87)      | 1.15 (1.20)      |
-| Major Injury | 2.00 (2.64)     | 3.34 (5.38)    | 2.37 (3.57)       | 2.65 (3.97)      |
-| Minor Injury | 1.20 (1.36)     | 4.21 (10.43)   | 1.28 (1.58)       | 3.80 (8.99)      |
-| None         | 1.18 (1.39)     | 3.70 (10.18)   | 1.62 (2.75)       | 2.35 (5.17)      |
+| Death        | 7.54 (10.64)    | 7.18 (9.34)    | 7.82 (11.87)      | 1.15 (1.20)      |
+| Major Injury | 2.95 (4.80)     | 2.97 (4.59)    | 2.37 (3.57)       | 2.65 (3.97)      |
+| Minor Injury | 1.62 (2.43)     | 1.59 (2.48)    | 1.28 (1.58)       | 3.80 (8.99)      |
+| None         | 1.96 (4.72)     | 2.53 (5.73)    | 1.62 (2.75)       | 2.35 (5.17)      |
 
-**Rationale and status:** the palettes were chosen to rank severity (a hue and opacity ramp, with the most severe painted on top) and, for the accessible palette, to stay distinguishable under color vision deficiency. Contrast against the base map wasn't a goal. Size also encodes severity, and the popup and filters name the bucket, so color isn't the only cue (SC 1.4.1). But 10 of the 16 combinations fall below 3:1, so low-vision users can miss dots by their fill alone.
+**Why some fills stay below 3:1:** fill color and opacity rank severity, and the outline, not the fill, is what separates a dot from the map. Size also encodes severity, and the popup and filters name the level, so color isn't the only cue (SC 1.4.1).
 
-**Outline (2027-01-01, #382):** from zoom 10 every dot has a 1px opaque outline, which is 17.8:1 against light land (13.2:1 on water) and 11.5:1 against dark land (13.0:1 on water). It grows from nothing at zoom 8, so below zoom 10 a dot may not reach 3:1. On satellite imagery the outline is white; imagery varies too much to measure. These are computed from the style colors, not sampled from a rendered map.
+**Outline (#382):** from zoom 10 every dot has a 1px opaque outline, `#101617` on light, `#dfe6e6` on dark and white on satellite. Computed from the style colors it is 17.8:1 against light land (13.2:1 on water) and 11.5:1 against dark land (13.0:1 on water). A 1px line is anti-aliased, so sampled from the rendered map the lowest ratios were 5.96 (light) and 5.77 (dark), apart from one overlapping pair of dots on the flat background at zoom 10.25 (1.91 and 2.26). It grows from nothing at zoom 8, so below zoom 10 a dot may not reach 3:1. On satellite imagery the sampled minimum was 1.81, over pale ground; [crashmap#404](https://github.com/nickmagruder/crashmap/pull/404#issuecomment-8298906172) has the full results.
+
+#### Telling the levels apart (sampled 2027-01-01, #383)
+
+The standard fills as they rendered on the light and dark basemaps, opacity included, then run through protanopia, deuteranopia and tritanopia simulation (Machado 2009, full severity):
+
+| Basemap | None      | Minor     | Major     | Death     |
+| ------- | --------- | --------- | --------- | --------- |
+| Light   | `#b4b8bf` | `#f7bf9c` | `#d67f61` | `#8c342b` |
+| Dark    | `#6c6f75` | `#784233` | `#b0603e` | `#e1ad91` |
+
+![The four level colors on the light and dark basemaps, as seen with typical vision, protanopia, deuteranopia and tritanopia](docs/color-checks/level-colors.svg)
+
+CIEDE2000 difference for every pair (higher is easier to tell apart; the lowest is 13.6):
+
+| Basemap, vision     | None / Minor | None / Major | None / Death | Minor / Major | Minor / Death | Major / Death |
+| ------------------- | ------------ | ------------ | ------------ | ------------- | ------------- | ------------- |
+| Light, normal       | 22.8         | 27.9         | 46.5         | 17.0          | 44.5          | 27.8          |
+| Light, protanopia   | 19.7         | 24.9         | 48.1         | 17.1          | 47.9          | 26.4          |
+| Light, deuteranopia | 22.8         | 25.6         | 41.4         | 14.0          | 40.2          | 27.3          |
+| Light, tritanopia   | 22.8         | 24.6         | 45.0         | 16.3          | 43.1          | 27.1          |
+| Dark, normal        | 24.8         | 25.9         | 32.1         | 15.2          | 39.0          | 22.9          |
+| Dark, protanopia    | 20.6         | 21.6         | 28.7         | 13.6          | 40.8          | 24.9          |
+| Dark, deuteranopia  | 21.5         | 25.4         | 32.6         | 16.0          | 37.3          | 20.9          |
+| Dark, tritanopia    | 24.7         | 23.0         | 32.9         | 14.4          | 38.7          | 22.8          |
 
 **Mapbox implementation:** `CrashLayer.tsx` renders one GeoJSON source with four circle layers, one per bucket, stacked so the most severe is painted on top: `crashes-none`, `crashes-minor`, `crashes-major`, `crashes-death`. Each layer has the same shape:
 
@@ -402,7 +428,7 @@ The map's query lists the checked severities, so None/Unknown crashes aren't fet
 
 > **Zoom-level scaling:** The `interpolate` expression smoothly scales circle radius between zoom stops, so icons grow continuously as the user zooms in, not in abrupt jumps.
 >
-> **Severity sizing rationale:** Larger circles for more severe crashes ensures that fatalities remain visually prominent even in dense clusters, while minor injuries recede. Combined with the color/opacity gradient, this creates a clear visual hierarchy: deaths are large, dark red, and opaque; minor injuries are small, yellow, and semi-transparent.
+> **Severity sizing rationale:** Larger circles for more severe crashes ensures that fatalities remain visually prominent even in dense clusters, while minor injuries recede. Combined with the color/opacity gradient, this creates a clear visual hierarchy: deaths are large, opaque, and furthest from the basemap's tone; minor injuries are small, closer to it, and semi-transparent.
 
 ### Map Auto-Zoom on Geographic Filter Change
 
@@ -853,7 +879,7 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 - `sentry.edge.config.ts` — Edge-runtime `Sentry.init`; same environment, `enabled`, integrations and `dataCollection` as the server config
 - `lib/sentryConfig.ts` — Shared Sentry settings: `SENTRY_TUNNEL_PATH` (`/monitoring`), `SENTRY_DATA_COLLECTION` (no user info/IPs, cookies, HTTP headers or bodies, or DB query data; URL query params kept), `isHealthCheckTarget(target)` (true for `/api/health`, with or without a query), `isMapboxRequest(url)` (true for `mapbox.com` and its subdomains; tested in `lib/__tests__/sentryConfig.test.ts`), `MAPBOX_WORKER_SERIALIZE_ERROR`, and the environment settings: `resolveSentryEnvironment(env)` (`production`/`staging` only when Render's `RENDER` variable is set, by `RENDER_SERVICE_NAME`; `development` for `next dev`; otherwise `local`), which `next.config.ts` runs at build time and inlines as `NEXT_PUBLIC_SENTRY_ENVIRONMENT`; `SENTRY_ENVIRONMENT` reads it back; `SENTRY_ENABLED` is false for `local`, so local production builds (`next build` + `next start`) send nothing
 - `.lighthouserc.json` — Lighthouse CI config; targets `https://crashmap.io`; uploads to temporary public storage (report-only, never fails CI)
-- `lib/crashColors.ts` — The only home of the severity colors: `severityMarks(basemap, accessible)` returns the outline, the standard or Paul Tol Muted fills as `Record<SeverityBucket, string>` and each level's opacity (0.15 higher on satellite); `UNKNOWN_SEVERITY_COLOR` is the popup's gray for any other value
+- `lib/crashColors.ts` — The only home of the severity colors: `severityMarks(basemap, accessible)` returns the outline, the standard (per basemap) or Paul Tol Muted fills as `Record<SeverityBucket, string>` and each level's opacity (0.15 higher on satellite); `UNKNOWN_SEVERITY_COLOR` is the popup's gray for any other value
 - `lib/useBasemap.ts` — `useBasemap()`: `light`, `dark` or `satellite`, from the color mode and the satellite setting; `light` during server rendering and hydration
 - `components/map/SeverityDot.tsx` — Decorative (`aria-hidden`) dot for a severity level, in the map's fill and opacity, the map key's size and a `--foreground` outline; follows `accessibleColors` and the basemap, so it needs `FilterProvider`
 - `lib/csv-export.ts` — `generateCsv(CrashRow[]) → string` (with BOM for Excel) and `downloadCsv(content, filename)` (Blob + anchor click); no external dependencies
