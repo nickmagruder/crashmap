@@ -33,7 +33,7 @@ export function FilterSheet({ open, onClose }: FilterSheetProps) {
           {filterState.totalCount !== null && `${filterState.totalCount.toLocaleString()} crashes`}
         </p>
         <FilterControls />
-        <ExportButton variant="full" />
+        <ExportButton />
       </div>
     </DetailPanel>
   )

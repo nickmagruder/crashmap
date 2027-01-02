@@ -25,7 +25,7 @@ test('the map page loads, renders the map and shows a crash count', async ({ pag
 
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
 
-  // The desktop sidebar shows the count; on mobile it's in the filter sheet.
+  // The desktop filter bar shows the count; on mobile it's in the filter sheet.
   if (!isMobile) {
     await expect(
       page
@@ -51,10 +51,10 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
   const infoContent = page.getByRole('heading', { name: 'Data Disclaimer' })
 
   if (!isMobile) {
-    // Both desktop panels are open by default.
+    // The About panel is open by default, and the filter bar is always there.
     await expect(infoContent).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
-    await expectPageNotToScroll(page, 'the info and filter panels open')
+    await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible()
+    await expectPageNotToScroll(page, 'the info panel and the filter bar showing')
     return
   }
 
@@ -78,7 +78,7 @@ test('the map fits its space', async ({ page, isMobile }) => {
   await expect(canvas).toBeVisible({ timeout: 30_000 })
   if (!isMobile) {
     await expect(page.getByRole('heading', { name: 'Data Disclaimer' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible()
   }
 
   const width = (el: Element) => el.clientWidth
@@ -101,14 +101,8 @@ test('keyboard focus follows the panels', async ({ page, isMobile }) => {
   await page.goto('/')
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
   const openFilters = page.getByRole('button', { name: 'Open filters' })
-  const closeFilters = page.getByRole('button', { name: 'Close filters' })
 
   if (!isMobile) {
-    await closeFilters.press('Enter')
-    await expect(openFilters).toBeFocused()
-    await openFilters.press('Enter')
-    await expect(closeFilters).toBeFocused()
-
     const infoPanel = page.getByRole('complementary', { name: /CrashMap$/ })
     const openAbout = page.getByRole('button', { name: 'Open about panel' })
     await infoPanel.getByRole('button', { name: 'Close' }).press('Enter')
@@ -149,9 +143,11 @@ test('widening the window closes the filter sheet and keeps the about sheet', as
   await page.setViewportSize({ width: 1000, height })
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('#map-region')).toBeFocused()
+  await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible()
+  await expect(openFilters).toHaveCount(0)
 
   await page.setViewportSize({ width, height })
-  await expect(page.getByRole('heading', { name: 'Filters' })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Filters' })).toHaveCount(0)
   await expect(openFilters).toBeVisible()
   await expect(dialog).toHaveCount(0)
 

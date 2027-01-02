@@ -6,9 +6,8 @@ import type { FilterBadgeLabel } from '@/context/FilterContext'
 
 interface SummaryBarProps {
   activeFilters?: FilterBadgeLabel[]
-  /** Crash count to announce to screen readers. Leave it null while an open panel shows the count. */
+  /** Crash count to announce to screen readers. Leave it null while something else announces it. */
   announcedCount?: number | null
-  actions?: React.ReactNode
 }
 
 // Mobile: fixed strip flush against the viewport bottom, full width, minimal height.
@@ -16,7 +15,7 @@ interface SummaryBarProps {
 const barClassName =
   'fixed bottom-0 left-0 right-0 z-10 flex items-center gap-2 border-t bg-background/90 px-3 py-1.5 shadow-sm backdrop-blur-sm md:absolute md:bottom-3 md:left-1/2 md:right-auto md:w-auto md:-translate-x-1/2 md:rounded-md md:border md:px-4 md:py-1 md:shadow-md'
 
-/** Stands in for the bar when it, or the export button in it, throws. */
+/** Stands in for the bar when it throws. */
 export function SummaryBarErrorFallback() {
   return (
     <div className={barClassName}>
@@ -28,11 +27,7 @@ export function SummaryBarErrorFallback() {
 }
 
 // Loading is shown by MapLoadingOverlay in the center of the map, not here.
-export function SummaryBar({
-  activeFilters = [],
-  announcedCount = null,
-  actions,
-}: SummaryBarProps) {
+export function SummaryBar({ activeFilters = [], announcedCount = null }: SummaryBarProps) {
   return (
     <div className={barClassName}>
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
@@ -67,14 +62,6 @@ export function SummaryBar({
           </>
         )}
       </div>
-
-      {/* Actions (e.g. export button) — desktop only */}
-      {actions && (
-        <div className="hidden md:flex items-center gap-1 ml-auto">
-          <div className="h-4 w-px bg-border" aria-hidden="true" />
-          {actions}
-        </div>
-      )}
     </div>
   )
 }

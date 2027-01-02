@@ -29,11 +29,7 @@ function buildFilename(filterState: FilterState): string {
   return parts.join('-') + '.csv'
 }
 
-interface ExportButtonProps {
-  variant?: 'icon' | 'full'
-}
-
-export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
+export function ExportButton() {
   const { filterState } = useFilterContext()
   const [fetchCrashes, { loading }] = useLazyQuery<GetCrashesExportQuery>(GET_CRASHES_EXPORT, {
     fetchPolicy: 'no-cache',
@@ -53,33 +49,14 @@ export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
     downloadCsv(csv, buildFilename(filterState))
   }
 
-  if (variant === 'full') {
-    return (
-      <Button variant="ghost" onClick={handleExport} disabled={disabled} className="w-full">
-        {loading ? (
-          <Loader2 className="size-4 motion-safe:animate-spin" suppressHydrationWarning />
-        ) : (
-          <Download className="size-4" suppressHydrationWarning />
-        )}
-        {loading ? 'Exporting…' : 'Export CSV'}
-      </Button>
-    )
-  }
-
   return (
-    <Button
-      variant="ghost"
-      className="size-11 p-0"
-      onClick={handleExport}
-      disabled={disabled}
-      aria-label="Export CSV"
-      title="Export CSV"
-    >
+    <Button variant="ghost" onClick={handleExport} disabled={disabled} className="w-full">
       {loading ? (
-        <Loader2 className="size-3 motion-safe:animate-spin" suppressHydrationWarning />
+        <Loader2 className="size-4 motion-safe:animate-spin" suppressHydrationWarning />
       ) : (
-        <Download className="size-3" suppressHydrationWarning />
+        <Download className="size-4" suppressHydrationWarning />
       )}
+      {loading ? 'Exporting…' : 'Export CSV'}
     </Button>
   )
 }

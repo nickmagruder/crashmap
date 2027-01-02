@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.68
+**Version:** 0.7.69
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -203,9 +203,7 @@ crashmap/
 │   ├── info/               # Info and Support side panels
 │   ├── layout/             # AppShell — the top-level layout orchestrator
 │   ├── map/                # MapContainer, CrashLayer, CrashPopup, MapLoadingOverlay
-│   ├── overlay/            # Mobile full-screen filter overlay
-│   ├── sidebar/            # Desktop filter sidebar
-│   ├── summary/            # SummaryBar (active filter badges + export)
+│   ├── summary/            # SummaryBar (active filter badges)
 │   └── ui/                 # shadcn/ui components (project-owned)
 ├── context/
 │   └── FilterContext.tsx   # Global filter state (useReducer)
@@ -1343,3 +1341,10 @@ Bumped version to 0.7.67.
 - If the sheet fails to load, its error message shows and can be closed
 
 Bumped version to 0.7.68.
+
+### 2027-01-02 — Filter bar over the map
+
+- From 768px the filters, the crash count and the CSV export are in a bar above the map, using derailleur's `filter-bar`, in place of the right-hand panel (#377)
+- The bar is always there, so "Open filters" shows only below 768px, and the summary bar no longer has its own export button
+
+Bumped version to 0.7.69.

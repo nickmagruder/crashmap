@@ -7691,6 +7691,7 @@ These came after the steps above and have no chapter of their own. The [README c
 - **Filters:** a toast appears when no crashes match or the dataset's date range fails to load, and unchecking every severity shows none.
 - **Apollo:** the cache setup from Phase 3 Step 1 moved to `makeApolloCache()` in `lib/apollo-cache.ts`, which merges `filterOptions` results. Crash queries skip the cache.
 - **Mobile:** the filter and info panels load only when needed.
+- **Filters from 768px:** the sidebar from Step 7 was later replaced by a filter bar above the map (`components/filters/FiltersBar.tsx`).
 
 ---
 

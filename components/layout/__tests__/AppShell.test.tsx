@@ -217,7 +217,7 @@ describe('crossing 768px with the filters', () => {
     expectKept()
   })
 
-  it('moves focus from the side panel to "Open filters" on narrowing', async () => {
+  it('moves focus from the filter bar to "Open filters" on narrowing', async () => {
     await renderAtWidth(true)
     await act(async () => severity().focus())
 
@@ -233,7 +233,7 @@ describe('crossing 768px with the filters', () => {
     },
     {
       how: 'a press on something that takes no focus',
-      // The panel's control lost focus without a blur, then the press landed outside it.
+      // The bar's control lost focus without a blur, then the press landed outside it.
       leave: async () => {
         await act(async () => severity().blur())
         await userEvent.click(document.body)
@@ -289,12 +289,29 @@ describe('widening an open sheet', () => {
 })
 
 describe('from 768px', () => {
-  it('opens the About and filter panels at first, moving no focus', async () => {
+  it('opens the About panel and the filter bar at first, moving no focus', async () => {
     await renderAtWidth(true)
 
-    expect(screen.getAllByRole('complementary')).toEqual([panel(ABOUT), panel('Filters')])
+    expect(screen.getAllByRole('complementary')).toEqual([panel(ABOUT)])
     expect(dialogs()).toEqual([])
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('always shows the filter bar and announces the count once, with no "Open filters"', async () => {
+    await renderAtWidth(true)
+    const counts = () =>
+      screen.getAllByRole('status').filter((el) => el.textContent === '1,234 crashes')
+    const expectBar = () => {
+      const bar = screen.getByRole('group', { name: 'Filters' })
+      expect(within(bar).getByRole('combobox', { name: 'Mode' })).toBeTruthy()
+      expect(within(bar).getByRole('button', { name: 'Export CSV' })).toBeTruthy()
+      expect(counts()).toHaveLength(1)
+      expect(screen.queryByRole('button', { name: 'Open filters' })).toBeNull()
+    }
+
+    expectBar()
+    await click('Close')
+    expectBar()
   })
 
   it('moves focus to the content of an About panel that is already open', async () => {
@@ -303,14 +320,6 @@ describe('from 768px', () => {
     await click('Open about panel')
 
     expect(document.activeElement).toBe(content('About this app'))
-  })
-
-  it('moves focus into a filter panel that is already open', async () => {
-    await renderAtWidth(true)
-
-    await click('Open filters')
-
-    expect(document.activeElement).toBe(button('Close filters'))
   })
 
   it.each([
@@ -344,31 +353,13 @@ describe('from 768px', () => {
     expect(document.activeElement).toBe(button('Open about panel'))
   })
 
-  it('"Open filters" moves focus into its panel, and closing moves it back', async () => {
+  it('closing a panel that was open at first moves focus to its button', async () => {
     await renderAtWidth(true)
-    await click('Close filters')
 
-    await click('Open filters')
-    expect(document.activeElement).toBe(button('Close filters'))
+    await click('Close')
 
-    await click('Close filters')
-    expect(screen.queryByRole('complementary', { name: 'Filters' })).toBeNull()
-    expect(document.activeElement).toBe(button('Open filters'))
+    expect(document.activeElement).toBe(button('Open about panel'))
   })
-
-  it.each([
-    { close: 'Close', opener: 'Open about panel' },
-    { close: 'Close filters', opener: 'Open filters' },
-  ])(
-    'closing a panel that was open at first moves focus to "$opener"',
-    async ({ close, opener }) => {
-      await renderAtWidth(true)
-
-      await click(close)
-
-      expect(document.activeElement).toBe(button(opener))
-    }
-  )
 
   it('moves focus to the new content when the view is switched', async () => {
     await renderAtWidth(true)

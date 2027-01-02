@@ -39,42 +39,6 @@ export function usePanelFocus() {
 }
 
 /**
- * Narrowing past the mobile width removes the side panel. If it held focus, focus moves to
- * `fallbackRef`. This keeps its own record, because by then focus is already on `<body>`.
- */
-export function useFocusFromRemovedSidePanel(
-  isDesktop: boolean,
-  panelRef: RefObject<HTMLElement | null>,
-  fallbackRef: RefObject<HTMLElement | null>
-) {
-  const heldFocusRef = useRef(false)
-
-  useEffect(() => {
-    if (!isDesktop) {
-      if (heldFocusRef.current && document.activeElement === document.body) {
-        fallbackRef.current?.focus()
-      }
-      heldFocusRef.current = false
-      return
-    }
-    const inPanel = (event: Event) => !!panelRef.current?.contains(event.target as Node)
-    const onFocusIn = (event: Event) => {
-      heldFocusRef.current = inPanel(event)
-    }
-    // Pressing something that can't take focus fires no `focusin`.
-    const onPointerDown = (event: Event) => {
-      if (!inPanel(event)) heldFocusRef.current = false
-    }
-    document.addEventListener('focusin', onFocusIn)
-    document.addEventListener('pointerdown', onPointerDown, true)
-    return () => {
-      document.removeEventListener('focusin', onFocusIn)
-      document.removeEventListener('pointerdown', onPointerDown, true)
-    }
-  }, [isDesktop, panelRef, fallbackRef])
-}
-
-/**
  * Narrowing past the mobile width removes the desktop panels. Focus that was in one moves to
  * `fallbackRef` instead of dropping to `<body>`. Spread the returned handlers around each panel;
  * React also delivers them for its portals, such as popovers.
