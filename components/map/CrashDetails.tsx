@@ -71,7 +71,7 @@ export function CrashDetails({ crash }: { crash: SelectedCrash }) {
             <span
               data-severity="unknown"
               aria-hidden="true"
-              className="rounded-full"
+              className="rounded-full forced-colors:border-[CanvasText]! forced-colors:forced-color-adjust-none"
               style={{
                 width: 10,
                 height: 10,
