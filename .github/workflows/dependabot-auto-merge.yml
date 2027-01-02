@@ -1,7 +1,10 @@
 name: dependabot-auto-merge
 
-# Turns on auto-merge for Dependabot PRs that only bump devDependencies by a
-# patch version (the dev-patch group). It runs its own dependency review
+# Turns on auto-merge for Dependabot PRs that only bump test, lint, format or
+# type packages (devDependencies) by a patch version, and turns it off for any
+# other. Packages the production build runs (Prisma, Tailwind, TypeScript,
+# imported CSS) are devDependencies too, so the eligible names are an
+# allow-list. It runs its own dependency review
 # first, since only `check` is a required status check: a patch that adds a
 # high or critical advisory never gets auto-merge. The ruleset's required
 # `check` job still has to pass before GitHub merges. Everything else waits
@@ -24,6 +27,17 @@ jobs:
       contents: write # merge
       pull-requests: write # enable auto-merge
     steps:
+      # First, so that a PR whose contents changed since auto-merge was turned on
+      # keeps it only if the last step turns it on again.
+      - name: Turn off auto-merge
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+            gh pr merge --disable-auto "$PR_URL"
+          fi
+
       - id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
@@ -44,12 +58,14 @@ jobs:
         run: |
           eligible=$(node -e '
             const deps = JSON.parse(process.env.DEPS || "[]");
+            const tooling = /^(@testing-library\/|@types\/|@vitest\/|@playwright\/|eslint|typescript-eslint$|vitest$|jsdom$|jest-axe$|prettier$|husky$|lint-staged$|knip$)/;
             const ok = deps.length > 0 && deps.every(
-              (d) => d.updateType === "version-update:semver-patch" && d.dependencyType === "direct:development");
+              (d) => d.updateType === "version-update:semver-patch" && d.dependencyType === "direct:development"
+                && tooling.test(d.dependencyName));
             process.stdout.write(ok ? "yes" : "no");
           ')
           if [ "$eligible" = "yes" ]; then
             gh pr merge --auto --squash "$PR_URL"
           else
-            echo "Not a devDependency-only patch update; leaving it for review."
+            echo "Not a tooling-only patch update; leaving it for review."
           fi
