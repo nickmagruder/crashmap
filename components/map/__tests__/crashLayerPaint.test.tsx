@@ -88,3 +88,28 @@ describe('crash layer paint', () => {
     }
   )
 })
+
+describe('a change while the map is open', () => {
+  it('repaints every level when the color mode, satellite view or palette changes', () => {
+    mocks.resolvedTheme = 'light'
+    mocks.filterState = { accessibleColors: false, satellite: false }
+    const { rerender } = render(<CrashLayer />)
+    const deathPaintAfter = (change: () => void) => {
+      change()
+      mocks.layers.length = 0
+      rerender(<CrashLayer />)
+      return mocks.layers.at(-1)?.paint
+    }
+    const deathRadius = radius(2.5, 8, 18)
+
+    expect(deathPaintAfter(() => (mocks.resolvedTheme = 'dark'))).toEqual(
+      paint(STANDARD[3], 0.85, deathRadius, DARK.outline)
+    )
+    expect(
+      deathPaintAfter(() => (mocks.filterState = { accessibleColors: false, satellite: true }))
+    ).toEqual(paint(STANDARD[3], 0.85 + 0.15, deathRadius, SATELLITE.outline))
+    expect(
+      deathPaintAfter(() => (mocks.filterState = { accessibleColors: true, satellite: true }))
+    ).toEqual(paint(ACCESSIBLE[3], 0.85 + 0.15, deathRadius, SATELLITE.outline))
+  })
+})

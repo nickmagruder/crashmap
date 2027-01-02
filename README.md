@@ -1264,6 +1264,10 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - The severity filter uses derailleur's checkbox, a browser checkbox in a 44px square, and the whole row toggles it (#369). The four boxes are grouped in a fieldset named Severity. Bumped version to 0.7.55.
 
+### 2027-01-01 — Underlined Links in the About Panel
+
+- Links in the About and Support panels, the "Support this App" link included, are underlined all the time, not only on hover, and the panels' faintest text now uses the full muted color, so it meets 4.5:1 contrast in both color modes (#381). Bumped version to 0.7.56.
+
 ### 2027-01-01 — Outlined Dots
 
 - Crash dots have an outline that stands out from the map: the text color on the light and dark maps, white on satellite imagery (#382). It grows in from zoom 8 to 1px at zoom 10. The dots in the filters, map key and popup are outlined too. Bumped version to 0.7.57.

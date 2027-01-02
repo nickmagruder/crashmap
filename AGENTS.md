@@ -124,7 +124,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 - Four Mapbox layers (`crashes-none` → `crashes-minor` → `crashes-major` → `crashes-death`) so higher severity paints on top; each has a `filter` and static paint.
 - Radius scales with zoom via `interpolate`: 1–2.5px at zoom 5, 9–18px at zoom 15.
 - An accessible (Paul Tol Muted) palette is toggleable; both palettes live in `lib/crashColors.ts`.
-- Not yet built: mode stroke color (blue `#1565C0` bicyclist, purple `#4A148C` pedestrian) and zoom-scaled stroke width.
+- Not yet built: mode stroke color (blue `#1565C0` bicyclist, purple `#4A148C` pedestrian) which would need a second ring: the outline already grows in from zoom 8 to 10.
 
 ### Layout
 

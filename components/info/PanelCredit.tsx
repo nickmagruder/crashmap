@@ -7,13 +7,13 @@ export function PanelCredit() {
           href="https://www.magruder.info/"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary hover:underline"
+          className="text-primary underline"
         >
           Nick Magruder
           <span className="sr-only"> (opens in new window)</span>
         </a>
       </p>
-      <p className="text-xs text-muted-foreground/60 mt-0.5">
+      <p className="text-xs text-muted-foreground mt-0.5">
         A former bike mechanic turned internet mechanic
       </p>
     </div>
