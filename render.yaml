@@ -12,6 +12,9 @@ services:
     startCommand: node .next/standalone/server.js
     nodeVersion: 24
     envVars:
+      # Render sets HOSTNAME to the container name, which the standalone server would bind to.
+      - key: HOSTNAME
+        value: 0.0.0.0
       - key: DATABASE_URL
         sync: false
       - key: NEXT_PUBLIC_MAPBOX_TOKEN
@@ -34,6 +37,9 @@ services:
     startCommand: node .next/standalone/server.js
     nodeVersion: 24
     envVars:
+      # Render sets HOSTNAME to the container name, which the standalone server would bind to.
+      - key: HOSTNAME
+        value: 0.0.0.0
       - key: DATABASE_URL
         sync: false
       - key: NEXT_PUBLIC_MAPBOX_TOKEN
