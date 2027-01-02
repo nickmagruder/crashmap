@@ -30,6 +30,23 @@ describe('POST /monitoring', () => {
     expect(await res.text()).toBe('envelope')
   })
 
+  it('passes on only the headers the browser SDK reads', async () => {
+    handleTunnelRequest.mockResolvedValue(
+      new Response(null, {
+        status: 429,
+        headers: { 'retry-after': '60', 'x-sentry-rate-limits': '60::org', server: 'nginx' },
+      })
+    )
+
+    const res = await post('envelope', '203.0.113.4')
+
+    expect(res.status).toBe(429)
+    expect(Object.fromEntries(res.headers)).toEqual({
+      'retry-after': '60',
+      'x-sentry-rate-limits': '60::org',
+    })
+  })
+
   it('answers 413 for an oversized event', async () => {
     const res = await post('x'.repeat(5 * 1024 * 1024 + 1), '203.0.113.2')
     expect(res.status).toBe(413)

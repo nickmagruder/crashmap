@@ -52,7 +52,11 @@ function checkInteger(name: string, value: number, min: number, max: number): nu
 
 function parseDate(name: string, value: string): Date {
   const date = new Date(value)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(date.getTime())) {
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    Number.isNaN(date.getTime()) ||
+    !date.toISOString().startsWith(value)
+  ) {
     throw badInput(`${name} must be a date as YYYY-MM-DD.`)
   }
   return date

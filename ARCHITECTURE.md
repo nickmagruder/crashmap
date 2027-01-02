@@ -682,14 +682,14 @@ The web service runs on a **paid instance type**, with the **Basic PostgreSQL pl
 
 ### Deployment pipeline
 
-Every push, on any branch, runs the `check` job: lint, knip, change guards, version check, format check, typecheck, tests with coverage thresholds, codegen drift and build. The change guards and version check compare with `GUARDS_BASE`: `staging` on `restyle/*` branches and on `staging` itself, otherwise `main`. A push to either of those two long-lived branches only warns from the guards and skips the version check. A push to `main` runs `check` again, then:
+Every push, on any branch, runs the `check` job: lint, knip, change guards, version check, format check, typecheck, tests with coverage thresholds, codegen drift and build. The change guards and version check compare with `GUARDS_BASE`: `staging` on `restyle/*` branches and on `staging` itself, otherwise `main`. A push to `main` or `staging` only warns from the guards and skips the version check. A push to `main` runs `check` again, then:
 
 1. `deploy` calls Render's deploy hook.
 2. `wait-for-deploy` polls `/api/health` until it reports the pushed commit or a newer one.
 3. `lighthouse` audits the live site.
 4. `smoke` runs the Playwright tests in `smoke/` against it, even if Lighthouse failed.
 
-`render.yaml` also defines a staging service for the `staging` branch (the restyle branch, see "Restyle freeze" in `AGENTS.md`), which Render deploys by itself on every push. A push to `staging` runs `check`, then:
+`render.yaml` also defines a staging service for a `staging` branch, which doesn't currently exist. If one is pushed, Render deploys it while the service is on, and CI runs `check`, then:
 
 1. `wait-for-staging` polls `https://crashmap-staging.onrender.com/api/health` as `wait-for-deploy` does.
 2. `smoke-staging` runs the smoke tests with `SMOKE_URL` set to staging, where they require the `noindex` tag that production must not have.
@@ -852,7 +852,7 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 - `lib/graphql/oneNamePerField.ts` — validation rule: an operation selects each field under one response name, so a client can't repeat a field under aliases
 - `app/api/health/route.ts` — Health check endpoint; `GET /api/health` returns `200 {"status":"ok","commit":"<SHA>"}` (`commit` from `RENDER_GIT_COMMIT`, `null` outside Render); `force-dynamic` prevents static caching and `no-store` any other; polled by CI's `wait-for-deploy` job (`scripts/wait-for-deploy.ts`) before Lighthouse and the smoke test, and by `wait-for-staging` before `smoke-staging`; referenced by `healthCheckPath` in `render.yaml` and Render dashboard Health & Alerts
 - `lib/graphql/__generated__/types.ts` — Generated GraphQL types (committed; regenerated via `npm run codegen`, which runs codegen then pipes prettier to ensure output matches project style before commit)
-- `lib/rate-limit.ts` — In-memory sliding window rate limiter (60 req/min per IP); `getClientIp()` reads Cloudflare's `cf-connecting-ip`, else the last `x-forwarded-for` entry; the store holds a bounded number of clients; periodic `setInterval` sweep evicts idle IPs
+- `lib/rate-limit.ts` — In-memory sliding window rate limiter (60 req/min per IP); `getClientIp()` reads Cloudflare's `cf-connecting-ip`, else the last `x-forwarded-for` entry; IPv6 clients are counted by /64; the store holds a bounded number of clients; periodic `setInterval` sweep evicts idle IPs
 - `app/api/graphql/__tests__/route.test.ts` — Posts queries to the route's `POST` handler with Prisma mocked: repeated fields under aliases, the app's own queries and introspection, and the selection and token limits
 - `lib/graphql/__tests__/helpers.test.ts` — Unit tests for `rawToBucket`, `bucketsToRawValues`, `buildWhere`
 - `lib/graphql/__tests__/queries.test.ts` — Integration tests for all GraphQL queries via `executeOperation` with mocked Prisma

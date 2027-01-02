@@ -13,7 +13,16 @@ describe('getClientIp', () => {
   })
 
   it('otherwise takes the entry the nearest proxy appended', () => {
-    expect(from({ 'x-forwarded-for': '198.51.100.1, 2001:db8::5' })).toBe('2001:db8::5')
+    expect(from({ 'x-forwarded-for': '2001:db8::5, 198.51.100.1' })).toBe('198.51.100.1')
+  })
+
+  it.each([
+    ['2001:db8:1:2:aaaa:bbbb:cccc:dddd', '2001:db8:1:2::/64'],
+    ['2001:0DB8:0001:0002::5', '2001:db8:1:2::/64'],
+    ['2001:db8::5', '2001:db8:0:0::/64'],
+    ['::ffff:203.0.113.7', '203.0.113.7'],
+  ])('counts %s as %s', (address, key) => {
+    expect(from({ 'cf-connecting-ip': address })).toBe(key)
   })
 
   it.each<[string, Record<string, string>]>([

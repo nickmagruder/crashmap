@@ -23,6 +23,20 @@ setInterval(
   5 * 60 * 1000
 )
 
+// One subscriber usually holds a whole IPv6 /64, so its addresses share a budget.
+function clientKey(ip: string): string {
+  if (isIP(ip) === 4) return ip
+  const mapped = /^::ffff:(\d+(?:\.\d+){3})$/i.exec(ip)
+  if (mapped) return mapped[1]
+  const [head, tail] = ip.split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const zeros = tail === undefined ? 0 : 8 - left.length - right.length
+  const groups = [...left, ...Array<string>(zeros).fill('0'), ...right]
+  const prefix = groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16))
+  return `${prefix.join(':')}::/64`
+}
+
 export function getClientIp(request: NextRequest): string {
   // Render serves every request through Cloudflare, which sets this header itself.
   // Without it, only the entry the nearest proxy appended counts.
@@ -32,7 +46,7 @@ export function getClientIp(request: NextRequest): string {
   ]
   for (const candidate of candidates) {
     const ip = candidate?.trim()
-    if (ip && isIP(ip)) return ip
+    if (ip && isIP(ip)) return clientKey(ip)
   }
   return '127.0.0.1'
 }

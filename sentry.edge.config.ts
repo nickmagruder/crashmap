@@ -19,7 +19,7 @@ Sentry.init({
   integrations: [
     // Logs are sent through this integration (Sentry v11 removed `enableLogs`).
     Sentry.consoleLoggingIntegration({ levels: ['log', 'warn', 'error'] }),
-    // Answers the browser's tunnel requests and forwards them to Sentry.
+    // Interception is off: app/monitoring/route.ts receives the tunnel requests.
     Sentry.serveTunnelIntegration({ path: SENTRY_TUNNEL_PATH, intercept: false }),
   ],
 

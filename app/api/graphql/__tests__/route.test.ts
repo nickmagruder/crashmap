@@ -20,7 +20,10 @@ const mockPrisma = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
 }))
 
+const captureException = vi.hoisted(() => vi.fn())
+
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }))
+vi.mock('@sentry/nextjs', () => ({ captureException }))
 
 import { POST } from '../route'
 
@@ -216,17 +219,20 @@ describe('POST /api/graphql limits and errors', () => {
     expect(res.status).toBe(413)
   })
 
-  it('answers an unexpected error with a fixed message', async () => {
-    mockPrisma.crashData.findMany.mockRejectedValue(new Error('connect ECONNREFUSED db:5432'))
+  it('answers an unexpected error with a fixed message and reports the original', async () => {
+    const failure = new Error('connect ECONNREFUSED db:5432')
+    mockPrisma.crashData.findMany.mockRejectedValue(failure)
 
     const { errors } = await post('{ crashes { totalCount items { mode } } }')
 
     expect(errors).toEqual(['Internal server error'])
+    expect(captureException).toHaveBeenCalledWith(failure)
   })
 
   it.each([
     ['a date in another form', '{ crashes(filter: { dateFrom: "June" }) { totalCount } }'],
     ['an impossible date', '{ crashes(filter: { dateTo: "2024-13-01" }) { totalCount } }'],
+    ['a day the month lacks', '{ crashes(filter: { dateTo: "2024-02-31" }) { totalCount } }'],
     ['a year out of range', '{ crashes(filter: { year: 99999 }) { totalCount } }'],
     ['a negative limit', '{ crashes(limit: -1) { totalCount } }'],
     ['a negative offset', '{ crashes(offset: -1) { totalCount } }'],
