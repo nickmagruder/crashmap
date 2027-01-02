@@ -191,7 +191,8 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/export/ExportButton.tsx`, `lib/csv-export.ts`: CSV export
 - `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashPopup`)
 - `lib/zeroResultsToast.ts`: show/dismiss logic for the "No crashes match your filters" toast (used by `CrashLayer`)
-- `lib/crashColors.ts`: standard and accessible severity palettes and opacities
+- `lib/crashColors.ts`: standard and accessible severity palettes, opacities and outlines
+- `lib/useBasemap.ts`: which basemap the map and dots are drawn for
 - `components/map/SeverityDot.tsx`: the severity dot used outside the map
 - `components/ErrorBoundary.tsx`, `app/error.tsx`, `app/global-error.tsx`: error boundaries
 - `instrumentation.ts`, `instrumentation-client.ts`, `sentry.*.config.ts`, `lib/sentryConfig.ts`: Sentry setup (shared tunnel path, `dataCollection` and environment in `lib/sentryConfig.ts`)
