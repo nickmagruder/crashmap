@@ -180,6 +180,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/map/MapContainer.tsx`: Mapbox map, styles, camera behavior for the selected crash
 - `components/map/CrashLayer.tsx`: crash query, GeoJSON layers, auto-zoom, display cap
 - `components/map/CrashPanel.tsx`: the panel for the selected crash, its focus and Escape handling
+- `components/map/CrashPanelFallback.tsx`: stands in for the crash panel when it throws; takes focus and closes on Escape
 - `components/map/CrashDetails.tsx`: what the panel shows about a crash; exports `SelectedCrash`
 - `components/map/MapControlButton.tsx`: the icon button floating over the map
 - `components/map/MapLoadingOverlay.tsx`: centered, delayed loading overlay over the map

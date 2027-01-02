@@ -7,6 +7,7 @@ import { Box, Eye, Heart, Info, Loader2, Minus, Plus, SlidersHorizontal } from '
 import type { MapRef } from 'react-map-gl/mapbox'
 import { DateRangeErrorToast } from '@/components/layout/DateRangeErrorToast'
 import type { SelectedCrash } from '@/components/map/CrashDetails'
+import { CrashPanelFallback } from '@/components/map/CrashPanelFallback'
 import { CrashPanel } from '@/components/map/CrashPanel'
 import { MapContainer } from '@/components/map/MapContainer'
 import { MapControlButton, MAP_CONTROL_SURFACE } from '@/components/map/MapControlButton'
@@ -383,15 +384,8 @@ export function AppShell() {
       {/* Right of the map: one panel at a time, a column beside it or a sheet on narrow screens */}
       {selectedCrash && (
         <ErrorBoundary
-          fallback={
-            <PanelErrorFallback
-              title="Crash details"
-              side="right"
-              closeLabel="Close"
-              closeButtonRef={focusOnAttach}
-              onClose={closeCrash}
-            />
-          }
+          resetKey={selectedCrash}
+          fallback={<CrashPanelFallback onClose={closeCrash} />}
         >
           <CrashPanel crash={selectedCrash} onClose={closeCrash} />
         </ErrorBoundary>
