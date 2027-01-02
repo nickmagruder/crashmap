@@ -445,6 +445,63 @@ describe('from 768px', () => {
     })
   })
 
+  it('shows one panel at a time: opening Support replaces About', async () => {
+    await renderAtWidth(true)
+
+    await click('Support this app')
+    expect(screen.getAllByRole('complementary')).toEqual([panel(SUPPORT)])
+
+    await click('Open about panel')
+    expect(screen.getAllByRole('complementary')).toEqual([panel(ABOUT)])
+  })
+
+  it('brings a Support panel back as About after narrowing and widening', async () => {
+    await renderAtWidth(true)
+    await click('Support this app')
+
+    await resize(false)
+    await resize(true)
+
+    expect(screen.getAllByRole('complementary')).toEqual([panel(ABOUT)])
+  })
+
+  it('puts the panel after the map', async () => {
+    await renderAtWidth(true)
+
+    const order = screen.getByRole('main').compareDocumentPosition(panel(ABOUT))
+
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it.each([
+    { about: 'closed', shown: 0 },
+    { about: 'never closed', shown: 1 },
+  ])(
+    'after the filters on a phone, widening shows $shown panel when About was $about',
+    async ({ about, shown }) => {
+      await renderAtWidth(true)
+      if (about === 'closed') await click('Close')
+      await resize(false)
+      await click('Open filters')
+      await click('Close')
+
+      await resize(true)
+
+      expect(screen.queryAllByRole('complementary')).toHaveLength(shown)
+    }
+  )
+
+  it('brings About back after it was closed and reopened, through narrowing and widening', async () => {
+    await renderAtWidth(true)
+    await click('Close')
+    await click('Open about panel')
+
+    await resize(false)
+    await resize(true)
+
+    expect(screen.getAllByRole('complementary')).toEqual([panel(ABOUT)])
+  })
+
   it('keeps a closed About panel closed through narrowing and widening', async () => {
     await renderAtWidth(true)
     await click('Close')

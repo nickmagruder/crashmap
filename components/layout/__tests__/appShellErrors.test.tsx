@@ -277,3 +277,30 @@ describe('filter sheet fallback below 768px', () => {
     expect(byLabel('Working filter sheet')).not.toBeNull()
   })
 })
+
+describe('one panel at a time below 768px', () => {
+  beforeEach(async () => {
+    desktop = false
+    await renderWithBroken('filter sheet')
+    await click(byLabel('Open filters'))
+    await act(() => vi.dynamicImportSettled())
+  })
+
+  it('opening About closes the filters', async () => {
+    failure.part = null
+    await click(byLabel('Open about'))
+    await act(() => vi.dynamicImportSettled())
+
+    expect(panelNamed('Filters')).toBeUndefined()
+    expect(byLabel('Working info panel')).not.toBeNull()
+  })
+
+  it('leaves focus in About when About fails too', async () => {
+    failure.part = 'info panel'
+    await click(byLabel('Open about'))
+    await act(() => vi.dynamicImportSettled())
+
+    const close = panelNamed('About CrashMap')?.querySelector('button[aria-label="Close"]')
+    expect(document.activeElement).toBe(close)
+  })
+})

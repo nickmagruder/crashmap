@@ -45,13 +45,15 @@ const mapFallback = (
   </div>
 )
 
+/** A panel the visitor can open. */
+type OpenPanel = InfoPanelView | 'filters'
+
 export function AppShell() {
   const isDesktop = useIsDesktop()
-  const [overlayOpen, setOverlayOpen] = useState(false)
-  // `null` until the visitor opens or closes the panel: it starts open beside the map, and closed on
-  // narrow screens, where a sheet must never open by itself.
-  const [aboutChoice, setAboutChoice] = useState<boolean | null>(null)
-  const [aboutView, setAboutView] = useState<InfoPanelView>('about')
+  // The panel the visitor opened. With none, About shows beside the map until it's been closed,
+  // and nothing shows on narrow screens, where a sheet must never open by itself.
+  const [openPanel, setOpenPanel] = useState<OpenPanel | null>(null)
+  const [aboutClosed, setAboutClosed] = useState(false)
   const [aboutFocusRequest, setAboutFocusRequest] = useState(0)
   // Remounts the panel when it's reopened, so one that threw gets another try.
   const [aboutAttempt, setAboutAttempt] = useState(0)
@@ -83,26 +85,28 @@ export function AppShell() {
     }
   }, [boundsData, dispatch])
 
-  // Narrowing closes a panel the visitor had opened. Done while rendering, so that no sheet shows.
+  // Crossing the breakpoint closes a sheet that's about to appear or disappear: narrowing mustn't
+  // turn the About panel into one, and widened filters mustn't reopen when it narrows again. Done
+  // while rendering, so that no sheet shows.
   if (isDesktop !== wasDesktop) {
     setWasDesktop(isDesktop)
-    if (!isDesktop && aboutChoice === true) setAboutChoice(null)
+    if (openPanel !== null && (openPanel === 'filters') === isDesktop) setOpenPanel(null)
   }
-  const aboutOpen = aboutChoice ?? isDesktop
-
-  // Widening past the mobile width (e.g. rotating a tablet) closes the sheet for good, so it
-  // doesn't reopen by itself when it narrows again.
-  if (isDesktop && overlayOpen) setOverlayOpen(false)
+  const shownPanel = openPanel ?? (isDesktop && !aboutClosed ? 'about' : null)
+  const aboutOpen = shownPanel === 'about' || shownPanel === 'support'
+  const aboutView: InfoPanelView = shownPanel === 'support' ? 'support' : 'about'
+  const overlayOpen = shownPanel === 'filters'
 
   // Restore focus to the trigger button when the filter sheet closes. It's not there at the
-  // desktop width, so a sheet closed by widening hands focus to the map region instead.
+  // desktop width, so a sheet closed by widening hands focus to the map region instead. About
+  // replacing the sheet takes focus itself.
   const prevOverlayOpenRef = useRef(false)
   useEffect(() => {
-    if (prevOverlayOpenRef.current && !overlayOpen) {
+    if (prevOverlayOpenRef.current && !overlayOpen && (isDesktop || !aboutOpen)) {
       ;(isDesktop ? mapRegionRef : filterTriggerRef).current?.focus()
     }
     prevOverlayOpenRef.current = overlayOpen
-  }, [overlayOpen, isDesktop])
+  }, [overlayOpen, isDesktop, aboutOpen])
 
   // DetailPanel returns focus to whatever had it when the panel opened. That is the wrong button if
   // another one was pressed since, and no button for a panel that was open when the page loaded.
@@ -144,8 +148,8 @@ export function AppShell() {
   const countIsAnnouncedElsewhere = isDesktop || overlayOpen
 
   const openAbout = (view: InfoPanelView, opener: HTMLElement) => {
-    setAboutView(view)
-    setAboutChoice(true)
+    setOpenPanel(view)
+    setAboutClosed(false)
     setAboutFocusRequest((n) => n + 1)
     if (!aboutOpen) setAboutAttempt((n) => n + 1)
     // Only for the fallback's close button, should the panel fail.
@@ -153,11 +157,12 @@ export function AppShell() {
   }
   const closeAbout = () => {
     restoreAboutFocusRef.current = true
-    setAboutChoice(false)
+    setOpenPanel(null)
+    setAboutClosed(true)
   }
   // The filter sheet's fallback takes focus as the sheet would have.
   const focusOnAttach = useCallback((node: HTMLButtonElement | null) => node?.focus(), [])
-  const closeFilterSheet = () => setOverlayOpen(false)
+  const closeFilterSheet = () => setOpenPanel(null)
   const crashCount = (
     <p role="status" aria-live="polite" aria-atomic="true">
       {filterState.totalCount !== null && `${filterState.totalCount.toLocaleString()} crashes`}
@@ -168,33 +173,7 @@ export function AppShell() {
   // the page is refreshed.
   return (
     <div className="flex w-full h-full">
-      {/* Left: about panel, a column beside the map or a sheet on narrow screens */}
-      <div className="contents" {...aboutFocusHandlers}>
-        <ErrorBoundary
-          key={aboutAttempt}
-          fallback={
-            aboutOpen ? (
-              <PanelErrorFallback
-                title={aboutView === 'support' ? 'Support CrashMap' : 'About CrashMap'}
-                side="left"
-                closeLabel="Close"
-                closeButtonRef={attachInfoCloseButton}
-                onClose={closeAbout}
-              />
-            ) : null
-          }
-        >
-          <InfoPanel
-            view={aboutView}
-            open={aboutOpen}
-            onClose={closeAbout}
-            onSwitchView={setAboutView}
-            focusRequest={aboutFocusRequest}
-          />
-        </ErrorBoundary>
-      </div>
-
-      {/* Right of it: the filter bar (from the desktop width) above the map */}
+      {/* The filter bar (from the desktop width) above the map */}
       <div role="main" className="flex min-w-0 flex-1 flex-col">
         {isDesktop && (
           <div className="contents" {...filterBarFocusHandlers}>
@@ -293,7 +272,7 @@ export function AppShell() {
                 <div className="md:hidden">
                   <MapControlButton
                     ref={filterTriggerRef}
-                    onClick={() => setOverlayOpen(true)}
+                    onClick={() => setOpenPanel('filters')}
                     label="Open filters"
                   >
                     {filterState.isLoading ? (
@@ -361,6 +340,32 @@ export function AppShell() {
             </ErrorBoundary>
           )}
         </div>
+      </div>
+
+      {/* Right of the map: the panel, a column beside it or a sheet on narrow screens */}
+      <div className="contents" {...aboutFocusHandlers}>
+        <ErrorBoundary
+          key={aboutAttempt}
+          fallback={
+            aboutOpen ? (
+              <PanelErrorFallback
+                title={aboutView === 'support' ? 'Support CrashMap' : 'About CrashMap'}
+                side="right"
+                closeLabel="Close"
+                closeButtonRef={attachInfoCloseButton}
+                onClose={closeAbout}
+              />
+            ) : null
+          }
+        >
+          <InfoPanel
+            view={aboutView}
+            open={aboutOpen}
+            onClose={closeAbout}
+            onSwitchView={setOpenPanel}
+            focusRequest={aboutFocusRequest}
+          />
+        </ErrorBoundary>
       </div>
     </div>
   )
