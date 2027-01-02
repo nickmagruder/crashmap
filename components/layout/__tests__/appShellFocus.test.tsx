@@ -124,3 +124,33 @@ describe('AppShell focus when the window narrows', () => {
     expect(document.activeElement).toBe(document.body)
   })
 })
+
+describe('AppShell focus when the window widens', () => {
+  const mapRegion = () => document.getElementById('map-region')
+
+  beforeEach(() => resize(false))
+
+  it('moves focus from the removed "Open filters" button to the map', async () => {
+    await focus('Open filters')
+    await resize(true)
+    expect(byLabel('Open filters')).toBeNull()
+    expect(document.activeElement).toBe(mapRegion())
+  })
+
+  it('still moves focus if the button blurs after the width changed', async () => {
+    await focus('Open filters')
+    await act(async () => {
+      desktop = true
+      byLabel('Open filters')?.blur()
+    })
+    await resize(true)
+    expect(document.activeElement).toBe(mapRegion())
+  })
+
+  it('leaves focus alone when it had moved off the button', async () => {
+    await focus('Open filters')
+    await focus('Zoom in')
+    await resize(true)
+    expect(document.activeElement).toBe(byLabel('Zoom in'))
+  })
+})
