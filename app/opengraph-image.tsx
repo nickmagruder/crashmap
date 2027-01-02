@@ -1,12 +1,13 @@
 import { ImageResponse } from 'next/og'
-import { severityColors } from '@/lib/crashColors'
+import { severityMarks } from '@/lib/crashColors'
 import { SITE_NAME, SITE_URL, SOCIAL_IMAGE_ALT } from '@/lib/siteMetadata'
 
 export const alt = SOCIAL_IMAGE_ALT
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
-const COLORS = severityColors(false)
+// The dark basemap's fills, since the card is dark.
+const COLORS = severityMarks('dark', false).fill
 const SEVERITIES = [
   { label: 'Death', color: COLORS.Death },
   { label: 'Major injury', color: COLORS['Major Injury'] },

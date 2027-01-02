@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithFilters } from '@/components/__tests__/render'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
 import { InfoPanelContent } from '@/components/info/InfoPanelContent'
-import { CrashPopup, type SelectedCrash } from '@/components/map/CrashPopup'
+import type { SelectedCrash } from '@/components/map/CrashDetails'
+import { CrashPopup } from '@/components/map/CrashPopup'
 import { SeverityDot } from '@/components/map/SeverityDot'
 import type { FilterAction, SeverityBucket } from '@/context/FilterContext'
 
@@ -31,20 +32,23 @@ const ACCESSIBLE = {
 }
 const SIZE = { Death: 14, 'Major Injury': 12, 'Minor Injury': 11, None: 10 }
 const OPACITY = { Death: 0.85, 'Major Injury': 0.7, 'Minor Injury': 0.55, None: 0.5 }
+const SATELLITE_ON: FilterAction[] = [{ type: 'SET_SATELLITE', payload: true }]
 const BUCKETS: SeverityBucket[] = ['Death', 'Major Injury', 'Minor Injury', 'None']
 
-/** jsdom reports inline hex colors as rgb(). */
-function rgb(hex: string): string {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-  return `rgb(${r}, ${g}, ${b})`
+/** jsdom reports inline hex colors as rgb(), and rgba() when they're translucent. */
+function rgb(hex: string, alpha = 1): string {
+  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')
+  return alpha === 1 ? `rgb(${channels})` : `rgba(${channels}, ${alpha})`
 }
 
-function expected(colors: typeof STANDARD, bucket: SeverityBucket) {
+/** The fill carries the map's opacity, so that the outline stays opaque. */
+function expected(colors: typeof STANDARD, bucket: SeverityBucket, offset = 0) {
   return {
     width: `${SIZE[bucket]}px`,
     height: `${SIZE[bucket]}px`,
-    color: rgb(colors[bucket]),
-    opacity: String(OPACITY[bucket]),
+    color: rgb(colors[bucket], Number((OPACITY[bucket] + offset).toFixed(2))),
+    border: '1px solid var(--foreground)',
+    opacity: '',
     hidden: 'true',
   }
 }
@@ -55,6 +59,7 @@ function dots(root: ParentNode) {
     width: dot.style.width,
     height: dot.style.height,
     color: dot.style.backgroundColor,
+    border: dot.style.border,
     opacity: dot.style.opacity,
     hidden: dot.getAttribute('aria-hidden'),
   }))
@@ -106,17 +111,32 @@ describe.each([
   })
 })
 
+describe('in satellite view', () => {
+  // A white outline would vanish on a light panel, so the dot keeps the page's.
+  it.each(BUCKETS)('gives the %s dot the higher opacity and the same outline', (bucket) => {
+    const { container } = renderWithFilters(<SeverityDot bucket={bucket} />, SATELLITE_ON)
+    expect(dots(container)).toEqual([expected(STANDARD, bucket, 0.15)])
+  })
+})
+
 describe('crash popup', () => {
   it('popup uses the accessible palette when it is on', () => {
     const { container } = renderWithFilters(popup(), ACCESSIBLE_ON)
-    expect(dots(container)[0].color).toBe(rgb('#332288'))
+    expect(dots(container)[0].color).toBe(rgb('#332288', OPACITY.Death))
   })
 
   // `rawToBucket` passes an unmapped database value through, so the popup can get one.
   it.each([null, 'Something New'])('draws a gray dot for severity %s', (severity) => {
     const { container } = renderWithFilters(popup({ severity }), ACCESSIBLE_ON)
     expect(dots(container)).toEqual([
-      { width: '10px', height: '10px', color: rgb('#999999'), opacity: '', hidden: 'true' },
+      {
+        width: '10px',
+        height: '10px',
+        color: rgb('#999999'),
+        border: '1px solid rgba(0, 0, 0, 0.15)',
+        opacity: '',
+        hidden: 'true',
+      },
     ])
   })
 })
