@@ -85,6 +85,7 @@ describe('CrashDetails', () => {
     renderWithFilters(<CrashDetails crash={crash} />)
     const status = screen.getByRole('status')
     expect(status.textContent).toBe('')
+    expect(status.className).toBe('sr-only')
 
     const copy = screen.getByRole('button', { name: 'Copy report number' })
     await act(async () => {

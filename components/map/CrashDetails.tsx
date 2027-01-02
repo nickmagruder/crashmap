@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { SeverityDot } from '@/components/map/SeverityDot'
 import type { SeverityBucket } from '@/context/FilterContext'
 import { copyText } from '@/lib/clipboard'
-import { SEVERITY_OPACITY, UNKNOWN_SEVERITY_COLOR } from '@/lib/crashColors'
+import { severityMarks, UNKNOWN_SEVERITY_COLOR } from '@/lib/crashColors'
 
 export type SelectedCrash = {
   longitude: number
@@ -25,7 +25,7 @@ export type SelectedCrash = {
 
 // The server passes an unmapped database value through, so a severity can be none of the four.
 function isSeverityBucket(severity: string | null): severity is SeverityBucket {
-  return severity !== null && Object.hasOwn(SEVERITY_OPACITY, severity)
+  return severity !== null && Object.hasOwn(severityMarks('light', false).fill, severity)
 }
 
 function formatDate(dateStr: string): string {

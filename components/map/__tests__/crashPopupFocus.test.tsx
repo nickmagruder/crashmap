@@ -117,6 +117,7 @@ describe('crash popup focus', () => {
     await render(<MapContainer />)
     await openCrash()
     expect(document.activeElement).toBe(details())
+    expect(details()?.querySelector('[aria-label="Copy report number"]')).not.toBeNull()
   })
 
   it('moves focus back to the crash details when another crash opens', async () => {

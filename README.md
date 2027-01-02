@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.57
+**Version:** 0.7.58
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1268,6 +1268,10 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - Links in the About and Support panels, the "Support this App" link included, are underlined all the time, not only on hover, and the panels' faintest text now uses the full muted color, so it meets 4.5:1 contrast in both color modes (#381). Bumped version to 0.7.56.
 
+### 2027-01-01 — Outlined Dots
+
+- Crash dots have an outline that stands out from the map: the text color on the light and dark maps, white on satellite imagery (#382). It grows in from zoom 8 to 1px at zoom 10. The dots in the filters, map key and popup are outlined too. Bumped version to 0.7.57.
+
 ### 2027-01-01 — Crash Details on Their Own
 
-- What the crash popup shows moved into its own component, `CrashDetails`, so the restyled crash card can reuse it (#378). Nothing looks or behaves differently. Bumped version to 0.7.57.
+- What the crash popup shows moved into its own component, `CrashDetails`, so the restyled crash card can reuse it (#378). Nothing looks or behaves differently. Bumped version to 0.7.58.

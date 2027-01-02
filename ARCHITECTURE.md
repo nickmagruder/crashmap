@@ -356,7 +356,7 @@ Crash points use a **severity-based color and opacity gradient** on the Mapbox c
 | **Minor Injury** | "Suspected Minor Injury", "Possible Injury"            | Yellow (`#FDD835`)            | Tan (`#DDCC77`)                   | ~55%    | 6px         | ✅ Shown             |
 | **None**         | "No Apparent Injury", "Unknown"                        | Pale Yellow-Green (`#C5E1A5`) | Teal (`#44AA99`)                  | ~50%    | 5px         | ❌ Hidden by default |
 
-The accessible palette is toggled via an Eye button in the top-right controls bar (also a Switch in Map Controls in the filter panel). The Paul Tol Muted scheme is distinguishable under all forms of color vision deficiency (protanopia, deuteranopia, tritanopia). Severity colors and opacities live only in `lib/crashColors.ts` (`severityColors(accessible)`, `SEVERITY_OPACITY`), which `CrashLayer.tsx` reads for the map. Every dot outside the map is a `SeverityDot` (`components/map/SeverityDot.tsx`), used by `SeverityFilter.tsx`, the map key in `InfoPanelContent.tsx` and `CrashDetails.tsx`: the layer's color and base opacity (without the 0.15 the map adds on satellite), following the accessible setting, and a size that grows with severity (None 10px, Minor 11px, Major 12px, Death 14px). The popup shows a gray dot for a severity that is none of the four. The sharing card (`app/opengraph-image.tsx`) always uses the standard palette at full opacity.
+The accessible palette is toggled via an Eye button in the top-right controls bar (also a Switch in Map Controls in the filter panel). The Paul Tol Muted scheme is distinguishable under all forms of color vision deficiency (protanopia, deuteranopia, tritanopia). Severity colors, opacities and outlines live only in `lib/crashColors.ts` (`severityMarks(basemap, accessible)`), which `CrashLayer.tsx` reads for the map. The basemap is `light`, `dark` or `satellite`, from `useBasemap()` (`lib/useBasemap.ts`). Every dot outside the map is a `SeverityDot` (`components/map/SeverityDot.tsx`), used by `SeverityFilter.tsx`, the map key in `InfoPanelContent.tsx` and `CrashDetails.tsx`: the map's fill and opacity, following the accessible setting, a 1px outline in the page's `--foreground` (not the map's white on satellite, which would vanish on a light panel), and a size that grows with severity (None 10px, Minor 11px, Major 12px, Death 14px). The popup shows a gray dot for a severity that is none of the four. The sharing card (`app/opengraph-image.tsx`) always uses the standard palette at full opacity.
 
 #### Contrast (checked 2026-11-21, #199)
 
@@ -369,7 +369,9 @@ WCAG 2.1 SC 1.4.11 asks for 3:1 between a meaningful graphic and what's next to 
 | Minor Injury | 1.20 (1.36)     | 4.21 (10.43)   | 1.28 (1.58)       | 3.80 (8.99)      |
 | None         | 1.18 (1.39)     | 3.70 (10.18)   | 1.62 (2.75)       | 2.35 (5.17)      |
 
-**Rationale and status:** the palettes were chosen to rank severity (a hue and opacity ramp, with the most severe painted on top) and, for the accessible palette, to stay distinguishable under color vision deficiency. Contrast against the base map wasn't a goal. Size also encodes severity, and the popup and filters name the bucket, so color isn't the only cue (SC 1.4.1). But 10 of the 16 combinations fall below 3:1, so low-vision users can miss dots. The fix (likely a contrasting outline) is tracked in #227.
+**Rationale and status:** the palettes were chosen to rank severity (a hue and opacity ramp, with the most severe painted on top) and, for the accessible palette, to stay distinguishable under color vision deficiency. Contrast against the base map wasn't a goal. Size also encodes severity, and the popup and filters name the bucket, so color isn't the only cue (SC 1.4.1). But 10 of the 16 combinations fall below 3:1, so low-vision users can miss dots by their fill alone.
+
+**Outline (2027-01-01, #382):** from zoom 10 every dot has a 1px opaque outline, which is 17.8:1 against light land (13.2:1 on water) and 11.5:1 against dark land (13.0:1 on water). It grows from nothing at zoom 8, so below zoom 10 a dot may not reach 3:1. On satellite imagery the outline is white; imagery varies too much to measure. These are computed from the style colors, not sampled from a rendered map.
 
 **Mapbox implementation:** `CrashLayer.tsx` renders one GeoJSON source with four circle layers, one per bucket, stacked so the most severe is painted on top: `crashes-none`, `crashes-minor`, `crashes-major`, `crashes-death`. Each layer has the same shape:
 
@@ -379,10 +381,12 @@ WCAG 2.1 SC 1.4.11 asks for 3:1 between a meaningful graphic and what's next to 
   type="circle"
   filter={['==', ['get', 'severity'], 'Death']}
   paint={{
-    'circle-color': colors['Death'], // from lib/crashColors.ts
+    'circle-color': fill['Death'], // from lib/crashColors.ts
     'circle-opacity': 0.85, // 0.15 higher on satellite imagery
     'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 10, 8, 15, 18],
-    'circle-stroke-width': 0,
+    'circle-stroke-color': outline, // always fully opaque
+    'circle-stroke-opacity': 1,
+    'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0, 10, 1],
   }}
 />
 ```
@@ -849,8 +853,9 @@ Detailed per-file notes moved here from the agent context (`AGENTS.md` keeps a o
 - `sentry.edge.config.ts` — Edge-runtime `Sentry.init`; same environment, `enabled`, integrations and `dataCollection` as the server config
 - `lib/sentryConfig.ts` — Shared Sentry settings: `SENTRY_TUNNEL_PATH` (`/monitoring`), `SENTRY_DATA_COLLECTION` (no user info/IPs, cookies, HTTP headers or bodies, or DB query data; URL query params kept), `isHealthCheckTarget(target)` (true for `/api/health`, with or without a query), `isMapboxRequest(url)` (true for `mapbox.com` and its subdomains; tested in `lib/__tests__/sentryConfig.test.ts`), `MAPBOX_WORKER_SERIALIZE_ERROR`, and the environment settings: `resolveSentryEnvironment(env)` (`production`/`staging` only when Render's `RENDER` variable is set, by `RENDER_SERVICE_NAME`; `development` for `next dev`; otherwise `local`), which `next.config.ts` runs at build time and inlines as `NEXT_PUBLIC_SENTRY_ENVIRONMENT`; `SENTRY_ENVIRONMENT` reads it back; `SENTRY_ENABLED` is false for `local`, so local production builds (`next build` + `next start`) send nothing
 - `.lighthouserc.json` — Lighthouse CI config; targets `https://crashmap.io`; uploads to temporary public storage (report-only, never fails CI)
-- `lib/crashColors.ts` — The only home of the severity colors: `severityColors(accessible)` returns the standard or Paul Tol Muted palette as `Record<SeverityBucket, string>`; `SEVERITY_OPACITY` is each level's opacity on the map and on `SeverityDot`; `UNKNOWN_SEVERITY_COLOR` is the popup's gray for any other value
-- `components/map/SeverityDot.tsx` — Decorative (`aria-hidden`) dot for a severity level, in the map's color and opacity and the map key's size; follows `accessibleColors`, so it needs `FilterProvider`
+- `lib/crashColors.ts` — The only home of the severity colors: `severityMarks(basemap, accessible)` returns the outline, the standard or Paul Tol Muted fills as `Record<SeverityBucket, string>` and each level's opacity (0.15 higher on satellite); `UNKNOWN_SEVERITY_COLOR` is the popup's gray for any other value
+- `lib/useBasemap.ts` — `useBasemap()`: `light`, `dark` or `satellite`, from the color mode and the satellite setting; `light` during server rendering and hydration
+- `components/map/SeverityDot.tsx` — Decorative (`aria-hidden`) dot for a severity level, in the map's fill and opacity, the map key's size and a `--foreground` outline; follows `accessibleColors` and the basemap, so it needs `FilterProvider`
 - `lib/csv-export.ts` — `generateCsv(CrashRow[]) → string` (with BOM for Excel) and `downloadCsv(content, filename)` (Blob + anchor click); no external dependencies
 - `lib/clipboard.ts` — `copyText(text, clipboard?) → Promise<boolean>`: awaits `navigator.clipboard.writeText` and resolves `false` instead of rejecting when the clipboard is missing or the write is denied
 - `lib/useIsDesktop.ts` — `useIsDesktop()` hook (`useSyncExternalStore` on `DESKTOP_MEDIA_QUERY = '(min-width: 768px)'`, returning `false` during SSR) so mobile first load skips mounting desktop-only panels; tested in `lib/__tests__/useIsDesktop.test.ts`
