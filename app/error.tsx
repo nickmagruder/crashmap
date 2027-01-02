@@ -11,13 +11,13 @@ export default function Error({ error, reset }: { error: Error; reset: () => voi
   }, [error])
 
   return (
-    <div className="flex h-dvh w-full items-center justify-center bg-background">
+    <main className="flex h-dvh w-full items-center justify-center bg-background">
       <StatusMessage tone="error" className="max-w-[calc(100%-2rem)]">
         <p className="mb-2">Something went wrong.</p>
         <Button variant="ghost" onClick={reset}>
           Try again
         </Button>
       </StatusMessage>
-    </div>
+    </main>
   )
 }
