@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { renderWithFilters } from '@/components/__tests__/render'
 import { DateFilter } from '@/components/filters/DateFilter'
 import { GeographicFilter } from '@/components/filters/GeographicFilter'
-import { ModeToggle } from '@/components/filters/ModeToggle'
+import { ModeFilter } from '@/components/filters/ModeFilter'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
 import { FilterProvider } from '@/context/FilterContext'
 import { makeApolloCache } from '@/lib/apollo-cache'
@@ -169,27 +169,46 @@ describe('date presets', () => {
   })
 })
 
-describe('mode choices', () => {
+describe('mode select', () => {
+  const select = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Mode' })
+
+  it('offers All, Bicyclist and Pedestrian', () => {
+    renderWithFilters(<ModeFilter />)
+
+    expect(Array.from(select().options, (option) => option.text)).toEqual([
+      'All',
+      'Bicyclist',
+      'Pedestrian',
+    ])
+  })
+
   it.each([
-    ['All modes', null],
-    ['Bicyclists only', 'Bicyclist'],
-    ['Pedestrians only', 'Pedestrian'],
+    ['All', null],
+    ['Bicyclist', 'Bicyclist'],
+    ['Pedestrian', 'Pedestrian'],
   ] as const)('%s sets the mode to %s', async (name, mode) => {
     // Starting on another mode, so that every choice is a change.
-    const { state } = renderWithFilters(<ModeToggle />, [
+    const { state } = renderWithFilters(<ModeFilter />, [
       { type: 'SET_MODE', payload: mode === 'Bicyclist' ? 'Pedestrian' : 'Bicyclist' },
     ])
 
-    await userEvent.click(screen.getByRole('radio', { name }))
+    await userEvent.selectOptions(select(), name)
 
     expect(state().mode).toBe(mode)
+  })
+
+  // A shared link sets the mode through the same action.
+  it('shows the mode already set', () => {
+    renderWithFilters(<ModeFilter />, [{ type: 'SET_MODE', payload: 'Pedestrian' }])
+
+    expect(select().selectedOptions[0].text).toBe('Pedestrian')
   })
 })
 
 describe('filter accessibility', () => {
   const filters = (
     <>
-      <ModeToggle />
+      <ModeFilter />
       <DateFilter />
       <SeverityFilter />
       <GeographicFilter />

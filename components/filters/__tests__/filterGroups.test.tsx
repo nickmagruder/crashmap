@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { DateFilter } from '@/components/filters/DateFilter'
 import { GeographicFilter } from '@/components/filters/GeographicFilter'
-import { ModeToggle } from '@/components/filters/ModeToggle'
+import { ModeFilter } from '@/components/filters/ModeFilter'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
 import { FilterProvider } from '@/context/FilterContext'
 import { GET_CITIES, GET_COUNTIES } from '@/lib/graphql/queries'
@@ -54,8 +54,12 @@ function legendsOf(html: string): (string | undefined)[] {
 }
 
 describe('filter group names', () => {
-  it('names the mode choices', () => {
-    expect(namesOf(render(<ModeToggle />), 'radiogroup')).toEqual(['Mode'])
+  it('labels the mode select', () => {
+    const html = render(<ModeFilter />)
+    const id = html.match(/<select[^>]* id="([^"]*)"/)?.[1]
+
+    expect(id).toBeTruthy()
+    expect(html).toMatch(new RegExp(`<label[^>]* for="${id}"[^>]*>Mode</label>`))
   })
 
   it('names the date and severity groups', () => {
