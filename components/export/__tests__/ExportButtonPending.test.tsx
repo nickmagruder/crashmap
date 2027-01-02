@@ -39,26 +39,24 @@ vi.mock('@apollo/client/react', () => ({
 afterEach(cleanup)
 
 describe('ExportButton while exporting', () => {
-  it.each(['icon', 'full'] as const)(
-    'keeps focus, is aria-disabled and starts nothing else (%s)',
-    async (variant) => {
-      mocks.fetchCrashes.mockClear()
-      expect(initialState.updateWithMovement).toBe(false)
-      render(<ExportButton variant={variant} />)
-      const button = screen.getByRole('button', { name: 'Export CSV' })
-      expect(button.getAttribute('aria-disabled')).toBeNull()
+  it('keeps focus, is aria-disabled and starts nothing else', async () => {
+    mocks.fetchCrashes.mockClear()
+    expect(initialState.updateWithMovement).toBe(false)
+    render(<ExportButton />)
+    const button = screen.getByRole('button', { name: 'Export CSV' })
+    expect(button.getAttribute('aria-disabled')).toBeNull()
 
-      await userEvent.click(button)
-      expect(document.activeElement).toBe(button)
-      expect(button.getAttribute('aria-disabled')).toBe('true')
-      expect(button.hasAttribute('disabled')).toBe(false)
-      expect(button.querySelector('svg')?.classList).toContain('motion-safe:animate-spin')
+    await userEvent.click(button)
+    expect(document.activeElement).toBe(button)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.hasAttribute('disabled')).toBe(false)
+    expect(button.querySelector('svg')?.classList).toContain('motion-safe:animate-spin')
 
-      await userEvent.click(button)
-      await userEvent.keyboard('{Enter}')
-      expect(mocks.fetchCrashes).toHaveBeenCalledOnce()
-    }
-  )
+    await userEvent.click(button)
+    await userEvent.keyboard('{Enter}')
+    expect(mocks.fetchCrashes).toHaveBeenCalledOnce()
+  })
+
   it('stays focusable when the filters stop matching anything mid-export', async () => {
     const { rerender } = render(<ExportButton />)
     const button = screen.getByRole('button', { name: 'Export CSV' })

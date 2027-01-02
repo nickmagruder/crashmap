@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // Error boundaries only work in a client render, so this needs a DOM; most test files run in Node.
-import type { ReactNode, Ref } from 'react'
 import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import * as Sentry from '@sentry/nextjs'
@@ -8,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/AppShell'
 import { FilterProvider, useFilterContext } from '@/context/FilterContext'
 
-type Part = 'map' | 'info panel' | 'filter sheet' | 'filter panel' | 'summary bar' | 'export button'
+type Part = 'map' | 'info panel' | 'filter sheet' | 'filter bar' | 'summary bar'
 
 const failure = vi.hoisted(() => ({
   part: null as string | null,
@@ -28,8 +27,6 @@ vi.mock('@/components/map/MapContainer', () => ({
     return <p>Map</p>
   },
 }))
-
-type PanelProps = { onClose: () => void; closeButtonRef?: Ref<HTMLButtonElement> }
 
 vi.mock('@/components/info/InfoPanel', () => ({
   InfoPanel: ({ open, onClose }: { open: boolean; onClose: () => void }) => {
@@ -53,32 +50,21 @@ vi.mock('@/components/filters/FilterSheet', () => ({
     )
   },
 }))
-vi.mock('@/components/sidebar/Sidebar', () => ({
-  Sidebar: ({ onClose, closeButtonRef }: PanelProps) => {
-    failure.throwIf('filter panel')
-    return (
-      <aside aria-label="Working filter panel">
-        <button ref={closeButtonRef} onClick={onClose} aria-label="Close filters" />
-      </aside>
-    )
+vi.mock('@/components/filters/FiltersBar', () => ({
+  FiltersBar: () => {
+    failure.throwIf('filter bar')
+    return <div aria-label="Working filter bar" />
   },
 }))
 vi.mock('@/components/summary/SummaryBar', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/summary/SummaryBar')>()),
-  SummaryBar: (props: { actions?: ReactNode; announcedCount: number | null }) => {
+  SummaryBar: (props: { announcedCount: number | null }) => {
     failure.throwIf('summary bar')
     return (
       <div aria-label="Working summary bar">
         <p role="status">{props.announcedCount !== null && 'Count in the summary bar'}</p>
-        {props.actions}
       </div>
     )
-  },
-}))
-vi.mock('@/components/export/ExportButton', () => ({
-  ExportButton: () => {
-    failure.throwIf('export button')
-    return <button>Export</button>
   },
 }))
 
@@ -112,7 +98,7 @@ async function renderWithBroken(part: Part | null) {
       </FilterProvider>
     )
   )
-  // The panels and the export button load on demand.
+  // The panels load on demand.
   await act(() => vi.dynamicImportSettled())
 }
 
@@ -142,7 +128,7 @@ afterEach(async () => {
 describe('AppShell when a part throws', () => {
   const working = {
     'info panel': 'Working info panel',
-    'filter panel': 'Working filter panel',
+    'filter bar': 'Working filter bar',
     'summary bar': 'Working summary bar',
   }
 
@@ -156,9 +142,8 @@ describe('AppShell when a part throws', () => {
 
   it.each([
     ['info panel', 'info panel'],
-    ['filter panel', 'filter panel'],
+    ['filter bar', 'filter bar'],
     ['summary bar', 'summary bar'],
-    ['export button', 'summary bar'],
   ] as const)('contains an error in the %s and reports it', async (broken, lost) => {
     await renderWithBroken(broken)
     expect(container.textContent).toContain('Map')
@@ -188,16 +173,19 @@ describe('map fallback', () => {
   })
 })
 
-describe('crash count when the filter panel throws', () => {
+describe('the filter bar fallback', () => {
   const announced = () =>
     [...document.querySelectorAll('[role="status"]')].map((el) => el.textContent).filter(Boolean)
+  const fallback = () => document.querySelector('[role="group"][aria-label="Filters"]')
 
-  it('is announced by the fallback, then by the summary bar once that is closed', async () => {
-    await renderWithBroken('filter panel')
+  it('keeps the name, explains itself, has no close button and announces the count', async () => {
+    await renderWithBroken('filter bar')
+    expect(fallback()?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Something went wrong'
+    )
+    expect(fallback()?.querySelector('button')).toBeNull()
     expect(announced()).toEqual(['1,234 crashes'])
-
-    await click(byLabel('Close filters'))
-    expect(announced()).toEqual(['Count in the summary bar'])
+    expect(document.activeElement).toBe(document.body)
   })
 })
 
@@ -208,13 +196,6 @@ describe.each([
     close: 'Close',
     open: 'Open about panel',
     working: 'Working info panel',
-  },
-  {
-    part: 'filter panel',
-    name: 'Filters',
-    close: 'Close filters',
-    open: 'Open filters',
-    working: 'Working filter panel',
   },
 ] as const)('$part fallback', ({ part, name, close, open, working }) => {
   const closeButton = () =>
@@ -273,8 +254,7 @@ describe('info panel fallback below 768px', () => {
 
 describe('filter sheet fallback below 768px', () => {
   const fallback = () => panelNamed('Filters')
-  // Both widths' buttons are in the DOM here, since jsdom loads no CSS. The second is the phone's.
-  const openButton = () => document.querySelectorAll<HTMLElement>('[aria-label="Open filters"]')[1]
+  const openButton = () => byLabel('Open filters')
 
   it('shows with the crash count, takes focus, closes back to its button and retries', async () => {
     desktop = false

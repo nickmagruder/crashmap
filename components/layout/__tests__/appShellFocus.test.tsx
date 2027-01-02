@@ -16,12 +16,8 @@ vi.mock('@/components/info/InfoPanel', () => ({
       </aside>
     ),
 }))
-vi.mock('@/components/sidebar/Sidebar', () => ({
-  Sidebar: () => (
-    <aside>
-      <button aria-label="Filter control" />
-    </aside>
-  ),
+vi.mock('@/components/filters/FiltersBar', () => ({
+  FiltersBar: () => <button aria-label="Filter control" />,
 }))
 vi.mock('@/components/summary/SummaryBar', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/summary/SummaryBar')>()),
@@ -85,10 +81,9 @@ describe('AppShell focus when the window narrows', () => {
     expect(document.activeElement).toBe(byLabel('Open about'))
   })
 
-  // The second "Open filters" is the phone's: jsdom loads no CSS, so both are in the DOM.
-  const openFilters = () => document.querySelectorAll('[aria-label="Open filters"]')[1]
+  const openFilters = () => byLabel('Open filters')
 
-  it('moves focus from the removed filter panel to "Open filters"', async () => {
+  it('moves focus from the removed filter bar to "Open filters"', async () => {
     await focus('Filter control')
     await resize(false)
     expect(byLabel('Filter control')).toBeNull()
@@ -115,7 +110,7 @@ describe('AppShell focus when the window narrows', () => {
     expect(document.activeElement).toBe(openFilters())
   })
 
-  it('leaves focus alone when it had moved out of the panel', async () => {
+  it('leaves focus alone when it had moved out of the bar', async () => {
     await focus('Filter control')
     await focus('Zoom in')
     await resize(false)

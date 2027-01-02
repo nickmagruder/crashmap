@@ -130,7 +130,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 
 - Full-viewport map (`100dvh`) on every screen size.
 - Mobile (<768px): floating controls, filter sheet, About sheet, bottom summary bar with filter tags.
-- Desktop (≥768px): pinnable left About panel and right filter panel as flex siblings of the map.
+- Desktop (≥768px): pinnable left About panel beside the map, with the filter bar above the map.
 - `MapContainer` calls `map.resize()` whenever the map's container changes size, so panels and other layout changes need no resize call of their own.
 
 ### Gotchas
@@ -183,11 +183,10 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/map/CrashDetails.tsx`: what the popup shows about a crash; exports `SelectedCrash`
 - `components/map/MapControlButton.tsx`: the icon button floating over the map
 - `components/map/MapLoadingOverlay.tsx`: centered, delayed loading overlay over the map
-- `components/filters/`: date, geographic, mode and severity filters, the map options, and `FilterControls`, which both filter panels render; `FilterSheet` is the one below 768px
-- `components/sidebar/Sidebar.tsx`: desktop filter panel
-- `lib/usePanelFocus.ts`: focus on open and close for the desktop side panels
+- `components/filters/`: date, geographic, mode and severity filters, the map options, and `FilterControls`, which `FiltersBar` (the bar above the map, from 768px) and `FilterSheet` (below it) render
+- `lib/usePanelFocus.ts`: focus on open and close for the panel fallbacks, and on narrowing below 768px
 - `components/info/`: info and support panels (one About panel: beside the map, or a sheet below 768px)
-- `components/summary/SummaryBar.tsx`: active filter tags and export action
+- `components/summary/SummaryBar.tsx`: active filter tags
 - `components/export/ExportButton.tsx`, `lib/csv-export.ts`: CSV export
 - `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashDetails`)
 - `lib/zeroResultsToast.ts`: show/dismiss logic for the "No crashes match your filters" toast (used by `CrashLayer`)

@@ -55,9 +55,4 @@ describe('SummaryBar', () => {
   it('keeps the count region in the page, empty, while a panel shows the count', () => {
     expect(render({ announcedCount: null })).toMatch(/<p role="status"[^>]*><\/p>/)
   })
-
-  it('keeps the actions out of the live regions', () => {
-    const html = render({ activeFilters: [{ text: '1 Year' }], actions: 'Export' })
-    expect(html).toMatch(/<\/ul><\/div><div[^>]*>.*Export<\/div>/)
-  })
 })
