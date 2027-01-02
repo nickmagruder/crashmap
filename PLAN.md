@@ -269,7 +269,7 @@ Tracked in #199. Done in PRs #228 and #230 (2026-11-21). Verified on crashmap.io
 Tracked in #200.
 
 - [ ] Run axe DevTools automated scan on: home page, mobile overlay open, desktop sidebar open, crash popup open — resolve all Critical and Serious violations
-      Scanned on 2026-12-30 (axe-core 4.14.1, local build with mock data, light and dark). Fixed the unnamed date dialog. Still open: the `text-muted-foreground/60` credit and version text (2.29:1 light, 3.34:1 dark), a colour choice listed on #200
+      Scanned on 2026-12-30 (axe-core 4.14.1, local build with mock data, light and dark). Fixed the unnamed date dialog. The `text-muted-foreground/60` credit and version text it left open (2.29:1 light, 3.34:1 dark) was fixed in 0.7.56 (#381)
 - [x] Keyboard-only navigation test: tab through all interactive controls, verify skip link, focus trapping in overlays, Escape closes, focus restores on close
       Done on 2026-12-30 in Chromium, desktop and mobile widths; failures fixed in 0.7.25. Still open: crash dots can't be opened with the keyboard (2.1.1), which needs a design decision (#200)
 - [ ] Screen reader test (NVDA on Windows): map described, crash count announced on filter change, filter labels read correctly, external link new-window notices announced
