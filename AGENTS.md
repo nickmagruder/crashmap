@@ -114,12 +114,12 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 
 ### Map dots
 
-| Bucket       | Color     | Opacity | Base size (zoom 10) |
-| ------------ | --------- | ------- | ------------------- |
-| Death        | `#B71C1C` | 85%     | 8px                 |
-| Major Injury | `#F57C00` | 70%     | 7px                 |
-| Minor Injury | `#FDD835` | 55%     | 6px                 |
-| None         | `#C5E1A5` | 50%     | 5px                 |
+| Bucket       | Light     | Dark, satellite | Opacity | Base size (zoom 10) |
+| ------------ | --------- | --------------- | ------- | ------------------- |
+| Death        | `#7a1308` | `#ffc2a1`       | 85%     | 8px                 |
+| Major Injury | `#c4471c` | `#e2703f`       | 70%     | 7px                 |
+| Minor Injury | `#f08a4b` | `#a8462a`       | 55%     | 6px                 |
+| None         | `#6b7280` | `#9ca3af`       | 50%     | 5px                 |
 
 - Four Mapbox layers (`crashes-none` → `crashes-minor` → `crashes-major` → `crashes-death`) so higher severity paints on top; each has a `filter` and static paint.
 - Radius scales with zoom via `interpolate`: 1–2.5px at zoom 5, 9–18px at zoom 15.

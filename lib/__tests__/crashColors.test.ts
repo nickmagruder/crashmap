@@ -3,11 +3,17 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { severityMarks, type Basemap } from '@/lib/crashColors'
 
-const STANDARD = {
-  None: '#C5E1A5',
-  'Minor Injury': '#FDD835',
-  'Major Injury': '#F57C00',
-  Death: '#B71C1C',
+const LIGHT_LEVELS = {
+  None: '#6b7280',
+  'Minor Injury': '#f08a4b',
+  'Major Injury': '#c4471c',
+  Death: '#7a1308',
+}
+const DARK_LEVELS = {
+  None: '#9ca3af',
+  'Minor Injury': '#a8462a',
+  'Major Injury': '#e2703f',
+  Death: '#ffc2a1',
 }
 const ACCESSIBLE = {
   None: '#44AA99',
@@ -46,17 +52,40 @@ function contrast(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05)
 }
 
-/** `--foreground` in the top-level rule `selector` of `app/globals.css`. */
-function foreground(selector: ':root' | '\\.dark'): string | undefined {
+/** The custom property `name` in the top-level rule `selector` of `app/globals.css`. */
+function cssVar(selector: ':root' | '\\.dark', name: string): string | undefined {
   const css = readFileSync(path.resolve(import.meta.dirname, '../../app/globals.css'), 'utf8')
   const rule = css.match(new RegExp(`^${selector} \\{([^}]*)\\}`, 'm'))?.[1]
-  return rule?.match(/--foreground:\s*([^;]+);/)?.[1]
+  return rule?.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1]
+}
+
+/** The level colors the rest of the app uses, as fills by severity. */
+function levelVars(selector: ':root' | '\\.dark') {
+  return {
+    None: cssVar(selector, 'level-none'),
+    'Minor Injury': cssVar(selector, 'level-1'),
+    'Major Injury': cssVar(selector, 'level-2'),
+    Death: cssVar(selector, 'level-3'),
+  }
 }
 
 describe('severityMarks', () => {
-  it.each(BASEMAPS)('returns the standard and accessible fills on the %s basemap', (basemap) => {
-    expect(severityMarks(basemap, false).fill).toEqual(STANDARD)
+  it.each([
+    ['light', LIGHT_LEVELS],
+    ['dark', DARK_LEVELS],
+    ['satellite', DARK_LEVELS],
+  ] as const)('fills the %s basemap with its level colors', (basemap, levels) => {
+    expect(severityMarks(basemap, false).fill).toEqual(levels)
+  })
+
+  it.each(BASEMAPS)('returns the accessible fills on the %s basemap', (basemap) => {
     expect(severityMarks(basemap, true).fill).toEqual(ACCESSIBLE)
+  })
+
+  // Mapbox can't read CSS variables, so this stops the map and the rest of the app drifting apart.
+  it('fills with the level colors of app/globals.css', () => {
+    expect(severityMarks('light', false).fill).toEqual(levelVars(':root'))
+    expect(severityMarks('dark', false).fill).toEqual(levelVars('\\.dark'))
   })
 
   it.each(['light', 'dark'] as const)('draws the %s basemap at the base opacities', (basemap) => {
@@ -78,8 +107,8 @@ describe('severityMarks', () => {
   })
 
   it('outlines in the theme foreground, and in white on satellite', () => {
-    expect(severityMarks('light', false).outline).toBe(foreground(':root'))
-    expect(severityMarks('dark', false).outline).toBe(foreground('\\.dark'))
+    expect(severityMarks('light', false).outline).toBe(cssVar(':root', 'foreground'))
+    expect(severityMarks('dark', false).outline).toBe(cssVar('\\.dark', 'foreground'))
     expect(severityMarks('satellite', false).outline).toBe('#ffffff')
   })
 
