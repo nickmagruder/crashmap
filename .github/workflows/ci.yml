@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # The branch the change guards and version check compare with. CI runs on
-      # pushes, so it can't read a PR's base: `restyle/*` task branches target
-      # `staging` (AGENTS.md, "Restyle freeze"), and everything else `main`. A
+      # pushes, so it can't read a PR's base: `restyle/*` branches compare with
+      # `staging` (which doesn't currently exist), and everything else `main`. A
       # push to `staging` names itself, which both scripts treat like a push to
       # the default branch.
       GUARDS_BASE: ${{ (github.ref == 'refs/heads/staging' || startsWith(github.ref, 'refs/heads/restyle/')) && 'staging' || 'main' }}

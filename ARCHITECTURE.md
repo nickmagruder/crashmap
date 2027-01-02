@@ -682,7 +682,7 @@ The web service runs on a **paid instance type**, with the **Basic PostgreSQL pl
 
 ### Deployment pipeline
 
-Every push, on any branch, runs the `check` job: lint, knip, change guards, version check, format check, typecheck, tests with coverage thresholds, codegen drift and build. The change guards and version check compare with `GUARDS_BASE`: `staging` on `restyle/*` branches and on `staging` itself, otherwise `main`. A push to either of those two long-lived branches only warns from the guards and skips the version check. A push to `main` runs `check` again, then:
+Every push, on any branch, runs the `check` job: lint, knip, change guards, version check, format check, typecheck, tests with coverage thresholds, codegen drift and build. The change guards and version check compare with `GUARDS_BASE`: `staging` on `restyle/*` branches and on `staging` itself, otherwise `main`. A push to `main` or `staging` only warns from the guards and skips the version check. A push to `main` runs `check` again, then:
 
 1. `deploy` calls Render's deploy hook.
 2. `wait-for-deploy` polls `/api/health` until it reports the pushed commit or a newer one.

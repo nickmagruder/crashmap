@@ -257,7 +257,7 @@ The API is rate-limited to **60 requests per minute per IP** and enforces a quer
 CrashMap is deployed on [Render](https://render.com/) using `output: 'standalone'` in Next.js.
 
 - **Production** (`main` branch): deploys automatically after CI passes via a Render deploy hook
-- **Staging** (`staging` branch): the restyle branch while `main` is frozen (`AGENTS.md`, "Restyle freeze"); once the service is switched on, Render deploys it on every push, and CI then waits for the commit and smoke-tests it
+- **Staging** (`staging` branch): no `staging` branch currently exists. If one is pushed, Render deploys it while the service is on, and CI waits for the commit and smoke-tests it
 
 Build command:
 
