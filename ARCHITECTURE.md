@@ -379,12 +379,12 @@ WCAG 2.1 SC 1.4.11 asks for 3:1 between a meaningful graphic and what's next to 
 
 The standard fills as they rendered on the light and dark basemaps, opacity included, then run through protanopia, deuteranopia and tritanopia simulation (Machado 2009, full severity):
 
-The dots sampled on the dark map sat on streets (`road-simple`, `hsl(0, 0%, 24%)`, about `#3d3d3d`), where crashes are, not on the land color the contrast table uses, so the dark samples are a little lighter than a blend over land. Against that road color the dark fills are 5.54:1 (Death), 2.40:1 (Major), 1.36:1 (Minor) and 2.18:1 (None), and the outline is 8.6:1.
-
 | Basemap | None      | Minor     | Major     | Death     |
 | ------- | --------- | --------- | --------- | --------- |
 | Light   | `#b4b8bf` | `#f7bf9c` | `#d67f61` | `#8c342b` |
 | Dark    | `#6c6f75` | `#784233` | `#b0603e` | `#e1ad91` |
+
+The dots sampled on the dark map sat on streets (`road-simple`, `hsl(0, 0%, 24%)`, about `#3d3d3d`), where crashes are, not on the land color the contrast table uses, so the dark samples are a little lighter than a blend over land. Against that road color the dark fills are 5.54:1 (Death), 2.40:1 (Major), 1.36:1 (Minor) and 2.18:1 (None), and the outline is 8.6:1.
 
 ![The four level colors on the light and dark basemaps, as seen with typical vision, protanopia, deuteranopia and tritanopia](docs/color-checks/level-colors.svg)
 

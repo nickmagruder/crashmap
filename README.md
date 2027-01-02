@@ -37,14 +37,14 @@ For the full import workflow (fetch → generate → import → refresh → vali
 
 Crashes are rendered in four layers so higher-severity dots always appear on top:
 
-| Severity       | Color          | Meaning                               |
-| -------------- | -------------- | ------------------------------------- |
-| Death          | Deepest orange | Fatal crash                           |
-| Major Injury   | Middle orange  | Suspected serious injury              |
-| Minor Injury   | Palest orange  | Suspected minor or possible injury    |
-| None / Unknown | Gray           | No apparent injury or unknown outcome |
+| Severity       | Color         | Meaning                               |
+| -------------- | ------------- | ------------------------------------- |
+| Death          | Deep orange   | Fatal crash                           |
+| Major Injury   | Middle orange | Suspected serious injury              |
+| Minor Injury   | Light orange  | Suspected minor or possible injury    |
+| None / Unknown | Gray          | No apparent injury or unknown outcome |
 
-The ramp gets darker with severity on the light map and lighter on the dark and satellite maps.
+Those shades are the light map’s. The ramp gets darker with severity there, and runs the other way, lighter with severity, on the dark and satellite maps.
 
 An **accessible color palette** (Paul Tol Muted scheme — teal, tan, rose, indigo) is available via the Eye icon for users with color vision differences.
 
