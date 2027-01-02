@@ -8,8 +8,8 @@ interface MobileOverlayProps {
 }
 
 /**
- * Full-screen modal for mobile. Radix keeps focus inside, closes on Escape (after any open select or
- * calendar inside it) and hides the page behind it. Give it a `Dialog.Title` for its name. The caller
+ * Full-screen modal for mobile. Radix keeps focus inside, closes on Escape (after any open select
+ * inside it) and hides the page behind it. Give it a `Dialog.Title` for its name. The caller
  * returns focus when it closes, since the button that opened it isn't a `Dialog.Trigger`.
  */
 export function MobileOverlay({ onClose, children }: MobileOverlayProps) {

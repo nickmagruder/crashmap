@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.62
+**Version:** 0.7.63
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1293,3 +1293,11 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2027-01-01 — New Severity Colors
 
 - The map dots, filters, map key, popup and sharing card use new standard colors: gray for no injury and a three-step orange ramp for minor, major and fatal, darker for more severe on the light map and lighter for more severe on the dark and satellite maps (#383). "Accessible colors" is unchanged. Bumped version to 0.7.62.
+
+### 2027-01-01 — Date inputs replace the calendar
+
+- Choosing Custom now shows Start date and End date inputs in place of the calendar popover. Typed dates apply once, when focus leaves the two inputs or on Enter
+- Invalid dates say why under the field instead of in a toast
+- Removed `@daypicker/react` and the `calendar` and `popover` components; added derailleur's `input` (#368)
+
+Bumped version to 0.7.63.

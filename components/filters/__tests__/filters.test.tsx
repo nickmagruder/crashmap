@@ -1,18 +1,24 @@
 // @vitest-environment jsdom
 import { ApolloClient, ApolloLink, Observable } from '@apollo/client'
 import { ApolloProvider } from '@apollo/client/react'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { format } from 'date-fns'
 import { axe } from 'jest-axe'
-import { describe, expect, it } from 'vitest'
+import { useEffect, type ReactElement } from 'react'
+import { describe, expect, it, vi } from 'vitest'
 import { renderWithFilters } from '@/components/__tests__/render'
 import { DateFilter } from '@/components/filters/DateFilter'
 import { GeographicFilter } from '@/components/filters/GeographicFilter'
 import { MapOptions } from '@/components/filters/MapOptions'
 import { ModeFilter } from '@/components/filters/ModeFilter'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
-import { FilterProvider } from '@/context/FilterContext'
+import { FilterOverlay } from '@/components/overlay/FilterOverlay'
+import {
+  FilterProvider,
+  useFilterContext,
+  type FilterAction,
+  type FilterState,
+} from '@/context/FilterContext'
 import { makeApolloCache } from '@/lib/apollo-cache'
 import { decodeFilterParams } from '@/lib/filterUrlState'
 
@@ -255,16 +261,17 @@ describe('date select', () => {
     expect(shown()).toBe(name)
   })
 
-  it('offers the calendar, without changing the filter, once Custom is chosen', async () => {
+  it('offers both date inputs, without changing the filter, once Custom is chosen', async () => {
     const { state } = renderWithFilters(<DateFilter />)
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByLabelText('Start date')).toBeNull()
     const before = state().dateFilter
 
     await userEvent.selectOptions(select(), 'Custom')
 
     expect(state().dateFilter).toEqual(before)
     expect(shown()).toBe('Custom')
-    expect(screen.getByRole('button')).toBeDefined()
+    expect(startDate()).toBeDefined()
+    expect(endDate()).toBeDefined()
   })
 
   it('clears the date when Choose dates is chosen', async () => {
@@ -275,33 +282,185 @@ describe('date select', () => {
 
     expect(state().dateFilter).toEqual({ type: 'none' })
     expect(shown()).toBe('Choose dates')
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByLabelText('Start date')).toBeNull()
   })
+})
 
-  it('sets the range picked in the calendar after Custom', async () => {
-    const { state } = renderWithFilters(<DateFilter />, [{ type: 'CLEAR_DATE' }])
+const startDate = () => screen.getByLabelText<HTMLInputElement>('Start date')
+const endDate = () => screen.getByLabelText<HTMLInputElement>('End date')
+// jsdom has no date picker or segments, so a whole value is set at once.
+const enter = (input: HTMLInputElement, value: string) =>
+  fireEvent.change(input, { target: { value } })
+
+const BOUNDS: FilterAction = {
+  type: 'SET_DATE_BOUNDS',
+  payload: { minDate: '2015-01-01', maxDate: '2025-10-26' },
+}
+const RANGE: FilterAction = {
+  type: 'SET_DATE_RANGE',
+  payload: { startDate: '2025-01-01', endDate: '2025-02-01' },
+}
+
+/** Renders the date filter, and records each date the filter is given after the first. */
+function renderDates(actions: FilterAction[], ui: ReactElement = <DateFilter />) {
+  const seen: FilterState['dateFilter'][] = []
+  function Changes() {
+    const { dateFilter } = useFilterContext().filterState
+    useEffect(() => {
+      seen.push(dateFilter)
+    }, [dateFilter])
+    return null
+  }
+  const view = renderWithFilters(
+    <>
+      <Changes />
+      {ui}
+    </>,
+    actions
+  )
+  const start = seen.length
+  return { ...view, changes: () => seen.slice(start) }
+}
+
+describe('date inputs', () => {
+  const select = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Dates' })
+
+  it.each([
+    ['a preset', { type: 'SET_DATE_PRESET', payload: '90d' }, '2025-07-28', '2025-10-26'],
+    ['a range', RANGE, '2025-01-01', '2025-02-01'],
+    ['a year', { type: 'SET_DATE_YEAR', payload: 2024 }, '2024-01-01', '2024-12-31'],
+    ['no date', { type: 'CLEAR_DATE' }, '', ''],
+  ] as const)('fills both inputs for %s', async (_, action, start, end) => {
+    renderDates([BOUNDS, action])
+
     await userEvent.selectOptions(select(), 'Custom')
-    await userEvent.click(screen.getByRole('button', { name: 'Custom range…' }))
 
-    await userEvent.click(await screen.findByRole('button', { name: / 10th, / }))
-    await userEvent.click(screen.getByRole('button', { name: / 12th, / }))
-
-    const day = (d: number) => format(new Date().setDate(d), 'yyyy-MM-dd')
-    expect(state().dateFilter).toEqual({ type: 'range', startDate: day(10), endDate: day(12) })
-    expect(shown()).toBe('Custom')
+    expect(startDate().value).toBe(start)
+    expect(endDate().value).toBe(end)
   })
 
-  it('keeps the calendar and its focus after Clear', async () => {
-    const { state } = renderWithFilters(<DateFilter />, [
-      { type: 'SET_DATE_RANGE', payload: { startDate: '2025-01-01', endDate: '2025-02-01' } },
-    ])
-    await userEvent.click(screen.getByRole('button', { name: /^Date range:/ }))
+  it('leaves the inputs empty for a preset when the bounds failed to load', async () => {
+    renderDates([])
 
-    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    await userEvent.selectOptions(select(), 'Custom')
 
-    expect(state().dateFilter).toEqual({ type: 'none' })
-    expect(shown()).toBe('Custom')
-    expect(screen.getByRole('dialog', { name: 'Choose a date range' })).toBe(document.activeElement)
+    expect(startDate().value).toBe('')
+    expect(endDate().value).toBe('')
+  })
+
+  it('applies several changes once, on leaving both inputs', async () => {
+    const { changes } = renderDates([BOUNDS, RANGE])
+    startDate().focus()
+    enter(startDate(), '2025-01-02')
+    enter(startDate(), '2025-01-03')
+    await userEvent.tab()
+    expect(document.activeElement).toBe(endDate())
+    expect(changes()).toEqual([])
+    enter(endDate(), '2025-03-01')
+
+    await userEvent.tab()
+
+    expect(changes()).toEqual([{ type: 'range', startDate: '2025-01-03', endDate: '2025-03-01' }])
+  })
+
+  it('applies on Enter, and not again on leaving', async () => {
+    const { changes } = renderDates([BOUNDS, RANGE])
+    endDate().focus()
+    enter(endDate(), '2025-03-01')
+
+    await userEvent.keyboard('{Enter}')
+    expect(changes()).toEqual([{ type: 'range', startDate: '2025-01-01', endDate: '2025-03-01' }])
+
+    await userEvent.tab()
+    expect(changes()).toHaveLength(1)
+  })
+
+  it('sends nothing for an unchanged pair', async () => {
+    const { changes } = renderDates([BOUNDS, { type: 'SET_DATE_PRESET', payload: '90d' }])
+    await userEvent.selectOptions(select(), 'Custom')
+    startDate().focus()
+
+    await userEvent.keyboard('{Enter}')
+    await userEvent.tab()
+    await userEvent.tab()
+
+    expect(changes()).toEqual([])
+  })
+
+  it('sends nothing for an incomplete pair', async () => {
+    const { changes } = renderDates([BOUNDS, RANGE])
+    startDate().focus()
+    enter(startDate(), '')
+
+    await userEvent.keyboard('{Enter}')
+
+    expect(changes()).toEqual([])
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it.each([
+    ['2025-03-01', '2025-02-01', 'Start date must be on or before the end date.', 'End date'],
+    ['2014-01-01', '2025-02-01', 'Dates must be between 01/01/2015 and 10/26/2025.', 'Start date'],
+    ['2025-01-01', '2026-02-01', 'Dates must be between 01/01/2015 and 10/26/2025.', 'End date'],
+  ])('shows why %s to %s is invalid, on the field', async (start, end, message, field) => {
+    const { changes } = renderDates([BOUNDS, RANGE])
+    endDate().focus()
+    enter(startDate(), start)
+    enter(endDate(), end)
+
+    await userEvent.keyboard('{Enter}')
+
+    expect(changes()).toEqual([])
+    expect(screen.getByRole('alert').textContent).toBe(message)
+    const marked = screen.getByLabelText(field)
+    expect(marked.getAttribute('aria-invalid')).toBe('true')
+    expect(marked.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id)
+
+    // Putting the dates back takes the error away.
+    enter(startDate(), '2025-01-01')
+    enter(endDate(), '2025-02-01')
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it.each([
+    ['fixing a start outside the data', 'Start date', '2014-01-01', '2025-01-05'],
+    ['retyping the start under an order error', 'Start date', '2025-03-01', '0002-03-01'],
+  ])('takes the error away while %s', async (_, field, bad, next) => {
+    renderDates([BOUNDS, RANGE])
+    startDate().focus()
+    enter(startDate(), bad)
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('alert')).toBeDefined()
+
+    enter(screen.getByLabelText<HTMLInputElement>(field), next)
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(startDate().getAttribute('aria-invalid')).toBeNull()
+    expect(endDate().getAttribute('aria-invalid')).toBeNull()
+  })
+
+  it('drops unapplied dates when another date choice is made', async () => {
+    renderDates([BOUNDS, RANGE])
+    enter(startDate(), '2025-01-09')
+
+    await userEvent.selectOptions(select(), '90 Days')
+    await userEvent.selectOptions(select(), 'Custom')
+
+    expect(startDate().value).toBe('2025-07-28')
+  })
+
+  it('applies a finished pair when the phone overlay closes', () => {
+    const onClose = vi.fn()
+    const { changes } = renderDates([BOUNDS, RANGE], <FilterOverlay onClose={onClose} />)
+    endDate().focus()
+    enter(endDate(), '2025-03-01')
+
+    // Unlike userEvent, this leaves focus where it is, as a tap does in some browsers.
+    fireEvent.click(screen.getByRole('button', { name: 'Close filters' }))
+
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(changes()).toEqual([{ type: 'range', startDate: '2025-01-01', endDate: '2025-03-01' }])
   })
 })
 
