@@ -179,7 +179,8 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/layout/DateRangeErrorToast.tsx`: message for when the dataset's date range fails to load
 - `components/map/MapContainer.tsx`: Mapbox map, styles, popup camera behavior
 - `components/map/CrashLayer.tsx`: crash query, GeoJSON layers, auto-zoom, display cap
-- `components/map/CrashPopup.tsx`: crash detail popup
+- `components/map/CrashPopup.tsx`: the Mapbox popup for a crash, its focus and Escape handling
+- `components/map/CrashDetails.tsx`: what the popup shows about a crash; exports `SelectedCrash`
 - `components/map/MapControlButton.tsx`: the icon button floating over the map
 - `components/map/MapLoadingOverlay.tsx`: centered, delayed loading overlay over the map
 - `components/filters/`: date, geographic, mode and severity filters, and `FilterControls`, which both filter panels render
@@ -189,7 +190,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/info/`: info and support panels (desktop side panel, mobile overlay)
 - `components/summary/SummaryBar.tsx`: active filter tags and export action
 - `components/export/ExportButton.tsx`, `lib/csv-export.ts`: CSV export
-- `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashPopup`)
+- `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashDetails`)
 - `lib/zeroResultsToast.ts`: show/dismiss logic for the "No crashes match your filters" toast (used by `CrashLayer`)
 - `lib/crashColors.ts`: standard and accessible severity palettes and opacities
 - `components/map/SeverityDot.tsx`: the severity dot used outside the map

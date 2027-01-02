@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { CrashPopup, type SelectedCrash } from '@/components/map/CrashPopup'
+import type { SelectedCrash } from '@/components/map/CrashDetails'
+import { CrashPopup } from '@/components/map/CrashPopup'
 import { FilterProvider } from '@/context/FilterContext'
 
 const popupProps = vi.hoisted(() => vi.fn())
@@ -40,11 +41,5 @@ describe('CrashPopup', () => {
     const html = render()
     expect(popupProps).toHaveBeenCalledWith(expect.objectContaining({ focusAfterOpen: false }))
     expect(html).toMatch(/^<div role="group" aria-label="Crash details" tabindex="-1"/)
-  })
-
-  it('has a live region ready to announce a copied report number', () => {
-    const html = render()
-    expect(html).toContain('aria-label="Copy report number"')
-    expect(html).toContain('<span role="status" class="sr-only"></span>')
   })
 })
