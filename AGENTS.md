@@ -130,7 +130,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 
 - Full-viewport map (`100dvh`) on every screen size.
 - Mobile (<768px): floating controls, filter sheet, About sheet, bottom summary bar with filter tags.
-- Desktop (≥768px): pinnable left About panel beside the map, with the filter bar above the map.
+- Desktop (≥768px): About panel on the right of the map, with the filter bar above the map.
 - `MapContainer` calls `map.resize()` whenever the map's container changes size, so panels and other layout changes need no resize call of their own.
 
 ### Gotchas
