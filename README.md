@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.54
+**Version:** 0.7.55
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1259,3 +1259,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2027-01-01 — Active Filter Tags
 
 - The summary bar shows each active filter as a derailleur tag, a bordered label in IBM Plex Mono, in place of the gray pill (#371). A long filter now wraps inside its tag. Bumped version to 0.7.54.
+
+### 2027-01-01 — Bigger Severity Checkboxes
+
+- The severity filter uses derailleur's checkbox, a browser checkbox in a 44px square, and the whole row toggles it (#369). The four boxes are grouped in a fieldset named Severity. Bumped version to 0.7.55.
