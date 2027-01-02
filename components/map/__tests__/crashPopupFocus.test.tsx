@@ -2,9 +2,9 @@
 // The popup's focus and Escape behaviour needs a DOM; the other test files run in Node.
 import { act, useImperativeHandle, useState, type ReactNode, type Ref } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { MapContainer } from '@/components/map/MapContainer'
-import { Dialog } from 'radix-ui'
+import { DetailPanel } from '@/components/ui/detail-panel'
 
 type MapClick = (event: { features?: unknown[] }) => void
 
@@ -178,16 +178,23 @@ describe('crash popup Escape', () => {
     const [open, setOpen] = useState(true)
     return (
       open && (
-        <Dialog.Root open onOpenChange={setOpen}>
-          <Dialog.Content aria-describedby={undefined}>
-            <Dialog.Title>On top</Dialog.Title>
-          </Dialog.Content>
-        </Dialog.Root>
+        <DetailPanel label="On top" open onClose={() => setOpen(false)}>
+          <p>Content</p>
+        </DetailPanel>
       )
     )
   }
 
   it('closes only the dialog on top, then the popup on the next press', async () => {
+    // DetailPanel reads the screen width to pick its side.
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
     await render(<MapContainer />)
     await openCrash()
     await render(

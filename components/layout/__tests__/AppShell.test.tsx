@@ -240,6 +240,13 @@ describe('crossing 768px with the filters', () => {
       },
     },
     { how: 'moving to a map button', leave: async () => button('Map control').focus() },
+    {
+      how: 'moving to a map button that then loses focus',
+      leave: async () => {
+        button('Map control').focus()
+        button('Map control').blur()
+      },
+    },
   ])('leaves focus alone on narrowing after $how', async ({ leave }) => {
     await renderAtWidth(true)
     await act(async () => severity().focus())
