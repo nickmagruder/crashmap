@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.62
+**Version:** 0.7.63
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -37,12 +37,14 @@ For the full import workflow (fetch → generate → import → refresh → vali
 
 Crashes are rendered in four layers so higher-severity dots always appear on top:
 
-| Severity       | Color      | Meaning                               |
-| -------------- | ---------- | ------------------------------------- |
-| Death          | Dark red   | Fatal crash                           |
-| Major Injury   | Orange     | Suspected serious injury              |
-| Minor Injury   | Yellow     | Suspected minor or possible injury    |
-| None / Unknown | Pale green | No apparent injury or unknown outcome |
+| Severity       | Color         | Meaning                               |
+| -------------- | ------------- | ------------------------------------- |
+| Death          | Deep orange   | Fatal crash                           |
+| Major Injury   | Middle orange | Suspected serious injury              |
+| Minor Injury   | Light orange  | Suspected minor or possible injury    |
+| None / Unknown | Gray          | No apparent injury or unknown outcome |
+
+Those shades are the light map’s. The ramp gets darker with severity there, and runs the other way, lighter with severity, on the dark and satellite maps.
 
 An **accessible color palette** (Paul Tol Muted scheme — teal, tan, rose, indigo) is available via the Eye icon for users with color vision differences.
 
@@ -1288,10 +1290,14 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - The date presets are now one "Dates" select in place of five buttons, with "Choose dates" to clear the date and "Custom" to show the calendar button (#367). Bumped version to 0.7.61.
 
+### 2027-01-01 — New Severity Colors
+
+- The map dots, filters, map key, popup and sharing card use new standard colors: gray for no injury and a three-step orange ramp for minor, major and fatal, darker for more severe on the light map and lighter for more severe on the dark and satellite maps (#383). "Accessible colors" is unchanged. Bumped version to 0.7.62.
+
 ### 2027-01-01 — Date inputs replace the calendar
 
 - Choosing Custom now shows Start date and End date inputs in place of the calendar popover. Typed dates apply once, when focus leaves the two inputs or on Enter
 - Invalid dates say why under the field instead of in a toast
 - Removed `@daypicker/react` and the `calendar` and `popover` components; added derailleur's `input` (#368)
 
-Bumped version to 0.7.62.
+Bumped version to 0.7.63.

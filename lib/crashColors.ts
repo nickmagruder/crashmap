@@ -6,14 +6,30 @@ type ColorMap = Record<SeverityBucket, string>
 export type Basemap = 'light' | 'dark' | 'satellite'
 
 /**
- * Standard severity color palette.
+ * Standard severity fills: the `--level-none` and `--level-1` to `--level-3` colors of
+ * `app/globals.css`, which Mapbox can't read itself. The further a level is from the basemap, the
+ * more severe it is, so the ramp runs dark on light and light on dark.
  * Rendered bottom-to-top: None → Minor → Major → Death.
  */
-const STANDARD_COLORS: ColorMap = {
-  None: '#C5E1A5',
-  'Minor Injury': '#FDD835',
-  'Major Injury': '#F57C00',
-  Death: '#B71C1C',
+const LIGHT_LEVELS: ColorMap = {
+  None: '#6b7280',
+  'Minor Injury': '#f08a4b',
+  'Major Injury': '#c4471c',
+  Death: '#7a1308',
+}
+
+const DARK_LEVELS: ColorMap = {
+  None: '#9ca3af',
+  'Minor Injury': '#a8462a',
+  'Major Injury': '#e2703f',
+  Death: '#ffc2a1',
+}
+
+/** Satellite imagery is mostly dark, so it takes the dark fills. */
+const STANDARD_COLORS: Record<Basemap, ColorMap> = {
+  light: LIGHT_LEVELS,
+  dark: DARK_LEVELS,
+  satellite: DARK_LEVELS,
 }
 
 /**
@@ -57,7 +73,7 @@ export function severityMarks(
   const boost = basemap === 'satellite' ? SATELLITE_BOOST : 0
   return {
     outline: OUTLINE[basemap],
-    fill: accessible ? ACCESSIBLE_COLORS : STANDARD_COLORS,
+    fill: accessible ? ACCESSIBLE_COLORS : STANDARD_COLORS[basemap],
     opacity: {
       None: OPACITY.None + boost,
       'Minor Injury': OPACITY['Minor Injury'] + boost,

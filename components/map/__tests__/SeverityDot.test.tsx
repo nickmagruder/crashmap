@@ -18,11 +18,18 @@ afterEach(cleanup)
 
 const ACCESSIBLE_ON: FilterAction[] = [{ type: 'SET_ACCESSIBLE_COLORS', payload: true }]
 
+// No theme provider here, so the dots are drawn for the light basemap.
 const STANDARD = {
-  Death: '#B71C1C',
-  'Major Injury': '#F57C00',
-  'Minor Injury': '#FDD835',
-  None: '#C5E1A5',
+  Death: '#7a1308',
+  'Major Injury': '#c4471c',
+  'Minor Injury': '#f08a4b',
+  None: '#6b7280',
+}
+const SATELLITE_STANDARD = {
+  Death: '#ffc2a1',
+  'Major Injury': '#e2703f',
+  'Minor Injury': '#a8462a',
+  None: '#9ca3af',
 }
 const ACCESSIBLE = {
   Death: '#332288',
@@ -113,9 +120,9 @@ describe.each([
 
 describe('in satellite view', () => {
   // A white outline would vanish on a light panel, so the dot keeps the page's.
-  it.each(BUCKETS)('gives the %s dot the higher opacity and the same outline', (bucket) => {
+  it.each(BUCKETS)('gives the %s dot the imagery fill, opacity and page outline', (bucket) => {
     const { container } = renderWithFilters(<SeverityDot bucket={bucket} />, SATELLITE_ON)
-    expect(dots(container)).toEqual([expected(STANDARD, bucket, 0.15)])
+    expect(dots(container)).toEqual([expected(SATELLITE_STANDARD, bucket, 0.15)])
   })
 })
 
