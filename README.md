@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.75
+**Version:** 0.7.76
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1387,3 +1387,9 @@ Bumped version to 0.7.73.
 - The restyle is released, so `main` takes normal changes again and the freeze is out of `AGENTS.md` and `CONTRIBUTING.md`
 - Dependabot version updates are back on
 - Bumped version to 0.7.75.
+
+### 2027-01-02 — Request Handling Hardening
+
+- Tighter limits and input checks on the API and the Sentry tunnel, which is now the route `app/monitoring/route.ts`
+- Safer CSV export cells, and an HSTS response header outside development
+- Bumped version to 0.7.76.

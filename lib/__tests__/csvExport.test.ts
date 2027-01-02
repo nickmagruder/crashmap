@@ -16,4 +16,15 @@ describe('generateCsv', () => {
     expect(csv).toContain('"The ""Junction"""')
     expect(csv).toContain('"City\nStreet"')
   })
+
+  it('quotes a value holding a carriage return', () => {
+    expect(generateCsv([{ colliRptNum: 'A\rB' }])).toContain('"A\rB",')
+  })
+
+  it('keeps text from being read as a formula, but leaves numbers alone', () => {
+    const row = generateCsv([{ colliRptNum: '=1+1', city: '@name', longitude: -122.3 }])
+    expect(row).toContain("'=1+1,")
+    expect(row).toContain("'@name")
+    expect(row).toContain(',-122.3')
+  })
 })

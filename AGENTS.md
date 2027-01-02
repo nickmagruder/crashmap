@@ -159,6 +159,8 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `lib/graphql/oneNamePerField.ts`: validation rule, one response name per field in an operation
 - `app/api/health/route.ts`: `GET /api/health` for Render health checks; returns the deployed commit (`RENDER_GIT_COMMIT`), which CI's `wait-for-deploy` polls
 - `lib/rate-limit.ts`: in-memory 60 req/min per-IP limiter
+- `lib/body-limit.ts`: size-capped request body reader
+- `app/monitoring/route.ts`: the Sentry tunnel route (rate limit and size cap, then `handleTunnelRequest`)
 - `app/apollo-provider.tsx`, `lib/apollo-cache.ts`: Apollo Client and cache type policies
 - `context/FilterContext.tsx`: filter reducer, presets, `toCrashFilter`, `skipsCrashQuery`, badge labels
 - `lib/filterUrlState.ts`: URL encode/decode of filter state
