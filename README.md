@@ -1388,6 +1388,11 @@ Bumped version to 0.7.73.
 - Dependabot version updates are back on
 - Bumped version to 0.7.75.
 
+### 2027-01-02 — Focus When Widening
+
+- Widening past 768px with "Open filters" focused moves focus to the map instead of dropping it to the page (#420)
+- Bumped version to 0.7.77.
+
 ### 2027-01-02 — Crash Panel Across Widths and Errors
 
 - Crossing 768px with crash details open only moves the map's padding, instead of flying back and zooming again (#422)
