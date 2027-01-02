@@ -98,14 +98,15 @@ export function AppShell() {
   const overlayOpen = shownPanel === 'filters'
 
   // Restore focus to the trigger button when the filter sheet closes. It's not there at the
-  // desktop width, so a sheet closed by widening hands focus to the map region instead.
+  // desktop width, so a sheet closed by widening hands focus to the map region instead. About
+  // replacing the sheet takes focus itself.
   const prevOverlayOpenRef = useRef(false)
   useEffect(() => {
-    if (prevOverlayOpenRef.current && !overlayOpen) {
+    if (prevOverlayOpenRef.current && !overlayOpen && (isDesktop || !aboutOpen)) {
       ;(isDesktop ? mapRegionRef : filterTriggerRef).current?.focus()
     }
     prevOverlayOpenRef.current = overlayOpen
-  }, [overlayOpen, isDesktop])
+  }, [overlayOpen, isDesktop, aboutOpen])
 
   // DetailPanel returns focus to whatever had it when the panel opened. That is the wrong button if
   // another one was pressed since, and no button for a panel that was open when the page loaded.

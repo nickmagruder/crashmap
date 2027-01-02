@@ -491,6 +491,17 @@ describe('from 768px', () => {
     }
   )
 
+  it('brings About back after it was closed and reopened, through narrowing and widening', async () => {
+    await renderAtWidth(true)
+    await click('Close')
+    await click('Open about panel')
+
+    await resize(false)
+    await resize(true)
+
+    expect(screen.getAllByRole('complementary')).toEqual([panel(ABOUT)])
+  })
+
   it('keeps a closed About panel closed through narrowing and widening', async () => {
     await renderAtWidth(true)
     await click('Close')
