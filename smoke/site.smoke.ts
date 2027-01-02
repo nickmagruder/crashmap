@@ -59,8 +59,9 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
   }
 
   await page.getByRole('button', { name: 'Open about' }).click()
+  await expect(page.getByRole('dialog', { name: 'About CrashMap' })).toBeVisible()
   await expect(infoContent).toBeVisible()
-  await expectPageNotToScroll(page, 'the info overlay open')
+  await expectPageNotToScroll(page, 'the about sheet open')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   await page.getByRole('button', { name: 'Open filters' }).click()
@@ -108,12 +109,12 @@ test('keyboard focus follows the panels', async ({ page, isMobile }) => {
     await openFilters.press('Enter')
     await expect(closeFilters).toBeFocused()
 
-    const infoPanel = page.getByRole('complementary', { name: 'CrashMap' })
+    const infoPanel = page.getByRole('complementary', { name: /CrashMap$/ })
     const openAbout = page.getByRole('button', { name: 'Open about panel' })
     await infoPanel.getByRole('button', { name: 'Close' }).press('Enter')
     await expect(openAbout).toBeFocused()
     await openAbout.press('Enter')
-    await expect(infoPanel.getByRole('button', { name: 'Close' })).toBeFocused()
+    await expect(page.getByRole('group', { name: 'About this app' })).toBeFocused()
     await infoPanel.getByRole('button', { name: 'Support this App' }).press('Enter')
     await expect(page.getByRole('group', { name: 'Support this app' })).toBeFocused()
     return
@@ -131,27 +132,41 @@ test('keyboard focus follows the panels', async ({ page, isMobile }) => {
   await expect(openFilters).toBeFocused()
 })
 
-test('widening the window closes an open mobile overlay for good', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'The overlays are mobile only')
+test('widening the window closes the filter overlay and keeps the about sheet', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'The overlay and the sheet are mobile only')
   await page.goto('/')
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
   const { width, height } = page.viewportSize()!
   const dialog = page.getByRole('dialog')
 
-  for (const name of ['Open filters', 'Open about']) {
-    const opener = page.getByRole('button', { name, exact: true })
-    await opener.press('Enter')
-    await expect(dialog).toBeVisible({ timeout: 15_000 })
+  const openFilters = page.getByRole('button', { name: 'Open filters' })
+  await openFilters.press('Enter')
+  await expect(dialog).toBeVisible({ timeout: 15_000 })
 
-    await page.setViewportSize({ width: 1000, height })
-    await expect(dialog).toHaveCount(0)
-    await expect(page.locator('#map-region')).toBeFocused()
+  await page.setViewportSize({ width: 1000, height })
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('#map-region')).toBeFocused()
 
-    await page.setViewportSize({ width, height })
-    await expect(page.getByRole('heading', { name: 'Filters' })).toHaveCount(0)
-    await expect(opener).toBeVisible()
-    await expect(dialog).toHaveCount(0)
-  }
+  await page.setViewportSize({ width, height })
+  await expect(page.getByRole('heading', { name: 'Filters' })).toHaveCount(0)
+  await expect(openFilters).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+
+  const openAbout = page.getByRole('button', { name: 'Open about', exact: true })
+  await openAbout.press('Enter')
+  await expect(dialog).toBeVisible({ timeout: 15_000 })
+
+  await page.setViewportSize({ width: 1000, height })
+  await expect(dialog).toHaveCount(0)
+  const panel = page.getByRole('complementary', { name: 'About CrashMap' })
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused()
+
+  await page.setViewportSize({ width, height })
+  await expect(openAbout).toBeFocused()
+  await expect(dialog).toHaveCount(0)
 })
 
 test('the GraphQL API answers a filter-options query', async ({ request }) => {

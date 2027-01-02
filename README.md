@@ -1309,6 +1309,15 @@ Bumped version to 0.7.63.
 
 Bumped version to 0.7.64.
 
+### 2027-01-01 — One About panel
+
+- About is one panel at every width, using derailleur's `detail-panel`: beside the map on wide screens, a sheet from the bottom on narrow ones, titled "About CrashMap" or "Support CrashMap" (#375)
+- Escape closes it beside the map too, and widening the window keeps an open sheet open as the side panel
+- "Support this App" and "Back to Info" are at least 44px
+- The branch coverage threshold goes up to 82%, and the function and line thresholds to 83%
+
+Bumped version to 0.7.65.
+
 ### 2027-01-01 — Tilt button follows the map
 
 - "Tilt map" now shows as pressed whenever the map is tilted, including after clicking a crash or tilting with a gesture, and not pressed once it's flat again (#392)

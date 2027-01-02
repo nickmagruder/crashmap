@@ -30,13 +30,15 @@ vi.mock('@/components/map/MapContainer', () => ({
 
 type PanelProps = { onClose: () => void; closeButtonRef?: Ref<HTMLButtonElement> }
 
-vi.mock('@/components/info/InfoSidePanel', () => ({
-  InfoSidePanel: ({ onClose, closeButtonRef }: PanelProps) => {
+vi.mock('@/components/info/InfoPanel', () => ({
+  InfoPanel: ({ open, onClose }: { open: boolean; onClose: () => void }) => {
     failure.throwIf('info panel')
     return (
-      <aside aria-label="Working info panel">
-        <button ref={closeButtonRef} onClick={onClose} aria-label="Close" />
-      </aside>
+      open && (
+        <aside aria-label="Working info panel">
+          <button onClick={onClose} aria-label="Close" />
+        </aside>
+      )
     )
   },
 }))
@@ -70,6 +72,7 @@ vi.mock('@/components/export/ExportButton', () => ({
 }))
 
 let root: Root
+let desktop: boolean
 let container: HTMLElement
 
 const byLabel = (label: string) => document.querySelector<HTMLElement>(`[aria-label="${label}"]`)
@@ -104,9 +107,10 @@ async function renderWithBroken(part: Part | null) {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  // Desktop width; jsdom has no matchMedia.
+  // Desktop width unless a test says otherwise; jsdom has no matchMedia.
+  desktop = true
   vi.stubGlobal('matchMedia', () => ({
-    matches: true,
+    matches: desktop,
     addEventListener: () => {},
     removeEventListener: () => {},
   }))
@@ -175,7 +179,7 @@ describe('crash count when the filter panel throws', () => {
 describe.each([
   {
     part: 'info panel',
-    name: 'CrashMap',
+    name: 'About CrashMap',
     close: 'Close',
     open: 'Open about panel',
     working: 'Working info panel',
@@ -219,5 +223,25 @@ describe.each([
     await click(byLabel(open))
     expect(byLabel(working)).not.toBeNull()
     expect(alerts()).toEqual([])
+  })
+})
+
+describe('info panel fallback below 768px', () => {
+  const fallback = () => panelNamed('About CrashMap')
+
+  it('appears only when opened, takes focus, and closes back to its button', async () => {
+    desktop = false
+    await renderWithBroken('info panel')
+    expect(fallback()).toBeUndefined()
+
+    await click(byLabel('Open about'))
+    // Not hidden at this width, unlike a panel that only exists beside the map.
+    expect(fallback()?.classList.contains('hidden')).toBe(false)
+    const close = fallback()?.querySelector<HTMLElement>('button[aria-label="Close"]')
+    expect(document.activeElement).toBe(close)
+
+    await click(close)
+    expect(fallback()).toBeUndefined()
+    expect(document.activeElement).toBe(byLabel('Open about'))
   })
 })
