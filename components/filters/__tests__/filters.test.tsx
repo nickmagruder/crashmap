@@ -3,6 +3,7 @@ import { ApolloClient, ApolloLink, Observable } from '@apollo/client'
 import { ApolloProvider } from '@apollo/client/react'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { format } from 'date-fns'
 import { axe } from 'jest-axe'
 import { describe, expect, it } from 'vitest'
 import { renderWithFilters } from '@/components/__tests__/render'
@@ -206,20 +207,101 @@ describe('map options', () => {
   })
 })
 
-describe('date presets', () => {
+describe('date select', () => {
+  const select = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Dates' })
+  const shown = () => select().selectedOptions[0].text
+
+  it('offers no date, the five presets and Custom', () => {
+    renderWithFilters(<DateFilter />)
+
+    expect(Array.from(select().options, (option) => option.text)).toEqual([
+      'Choose dates',
+      '90 Days',
+      'YTD',
+      '1 Year',
+      'Last Year',
+      '3 Years',
+      'Custom',
+    ])
+  })
+
   it.each([
-    ['90d', '90d'],
+    ['90 Days', '90d'],
     ['YTD', 'ytd'],
-    ['1yr', '1y'],
+    ['1 Year', '1y'],
     ['Last Year', 'last-year'],
-    ['3yrs', '3y'],
+    ['3 Years', '3y'],
   ] as const)('%s selects the %s preset', async (name, preset) => {
-    // Starting with no date, because pressing the selected preset clears it.
+    // Starting with no date, so that every choice is a change.
     const { state } = renderWithFilters(<DateFilter />, [{ type: 'CLEAR_DATE' }])
 
-    await userEvent.click(screen.getByRole('button', { name }))
+    await userEvent.selectOptions(select(), name)
 
     expect(state().dateFilter).toEqual({ type: 'preset', preset })
+    expect(shown()).toBe(name)
+  })
+
+  it.each([
+    ['90 Days', { type: 'SET_DATE_PRESET', payload: '90d' }],
+    [
+      'Custom',
+      { type: 'SET_DATE_RANGE', payload: { startDate: '2025-01-01', endDate: '2025-02-01' } },
+    ],
+    ['Custom', { type: 'SET_DATE_YEAR', payload: 2024 }],
+    ['Choose dates', { type: 'CLEAR_DATE' }],
+  ] as const)('shows %s for the date already set', (name, action) => {
+    renderWithFilters(<DateFilter />, [action])
+
+    expect(shown()).toBe(name)
+  })
+
+  it('offers the calendar, without changing the filter, once Custom is chosen', async () => {
+    const { state } = renderWithFilters(<DateFilter />)
+    expect(screen.queryByRole('button')).toBeNull()
+    const before = state().dateFilter
+
+    await userEvent.selectOptions(select(), 'Custom')
+
+    expect(state().dateFilter).toEqual(before)
+    expect(shown()).toBe('Custom')
+    expect(screen.getByRole('button')).toBeDefined()
+  })
+
+  it('clears the date when Choose dates is chosen', async () => {
+    const { state } = renderWithFilters(<DateFilter />)
+
+    await userEvent.selectOptions(select(), 'Custom')
+    await userEvent.selectOptions(select(), 'Choose dates')
+
+    expect(state().dateFilter).toEqual({ type: 'none' })
+    expect(shown()).toBe('Choose dates')
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('sets the range picked in the calendar after Custom', async () => {
+    const { state } = renderWithFilters(<DateFilter />, [{ type: 'CLEAR_DATE' }])
+    await userEvent.selectOptions(select(), 'Custom')
+    await userEvent.click(screen.getByRole('button', { name: 'Custom range…' }))
+
+    await userEvent.click(await screen.findByRole('button', { name: / 10th, / }))
+    await userEvent.click(screen.getByRole('button', { name: / 12th, / }))
+
+    const day = (d: number) => format(new Date().setDate(d), 'yyyy-MM-dd')
+    expect(state().dateFilter).toEqual({ type: 'range', startDate: day(10), endDate: day(12) })
+    expect(shown()).toBe('Custom')
+  })
+
+  it('keeps the calendar and its focus after Clear', async () => {
+    const { state } = renderWithFilters(<DateFilter />, [
+      { type: 'SET_DATE_RANGE', payload: { startDate: '2025-01-01', endDate: '2025-02-01' } },
+    ])
+    await userEvent.click(screen.getByRole('button', { name: /^Date range:/ }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+    expect(state().dateFilter).toEqual({ type: 'none' })
+    expect(shown()).toBe('Custom')
+    expect(screen.getByRole('dialog', { name: 'Choose a date range' })).toBe(document.activeElement)
   })
 })
 
