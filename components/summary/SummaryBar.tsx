@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { Badge } from '@/components/ui/badge'
+import { Tag } from '@/components/ui/tag'
 import type { FilterBadgeLabel } from '@/context/FilterContext'
 
 interface SummaryBarProps {
@@ -44,16 +44,23 @@ export function SummaryBar({
         {activeFilters.length > 0 && (
           <>
             <span className="sr-only">Active filters: </span>
-            {/* A list, so screen readers pause between badges */}
-            <ul role="list" className="flex flex-wrap gap-1.5">
+            {/* A list, so screen readers pause between tags */}
+            <ul role="list" className="flex flex-wrap gap-x-1.5 gap-y-1">
               {activeFilters.map(({ icon, text, srText }, i) => (
                 // Index key: a county and city can share a name, and the list has no per-item state
                 <li key={i}>
-                  <Badge variant="secondary" className="text-xs">
-                    {icon && <span aria-hidden="true">{icon}</span>}
+                  {/* md:w-max stops the desktop bar shrinking to one word per line when the
+                      panels leave the map narrow. The cap holds the bar near its old width, so the
+                      all-severities label wraps below xl */}
+                  <Tag className="align-top md:w-max md:max-w-68 xl:max-w-90">
+                    {icon && (
+                      <span aria-hidden="true" className={text ? 'mr-1' : undefined}>
+                        {icon}
+                      </span>
+                    )}
                     {text}
                     {srText && <span className="sr-only">{srText}</span>}
-                  </Badge>
+                  </Tag>
                 </li>
               ))}
             </ul>

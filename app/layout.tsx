@@ -21,7 +21,7 @@ const plexMono = IBM_Plex_Mono({
   variable: '--font-mono',
   subsets: ['latin'],
   weight: ['400', '500'],
-  // No screen renders mono yet, so don't make every visitor download it.
+  // Only the summary bar's filter tags use mono, so don't preload it ahead of the body text.
   preload: false,
 })
 

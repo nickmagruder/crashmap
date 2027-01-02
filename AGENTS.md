@@ -129,7 +129,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 ### Layout
 
 - Full-viewport map (`100dvh`) on every screen size.
-- Mobile (<768px): floating controls, full-screen filter and info overlays, bottom summary bar with filter badges.
+- Mobile (<768px): floating controls, full-screen filter and info overlays, bottom summary bar with filter tags.
 - Desktop (≥768px): pinnable left info panel and right filter panel as flex siblings of the map.
 - `MapContainer` calls `map.resize()` whenever the map's container changes size, so panels and other layout changes need no resize call of their own.
 
@@ -187,7 +187,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/overlay/MobileOverlay.tsx`: full-screen modal (Radix Dialog) shared by the mobile filter and info overlays
 - `lib/usePanelFocus.ts`: focus on open and close for the desktop side panels
 - `components/info/`: info and support panels (desktop side panel, mobile overlay)
-- `components/summary/SummaryBar.tsx`: active filter badges and export action
+- `components/summary/SummaryBar.tsx`: active filter tags and export action
 - `components/export/ExportButton.tsx`, `lib/csv-export.ts`: CSV export
 - `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashPopup`)
 - `lib/zeroResultsToast.ts`: show/dismiss logic for the "No crashes match your filters" toast (used by `CrashLayer`)
