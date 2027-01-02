@@ -79,6 +79,7 @@ export function AppShell() {
   } = usePanelFocus()
   const filterBarFocusHandlers = useFocusOnPanelRemoval(isDesktop, filterTriggerRef)
   const aboutFocusHandlers = useFocusOnPanelRemoval(isDesktop, mobileAboutRef)
+  const filterTriggerFocusHandlers = useFocusOnPanelRemoval(isDesktop, mapRegionRef, 'desktop')
   const { filterState, dispatch } = useFilterContext()
 
   // Fetch min/max crash date bounds immediately so CrashLayer does not wait for the filters' DateFilter.
@@ -307,7 +308,7 @@ export function AppShell() {
               <ThemeToggle className={MAP_CONTROL_SURFACE} />
               {/* Filter sheet toggle. From the desktop width the filter bar is always there. */}
               {!isDesktop && (
-                <div className="md:hidden">
+                <div className="md:hidden" {...filterTriggerFocusHandlers}>
                   <MapControlButton
                     ref={filterTriggerRef}
                     onClick={() => setOpenPanel('filters')}

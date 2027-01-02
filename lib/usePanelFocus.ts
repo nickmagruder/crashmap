@@ -39,34 +39,42 @@ export function usePanelFocus() {
 }
 
 /**
- * Narrowing past the mobile width removes the desktop panels. Focus that was in one moves to
- * `fallbackRef` instead of dropping to `<body>`. Spread the returned handlers around each panel;
+ * Crossing the desktop breakpoint removes controls: narrowing removes the desktop panels, and
+ * widening (`removedAt: 'desktop'`) the "Open filters" button. Focus that was in one moves to
+ * `fallbackRef` instead of dropping to `<body>`. Spread the returned handlers around each;
  * React also delivers them for its portals, such as popovers.
  */
 export function useFocusOnPanelRemoval(
   isDesktop: boolean,
-  fallbackRef: RefObject<HTMLElement | null>
+  fallbackRef: RefObject<HTMLElement | null>,
+  removedAt: 'desktop' | 'narrow' = 'narrow'
 ) {
+  const removedAtDesktop = removedAt === 'desktop'
   const focusInPanelRef = useRef(false)
 
   useEffect(() => {
-    if (isDesktop) return
+    if (isDesktop !== removedAtDesktop) return
     // A control can disappear from a panel without a blur, so check that focus was really lost.
     if (focusInPanelRef.current && document.activeElement === document.body) {
       fallbackRef.current?.focus()
     }
     focusInPanelRef.current = false
-  }, [isDesktop, fallbackRef])
+  }, [isDesktop, removedAtDesktop, fallbackRef])
 
   const onFocus = useCallback(() => {
     focusInPanelRef.current = true
   }, [])
-  const onBlur = useCallback((event: FocusEvent) => {
-    // Switching windows blurs a control that keeps focus, and some browsers blur one as soon as
-    // CSS hides it, before the panel is removed.
-    if (document.activeElement === event.target || !getDesktopSnapshot()) return
-    focusInPanelRef.current = false
-  }, [])
+  const onBlur = useCallback(
+    (event: FocusEvent) => {
+      // Switching windows blurs a control that keeps focus, and some browsers blur one as soon as
+      // CSS hides it, before the panel is removed.
+      if (document.activeElement === event.target || getDesktopSnapshot() === removedAtDesktop) {
+        return
+      }
+      focusInPanelRef.current = false
+    },
+    [removedAtDesktop]
+  )
 
   return { onFocus, onBlur }
 }
