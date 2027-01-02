@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.59
+**Version:** 0.7.60
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -37,12 +37,14 @@ For the full import workflow (fetch → generate → import → refresh → vali
 
 Crashes are rendered in four layers so higher-severity dots always appear on top:
 
-| Severity       | Color      | Meaning                               |
-| -------------- | ---------- | ------------------------------------- |
-| Death          | Dark red   | Fatal crash                           |
-| Major Injury   | Orange     | Suspected serious injury              |
-| Minor Injury   | Yellow     | Suspected minor or possible injury    |
-| None / Unknown | Pale green | No apparent injury or unknown outcome |
+| Severity       | Color          | Meaning                               |
+| -------------- | -------------- | ------------------------------------- |
+| Death          | Deepest orange | Fatal crash                           |
+| Major Injury   | Middle orange  | Suspected serious injury              |
+| Minor Injury   | Palest orange  | Suspected minor or possible injury    |
+| None / Unknown | Gray           | No apparent injury or unknown outcome |
+
+The ramp gets darker with severity on the light map and lighter on the dark and satellite maps.
 
 An **accessible color palette** (Paul Tol Muted scheme — teal, tan, rose, indigo) is available via the Eye icon for users with color vision differences.
 
@@ -1276,6 +1278,10 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - What the crash popup shows moved into its own component, `CrashDetails`, so the restyled crash card can reuse it (#378). Nothing looks or behaves differently. Bumped version to 0.7.58.
 
+### 2027-01-01 — Mode Is a Select
+
+- The Mode filter is the browser's own select with All, Bicyclist and Pedestrian, in place of the three-button toggle (#366). Bumped version to 0.7.59.
+
 ### 2027-01-01 — New Severity Colors
 
-- The map dots, filters, map key, popup and sharing card use new standard colors: gray for no injury and a three-step orange ramp for minor, major and fatal, darker for more severe on the light map and lighter for more severe on the dark and satellite maps (#383). "Accessible colors" is unchanged. Bumped version to 0.7.59.
+- The map dots, filters, map key, popup and sharing card use new standard colors: gray for no injury and a three-step orange ramp for minor, major and fatal, darker for more severe on the light map and lighter for more severe on the dark and satellite maps (#383). "Accessible colors" is unchanged. Bumped version to 0.7.60.
