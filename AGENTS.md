@@ -187,7 +187,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/sidebar/Sidebar.tsx`, `components/overlay/FilterOverlay.tsx`: desktop and mobile filter panels
 - `components/overlay/MobileOverlay.tsx`: full-screen modal (Radix Dialog) used by the mobile filter overlay
 - `lib/usePanelFocus.ts`: focus on open and close for the desktop side panels
-- `components/info/`: info and support panels (desktop side panel, mobile overlay)
+- `components/info/`: info and support panels (one About panel: beside the map, or a sheet below 768px)
 - `components/summary/SummaryBar.tsx`: active filter tags and export action
 - `components/export/ExportButton.tsx`, `lib/csv-export.ts`: CSV export
 - `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashDetails`)

@@ -214,6 +214,17 @@ describe('from 768px', () => {
     }
   )
 
+  it('closes back to the button pressed last, not the one that opened the panel first', async () => {
+    await renderAtWidth(true)
+    await click('Close')
+    await click('Support this app')
+    await click('Open about panel')
+
+    await click('Close')
+
+    expect(document.activeElement).toBe(button('Open about panel'))
+  })
+
   it('"Open filters" moves focus into its panel, and closing moves it back', async () => {
     await renderAtWidth(true)
     await click('Close filters')

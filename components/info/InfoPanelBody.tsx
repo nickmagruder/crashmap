@@ -34,7 +34,7 @@ export function InfoPanelBody({ view, onSwitchView, ref }: InfoPanelBodyProps) {
       role="group"
       aria-label={view === 'support' ? 'Support this app' : 'About this app'}
       tabIndex={-1}
-      className="relative outline-none md:min-h-0 md:flex-1 md:overflow-y-auto focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
+      className="relative -mx-2 px-2 outline-none md:min-h-0 md:flex-1 md:overflow-y-auto focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
     >
       {view === 'support' ? (
         <SupportPanelContent

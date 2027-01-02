@@ -113,12 +113,11 @@ export function AppShell() {
     prevOverlayOpenRef.current = overlayOpen
   }, [overlayOpen, isDesktop])
 
-  // DetailPanel returns focus to whatever opened the panel. One that was open since the page
-  // loaded has no opener, so focus would drop to <body>.
+  // DetailPanel returns focus to whatever had it when the panel opened. That is the wrong button if
+  // another one was pressed since, and no button for a panel that was open when the page loaded.
   useEffect(() => {
     if (aboutOpen || !restoreAboutFocusRef.current) return
     restoreAboutFocusRef.current = false
-    if (document.activeElement !== document.body) return
     restoreInfoPanelFocus()
     if (document.activeElement === document.body) {
       ;(isDesktop ? infoPanelOpenerRef : mobileAboutRef).current?.focus()
