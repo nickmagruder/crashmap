@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.73
+**Version:** 0.7.74
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -27,9 +27,9 @@ For the full import workflow (fetch → generate → import → refresh → vali
 ### Interactive Map
 
 - Crash locations rendered as color-coded dots using [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/), with severity visible at a glance
-- Click any crash dot to view a detailed popup: date, time, injury type, mode, city/county, jurisdiction, involved persons, and collision report number
-- Popup includes links to **Apple Maps** and **Google Street View** for the crash location
-- Copy the collision report number to clipboard directly from the popup
+- Click any crash dot to open its details in a panel on the right (a sheet on phones): date, time, injury type, mode, city/county, jurisdiction, involved persons, and collision report number
+- The panel includes links to **Apple Maps** and **Google Street View** for the crash location
+- Copy the collision report number to clipboard directly from the panel
 - **3D tilt view** (pitch 45°) and zoom controls built into the map
 - **Satellite imagery** toggle for aerial context
 
@@ -202,7 +202,7 @@ crashmap/
 │   ├── filters/            # Date, severity, mode, and location filter components
 │   ├── info/               # Info and Support side panels
 │   ├── layout/             # AppShell — the top-level layout orchestrator
-│   ├── map/                # MapContainer, CrashLayer, CrashPopup, MapLoadingOverlay
+│   ├── map/                # MapContainer, CrashLayer, CrashPanel, MapLoadingOverlay
 │   ├── summary/            # SummaryBar (active filter badges)
 │   └── ui/                 # shadcn/ui components (project-owned)
 ├── context/
@@ -298,6 +298,12 @@ This project is developed in the open. To report issues or suggest features, ple
 ---
 
 ## Changelog
+
+### 2027-01-02 — Crash Details in the Panel
+
+- Crash details open in the panel on the right, a sheet over the bottom half on phones, instead of a popup on the map. The text is normal size and the copy button is 44px (#380)
+- The map flies to the crash in what is left of it, and back when the panel closes; Escape closes it at every width, and focus returns to the map
+- Bumped version to 0.7.74.
 
 ### 2026-03-04 — Filter Sentry Browser Extension Noise
 

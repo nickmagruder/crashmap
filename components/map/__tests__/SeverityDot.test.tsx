@@ -1,18 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, screen, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { renderWithFilters } from '@/components/__tests__/render'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
 import { InfoPanelContent } from '@/components/info/InfoPanelContent'
-import type { SelectedCrash } from '@/components/map/CrashDetails'
-import { CrashPopup } from '@/components/map/CrashPopup'
+import { CrashDetails, type SelectedCrash } from '@/components/map/CrashDetails'
 import { SeverityDot } from '@/components/map/SeverityDot'
 import type { FilterAction, SeverityBucket } from '@/context/FilterContext'
-
-vi.mock('react-map-gl/mapbox', () => ({
-  Popup: ({ children }: { children: ReactNode }) => children,
-}))
 
 afterEach(cleanup)
 
@@ -87,8 +81,8 @@ const crash: SelectedCrash = {
   jurisdiction: 'Seattle Police',
 }
 
-const popup = (overrides: Partial<SelectedCrash> = {}) => (
-  <CrashPopup crash={{ ...crash, ...overrides }} onClose={() => {}} />
+const details = (overrides: Partial<SelectedCrash> = {}) => (
+  <CrashDetails crash={{ ...crash, ...overrides }} />
 )
 
 describe.each([
@@ -112,8 +106,8 @@ describe.each([
     expect(dots(key)).toEqual(BUCKETS.map((bucket) => expected(colors, bucket)))
   })
 
-  it.each(BUCKETS)('draws the same %s dot in the crash popup', (bucket) => {
-    const { container } = renderWithFilters(popup({ severity: bucket }), actions)
+  it.each(BUCKETS)('draws the same %s dot in the crash details', (bucket) => {
+    const { container } = renderWithFilters(details({ severity: bucket }), actions)
     expect(dots(container)).toEqual([expected(colors, bucket)])
   })
 })
@@ -126,15 +120,15 @@ describe('in satellite view', () => {
   })
 })
 
-describe('crash popup', () => {
-  it('popup uses the accessible palette when it is on', () => {
-    const { container } = renderWithFilters(popup(), ACCESSIBLE_ON)
+describe('crash details', () => {
+  it('they use the accessible palette when it is on', () => {
+    const { container } = renderWithFilters(details(), ACCESSIBLE_ON)
     expect(dots(container)[0].color).toBe(rgb('#332288', OPACITY.Death))
   })
 
-  // `rawToBucket` passes an unmapped database value through, so the popup can get one.
+  // `rawToBucket` passes an unmapped database value through, so the details can get one.
   it.each([null, 'Something New'])('draws a gray dot for severity %s', (severity) => {
-    const { container } = renderWithFilters(popup({ severity }), ACCESSIBLE_ON)
+    const { container } = renderWithFilters(details({ severity }), ACCESSIBLE_ON)
     expect(dots(container)).toEqual([
       {
         width: '10px',

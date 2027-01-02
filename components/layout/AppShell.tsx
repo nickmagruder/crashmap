@@ -6,6 +6,8 @@ import { useQuery } from '@apollo/client/react'
 import { Box, Eye, Heart, Info, Loader2, Minus, Plus, SlidersHorizontal } from 'lucide-react'
 import type { MapRef } from 'react-map-gl/mapbox'
 import { DateRangeErrorToast } from '@/components/layout/DateRangeErrorToast'
+import type { SelectedCrash } from '@/components/map/CrashDetails'
+import { CrashPanel } from '@/components/map/CrashPanel'
 import { MapContainer } from '@/components/map/MapContainer'
 import { MapControlButton, MAP_CONTROL_SURFACE } from '@/components/map/MapControlButton'
 import { MapLoadingOverlay } from '@/components/map/MapLoadingOverlay'
@@ -46,7 +48,7 @@ const mapFallback = (
 )
 
 /** A panel the visitor can open. */
-type OpenPanel = InfoPanelView | 'filters'
+type OpenPanel = InfoPanelView | 'filters' | 'crash'
 
 export function AppShell() {
   const isDesktop = useIsDesktop()
@@ -59,6 +61,10 @@ export function AppShell() {
   const [aboutAttempt, setAboutAttempt] = useState(0)
   const [wasDesktop, setWasDesktop] = useState(isDesktop)
   const [tilted, setTilted] = useState(false)
+  // Only selected while its panel is the open one, so that opening another drops it.
+  const [crash, setCrash] = useState<SelectedCrash | null>(null)
+  const selectedCrash = openPanel === 'crash' ? crash : null
+  const restoreMapFocusRef = useRef(false)
   const mapRef = useRef<MapRef>(null)
   const mapRegionRef = useRef<HTMLDivElement>(null)
   const filterTriggerRef = useRef<HTMLButtonElement>(null)
@@ -86,11 +92,13 @@ export function AppShell() {
   }, [boundsData, dispatch])
 
   // Crossing the breakpoint closes a sheet that's about to appear or disappear: narrowing mustn't
-  // turn the About panel into one, and widened filters mustn't reopen when it narrows again. Done
-  // while rendering, so that no sheet shows.
+  // turn the About panel into one, and widened filters mustn't reopen when it narrows again. Crash
+  // details stay open. Done while rendering, so that no sheet shows.
   if (isDesktop !== wasDesktop) {
     setWasDesktop(isDesktop)
-    if (openPanel !== null && (openPanel === 'filters') === isDesktop) setOpenPanel(null)
+    if (openPanel !== null && openPanel !== 'crash' && (openPanel === 'filters') === isDesktop) {
+      setOpenPanel(null)
+    }
   }
   const shownPanel = openPanel ?? (isDesktop && !aboutClosed ? 'about' : null)
   const aboutOpen = shownPanel === 'about' || shownPanel === 'support'
@@ -160,6 +168,31 @@ export function AppShell() {
     setOpenPanel(null)
     setAboutClosed(true)
   }
+  const closeCrash = useCallback(() => {
+    // The panel takes the focused element with it, so hand focus back to the map.
+    const focused = document.activeElement
+    restoreMapFocusRef.current =
+      focused === document.body || focused?.closest('[data-slot="detail-panel"], aside') != null
+    setOpenPanel(null)
+  }, [])
+  const selectCrash = useCallback(
+    (next: SelectedCrash | null) => {
+      if (!next) {
+        if (selectedCrash) closeCrash()
+        return
+      }
+      setCrash(next)
+      setOpenPanel('crash')
+      // About mustn't come back by itself once the details close.
+      setAboutClosed(true)
+    },
+    [selectedCrash, closeCrash]
+  )
+  useEffect(() => {
+    if (selectedCrash || !restoreMapFocusRef.current) return
+    restoreMapFocusRef.current = false
+    mapRef.current?.getMap()?.getCanvas().focus({ preventScroll: true })
+  }, [selectedCrash])
   // The filter sheet's fallback takes focus as the sheet would have.
   const focusOnAttach = useCallback((node: HTMLButtonElement | null) => node?.focus(), [])
   const closeFilterSheet = () => setOpenPanel(null)
@@ -207,7 +240,12 @@ export function AppShell() {
           tabIndex={-1}
         >
           <ErrorBoundary fallback={mapFallback}>
-            <MapContainer ref={mapRef} onTiltChange={setTilted} />
+            <MapContainer
+              ref={mapRef}
+              selectedCrash={selectedCrash}
+              onSelectCrash={selectCrash}
+              onTiltChange={setTilted}
+            />
           </ErrorBoundary>
 
           {/* Center: dimmed loading overlay (below the z-10 controls; doesn't block the map) */}
@@ -342,7 +380,22 @@ export function AppShell() {
         </div>
       </div>
 
-      {/* Right of the map: the panel, a column beside it or a sheet on narrow screens */}
+      {/* Right of the map: one panel at a time, a column beside it or a sheet on narrow screens */}
+      {selectedCrash && (
+        <ErrorBoundary
+          fallback={
+            <PanelErrorFallback
+              title="Crash details"
+              side="right"
+              closeLabel="Close"
+              closeButtonRef={focusOnAttach}
+              onClose={closeCrash}
+            />
+          }
+        >
+          <CrashPanel crash={selectedCrash} onClose={closeCrash} />
+        </ErrorBoundary>
+      )}
       <div className="contents" {...aboutFocusHandlers}>
         <ErrorBoundary
           key={aboutAttempt}

@@ -98,7 +98,7 @@ export function CrashDetails({ crash }: { crash: SelectedCrash }) {
       )}
       {crash.colliRptNum && (
         <div
-          className="mt-1 flex items-center gap-1 text-[11px]"
+          className="mt-1 flex flex-wrap items-center gap-1"
           style={{ color: 'var(--muted-foreground)' }}
         >
           <span>
@@ -107,6 +107,7 @@ export function CrashDetails({ crash }: { crash: SelectedCrash }) {
               href="https://wrecr.wsp.wa.gov/wrecr/order"
               target="_blank"
               rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center"
               style={{ color: 'var(--muted-foreground)', textDecoration: 'underline' }}
             >
               {crash.colliRptNum}
@@ -116,12 +117,13 @@ export function CrashDetails({ crash }: { crash: SelectedCrash }) {
           <button
             onClick={() => void handleCopyReportNum(crash.colliRptNum!)}
             aria-label={copied ? 'Report number copied' : 'Copy report number'}
-            style={{ color: 'var(--muted-foreground)', lineHeight: 1 }}
+            className="inline-flex size-11 items-center justify-center"
+            style={{ color: 'var(--muted-foreground)' }}
           >
             {copied ? (
-              <Check size={11} aria-hidden="true" />
+              <Check size={16} aria-hidden="true" />
             ) : (
-              <Copy size={11} aria-hidden="true" />
+              <Copy size={16} aria-hidden="true" />
             )}
           </button>
           <span role="status" className="sr-only">
@@ -130,14 +132,14 @@ export function CrashDetails({ crash }: { crash: SelectedCrash }) {
         </div>
       )}
       <div
-        className="mt-2 border-t pt-1.5 flex flex-col gap-1"
+        className="mt-2 flex flex-col items-start border-t pt-1.5"
         style={{ borderColor: 'var(--border)' }}
       >
         <a
           href={`https://maps.apple.com/?ll=${crash.latitude},${crash.longitude}&z=20`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[12px]"
+          className="inline-flex min-h-11 items-center"
           style={{ color: 'var(--primary)', textDecoration: 'underline' }}
         >
           Open in Apple Maps
@@ -147,7 +149,7 @@ export function CrashDetails({ crash }: { crash: SelectedCrash }) {
           href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${crash.latitude},${crash.longitude}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[12px]"
+          className="inline-flex min-h-11 items-center"
           style={{ color: 'var(--primary)', textDecoration: 'underline' }}
         >
           Open Street View
