@@ -88,7 +88,11 @@ export function DateFilter() {
           value={shown[key]}
           min={dataBounds?.minDate}
           max={dataBounds?.maxDate}
-          onChange={(event) => setDraft({ ...shown, [key]: event.target.value })}
+          onChange={(event) => {
+            setDraft({ ...shown, [key]: event.target.value })
+            // Which field an error sits under depends on the values it was raised for.
+            setError(undefined)
+          }}
         />
       </Field>
     )

@@ -423,6 +423,23 @@ describe('date inputs', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it.each([
+    ['fixing a start outside the data', 'Start date', '2014-01-01', '2025-01-05'],
+    ['retyping the start under an order error', 'Start date', '2025-03-01', '0002-03-01'],
+  ])('takes the error away while %s', async (_, field, bad, next) => {
+    renderDates([BOUNDS, RANGE])
+    startDate().focus()
+    enter(startDate(), bad)
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('alert')).toBeDefined()
+
+    enter(screen.getByLabelText<HTMLInputElement>(field), next)
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(startDate().getAttribute('aria-invalid')).toBeNull()
+    expect(endDate().getAttribute('aria-invalid')).toBeNull()
+  })
+
   it('drops unapplied dates when another date choice is made', async () => {
     renderDates([BOUNDS, RANGE])
     enter(startDate(), '2025-01-09')

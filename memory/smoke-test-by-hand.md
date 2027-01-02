@@ -33,10 +33,9 @@ Working rules → Smoke testing.
 
 **Traps**
 
-- **Custom date range:** when a preset or a full range is already set, the
-  calendar closes after one click and only part of the range changes. A second
-  scripted click then lands on the map. Click once, look, then click again; or
-  clear the date first, which makes the first click start-only.
+- **Custom date range:** choose Custom in the Dates select, then fill Start
+  date and End date. Nothing applies until focus leaves both inputs or Enter is
+  pressed.
 - **`/sentry-example-page`** always sends one `POST /monitoring`
   that returns 400: `Sentry.diagnoseSdkConnectivity()` posts `{}` to check the
   tunnel is reachable. No data is lost. Judge the tunnel on map pages only.
