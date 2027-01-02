@@ -5799,6 +5799,8 @@ map?.flyTo({
 
 **Correction (0.7.25):** leave out `essential: true`, here and in the restore below. It makes the camera animate even when the user's system asks for reduced motion. Without it, Mapbox jumps straight to the target for those users.
 
+> **Later change (0.7.66):** `FilterOverlay` and `MobileOverlay` are gone. The phone filters are `components/filters/FilterSheet.tsx`, on derailleur's `DetailPanel`.
+
 The `!savedViewportRef.current` guard is what enables crash-to-crash navigation: the first click saves the original view; subsequent clicks while a popup is open skip the save, so the restore always returns to the true original.
 
 #### Restore on close

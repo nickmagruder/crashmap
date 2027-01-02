@@ -17,7 +17,7 @@ interface SeverityCheckboxProps {
 
 // The label fills the rest of the row, so the whole 44px row toggles the box.
 function SeverityCheckbox({ bucket, label, checked, onChange }: SeverityCheckboxProps) {
-  // The sidebar and the mobile overlay both render these, so the ids can't be fixed.
+  // The sidebar and the filter sheet both render these, so the ids can't be fixed.
   const id = useId()
 
   return (

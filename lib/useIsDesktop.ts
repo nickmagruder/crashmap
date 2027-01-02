@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 
-/** Tailwind `md` breakpoint used to distinguish desktop side-panels from mobile overlays. */
+/** Tailwind `md` breakpoint used to distinguish desktop side-panels from mobile sheets. */
 export const DESKTOP_MEDIA_QUERY = '(min-width: 48rem)'
 
 export function subscribeDesktopMediaQuery(callback: () => void): () => void {

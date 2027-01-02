@@ -25,7 +25,7 @@ test('the map page loads, renders the map and shows a crash count', async ({ pag
 
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
 
-  // The desktop sidebar shows the count; on mobile it's in the filter overlay.
+  // The desktop sidebar shows the count; on mobile it's in the filter sheet.
   if (!isMobile) {
     await expect(
       page
@@ -41,7 +41,7 @@ test('the map page loads, renders the map and shows a crash count', async ({ pag
 })
 
 // On desktop, hidden text that escapes a panel's scroll area makes the whole
-// page scroll (#234). The mobile overlays are `fixed`, so text escaping their
+// page scroll (#234). The mobile sheets are `fixed`, so text escaping their
 // scroll areas doesn't: there this only catches something else making the page
 // too tall. Each check waits for the panel's content, which loads after the map.
 test("the page doesn't scroll with the panels open", async ({ page, isMobile }) => {
@@ -66,7 +66,7 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
 
   await page.getByRole('button', { name: 'Open filters' }).click()
   await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible()
-  await expectPageNotToScroll(page, 'the filter overlay open')
+  await expectPageNotToScroll(page, 'the filter sheet open')
 })
 
 // Mapbox only measures its space again by itself when the window resizes, but the desktop panels
@@ -121,22 +121,22 @@ test('keyboard focus follows the panels', async ({ page, isMobile }) => {
   }
 
   await openFilters.press('Enter')
-  // The overlay's code loads on first use.
-  await expect(closeFilters).toBeFocused({ timeout: 15_000 })
-  // Shift+Tab from the first control wraps to the end of the overlay, not to the page behind it.
-  await page.keyboard.press('Shift+Tab')
   const dialog = page.getByRole('dialog', { name: 'Filters' })
+  // The sheet's code loads on first use.
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused({ timeout: 15_000 })
+  // Shift+Tab from the first control wraps to the end of the sheet, not to the page behind it.
+  await page.keyboard.press('Shift+Tab')
   await expect(dialog.locator(':focus')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(openFilters).toBeFocused()
 })
 
-test('widening the window closes the filter overlay and keeps the about sheet', async ({
+test('widening the window closes the filter sheet and keeps the about sheet', async ({
   page,
   isMobile,
 }) => {
-  test.skip(!isMobile, 'The overlay and the sheet are mobile only')
+  test.skip(!isMobile, 'The sheets are mobile only')
   await page.goto('/')
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
   const { width, height } = page.viewportSize()!

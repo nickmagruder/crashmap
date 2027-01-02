@@ -4,7 +4,6 @@ import { act, useImperativeHandle, useState, type ReactNode, type Ref } from 're
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MapContainer } from '@/components/map/MapContainer'
-import { MobileOverlay } from '@/components/overlay/MobileOverlay'
 import { Dialog } from 'radix-ui'
 
 type MapClick = (event: { features?: unknown[] }) => void
@@ -179,9 +178,11 @@ describe('crash popup Escape', () => {
     const [open, setOpen] = useState(true)
     return (
       open && (
-        <MobileOverlay onClose={() => setOpen(false)}>
-          <Dialog.Title>On top</Dialog.Title>
-        </MobileOverlay>
+        <Dialog.Root open onOpenChange={setOpen}>
+          <Dialog.Content aria-describedby={undefined}>
+            <Dialog.Title>On top</Dialog.Title>
+          </Dialog.Content>
+        </Dialog.Root>
       )
     )
   }

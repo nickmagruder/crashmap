@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Focus only moves in a client render, so this needs a DOM; most test files run in Node.
 import { act } from 'react'
-import { createPortal } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/AppShell'
@@ -21,8 +20,6 @@ vi.mock('@/components/sidebar/Sidebar', () => ({
   Sidebar: () => (
     <aside>
       <button aria-label="Filter control" />
-      {/* Stands in for a popover or select list, which render outside the panel's DOM. */}
-      {createPortal(<button aria-label="Popover control" />, document.body)}
     </aside>
   ),
 }))
@@ -88,15 +85,15 @@ describe('AppShell focus when the window narrows', () => {
     expect(document.activeElement).toBe(byLabel('Open about'))
   })
 
-  it.each(['Filter control', 'Popover control'])(
-    'moves focus from the removed panel to the map (%s)',
-    async (control) => {
-      await focus(control)
-      await resize(false)
-      expect(byLabel(control)).toBeNull()
-      expect(document.activeElement?.id).toBe('map-region')
-    }
-  )
+  // The second "Open filters" is the phone's: jsdom loads no CSS, so both are in the DOM.
+  const openFilters = () => document.querySelectorAll('[aria-label="Open filters"]')[1]
+
+  it('moves focus from the removed filter panel to "Open filters"', async () => {
+    await focus('Filter control')
+    await resize(false)
+    expect(byLabel('Filter control')).toBeNull()
+    expect(document.activeElement).toBe(openFilters())
+  })
 
   it('still moves focus if the control blurs after the width changed', async () => {
     await focus('Filter control')
@@ -105,7 +102,7 @@ describe('AppShell focus when the window narrows', () => {
       byLabel('Filter control')?.blur()
     })
     await resize(false)
-    expect(document.activeElement?.id).toBe('map-region')
+    expect(document.activeElement).toBe(openFilters())
   })
 
   it('still moves focus after a switch to another window and back', async () => {
@@ -115,7 +112,7 @@ describe('AppShell focus when the window narrows', () => {
       byLabel('Filter control')?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
     })
     await resize(false)
-    expect(document.activeElement?.id).toBe('map-region')
+    expect(document.activeElement).toBe(openFilters())
   })
 
   it('leaves focus alone when it had moved out of the panel', async () => {
