@@ -273,6 +273,8 @@ Start command:
 node .next/standalone/server.js
 ```
 
+Set `HOSTNAME=0.0.0.0` in the service's environment. `render.yaml` declares it; add it by hand to a service created in the dashboard.
+
 The health check endpoint (`GET /api/health`) returns `{"status":"ok","commit":"<deployed SHA>"}` (`commit` is `null` outside Render), is never cached, and is used by Render's Health & Alerts monitoring and by CI to tell when a deploy is live.
 
 ---
