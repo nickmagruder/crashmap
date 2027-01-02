@@ -6,7 +6,7 @@ import Map from 'react-map-gl/mapbox'
 import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/mapbox'
 import { useTheme } from 'next-themes'
 import { CrashLayer } from './CrashLayer'
-import type { SelectedCrash } from './CrashPopup'
+import type { SelectedCrash } from './CrashDetails'
 import { useFilterContext } from '@/context/FilterContext'
 
 const CrashPopup = dynamic(() => import('./CrashPopup').then((m) => m.CrashPopup), {
