@@ -15,7 +15,7 @@ describe('FilterControls', () => {
         : group.querySelector('legend')?.textContent
     })
 
-    expect(names).toEqual(['Date', 'Severity', 'Location', 'Map Controls'])
+    expect(names).toEqual(['Date', 'Severity', 'Location', 'Map options'])
     // The mode select is not a group, and comes before all of them.
     const mode = screen.getByRole('combobox', { name: 'Mode' })
     const date = screen.getByRole('group', { name: 'Date' })
