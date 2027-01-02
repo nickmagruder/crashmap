@@ -9,10 +9,12 @@ import { describe, expect, it } from 'vitest'
 import { renderWithFilters } from '@/components/__tests__/render'
 import { DateFilter } from '@/components/filters/DateFilter'
 import { GeographicFilter } from '@/components/filters/GeographicFilter'
-import { ModeToggle } from '@/components/filters/ModeToggle'
+import { MapOptions } from '@/components/filters/MapOptions'
+import { ModeFilter } from '@/components/filters/ModeFilter'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
 import { FilterProvider } from '@/context/FilterContext'
 import { makeApolloCache } from '@/lib/apollo-cache'
+import { decodeFilterParams } from '@/lib/filterUrlState'
 
 const checkbox = (name: string) => screen.getByRole('checkbox', { name })
 
@@ -153,6 +155,58 @@ describe('location selects', () => {
   })
 })
 
+describe('map options', () => {
+  const OPTIONS = [
+    ['Update search as map moves', 'updateWithMovement'],
+    ['Satellite view', 'satellite'],
+    ['Accessible colors', 'accessibleColors'],
+  ] as const
+  const toggle = (name: string) => screen.getByRole('switch', { name })
+
+  it.each(OPTIONS)('%s sets %s and no other', async (name, key) => {
+    const { state } = renderWithFilters(<MapOptions />)
+    const before = state()
+
+    await userEvent.click(toggle(name))
+    expect(state()).toEqual({ ...before, [key]: true })
+
+    await userEvent.click(toggle(name))
+    expect(state()).toEqual(before)
+  })
+
+  it.each(OPTIONS)('%s toggles from the keyboard', async (name, key) => {
+    const { state } = renderWithFilters(<MapOptions />)
+
+    toggle(name).focus()
+    await userEvent.keyboard(' ')
+    expect(state()[key]).toBe(true)
+
+    await userEvent.keyboard('{Enter}')
+    expect(state()[key]).toBe(false)
+  })
+
+  it.each(OPTIONS)('%s toggles from its label', async (name, key) => {
+    const { state } = renderWithFilters(<MapOptions />)
+
+    await userEvent.click(screen.getByText(name))
+
+    expect(state()[key]).toBe(true)
+  })
+
+  it('describes the map movement switch with its helper text', async () => {
+    renderWithFilters(<MapOptions />)
+    const name = 'Update search as map moves'
+    const description =
+      'Showing crashes within the current viewport. Pan or zoom to update results.'
+
+    expect(screen.queryByRole('switch', { description })).toBeNull()
+
+    await userEvent.click(toggle(name))
+
+    expect(screen.getByRole('switch', { description })).toBe(toggle(name))
+  })
+})
+
 describe('date select', () => {
   const select = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Dates' })
   const shown = () => select().selectedOptions[0].text
@@ -251,30 +305,54 @@ describe('date select', () => {
   })
 })
 
-describe('mode choices', () => {
+describe('mode select', () => {
+  const select = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Mode' })
+
+  it('offers All, Bicyclist and Pedestrian', () => {
+    renderWithFilters(<ModeFilter />)
+
+    expect(Array.from(select().options, (option) => option.text)).toEqual([
+      'All',
+      'Bicyclist',
+      'Pedestrian',
+    ])
+  })
+
   it.each([
-    ['All modes', null],
-    ['Bicyclists only', 'Bicyclist'],
-    ['Pedestrians only', 'Pedestrian'],
+    ['All', null],
+    ['Bicyclist', 'Bicyclist'],
+    ['Pedestrian', 'Pedestrian'],
   ] as const)('%s sets the mode to %s', async (name, mode) => {
     // Starting on another mode, so that every choice is a change.
-    const { state } = renderWithFilters(<ModeToggle />, [
+    const { state } = renderWithFilters(<ModeFilter />, [
       { type: 'SET_MODE', payload: mode === 'Bicyclist' ? 'Pedestrian' : 'Bicyclist' },
     ])
 
-    await userEvent.click(screen.getByRole('radio', { name }))
+    await userEvent.selectOptions(select(), name)
 
     expect(state().mode).toBe(mode)
+  })
+
+  it('shows the mode from a shared link', () => {
+    renderWithFilters(<ModeFilter />, [
+      {
+        type: 'INIT_FROM_URL',
+        payload: decodeFilterParams(new URLSearchParams('mode=Pedestrian')),
+      },
+    ])
+
+    expect(select().selectedOptions[0].text).toBe('Pedestrian')
   })
 })
 
 describe('filter accessibility', () => {
   const filters = (
     <>
-      <ModeToggle />
+      <ModeFilter />
       <DateFilter />
       <SeverityFilter />
       <GeographicFilter />
+      <MapOptions />
     </>
   )
 

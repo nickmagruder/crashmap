@@ -105,7 +105,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 | ---------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
 | Date presets (90 Days, YTD, 1 Year, Last Year, 3 Years) + custom range | `NativeSelect`; Custom: `Popover` + `Calendar` | `CrashDate`                                       |
 | County / City (state is Washington; no selector)                       | `NativeSelect`                                 | `StateOrProvinceName` / `CountyName` / `CityName` |
-| Mode                                                                   | `ToggleGroup`                                  | `Mode`                                            |
+| Mode                                                                   | `NativeSelect`                                 | `Mode`                                            |
 | Injury severity (multi-select)                                         | `Checkbox` + `Label`                           | `MostSevereInjuryType`                            |
 
 - Defaults: state Washington, 1-year preset (`DEFAULT_DATE_PRESET`; the 365 days ending at the newest crash), all modes, None/Unknown injuries hidden.
@@ -183,7 +183,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/map/CrashDetails.tsx`: what the popup shows about a crash; exports `SelectedCrash`
 - `components/map/MapControlButton.tsx`: the icon button floating over the map
 - `components/map/MapLoadingOverlay.tsx`: centered, delayed loading overlay over the map
-- `components/filters/`: date, geographic, mode and severity filters, and `FilterControls`, which both filter panels render
+- `components/filters/`: date, geographic, mode and severity filters, the map options, and `FilterControls`, which both filter panels render
 - `components/sidebar/Sidebar.tsx`, `components/overlay/FilterOverlay.tsx`: desktop and mobile filter panels
 - `components/overlay/MobileOverlay.tsx`: full-screen modal (Radix Dialog) shared by the mobile filter and info overlays
 - `lib/usePanelFocus.ts`: focus on open and close for the desktop side panels

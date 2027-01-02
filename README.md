@@ -1276,6 +1276,14 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - What the crash popup shows moved into its own component, `CrashDetails`, so the restyled crash card can reuse it (#378). Nothing looks or behaves differently. Bumped version to 0.7.58.
 
+### 2027-01-01 — Mode Is a Select
+
+- The Mode filter is the browser's own select with All, Bicyclist and Pedestrian, in place of the three-button toggle (#366). Bumped version to 0.7.59.
+
+### 2027-01-01 — Map Options Group
+
+- The three map switches are now their own group named "Map options", in place of "Map Controls", which read like the map buttons (#370). They use derailleur's switch, each whole row toggles its switch, and screen readers now read the map-movement hint with its switch. Bumped version to 0.7.60.
+
 ### 2027-01-01 — Date Presets Are a Select
 
 - The date presets are now one "Dates" select in place of five buttons, with "Choose dates" to clear the date and "Custom" to show the calendar button (#367). Bumped version to 0.7.61.
