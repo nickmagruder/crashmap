@@ -27,7 +27,7 @@ export function SupportPanelContent({ onSwitchView }: SupportPanelContentProps) 
       {onSwitchView && (
         <button
           onClick={onSwitchView}
-          className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 -mt-3"
+          className="min-h-11 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 -mt-3"
         >
           ← Back to Info
         </button>

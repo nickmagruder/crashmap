@@ -9,7 +9,7 @@ import { DateRangeErrorToast } from '@/components/layout/DateRangeErrorToast'
 import { MapContainer } from '@/components/map/MapContainer'
 import { MapControlButton, MAP_CONTROL_SURFACE } from '@/components/map/MapControlButton'
 import { MapLoadingOverlay } from '@/components/map/MapLoadingOverlay'
-import type { InfoPanelView } from '@/components/info/InfoPanelBody'
+import type { InfoPanelView } from '@/components/info/InfoPanel'
 import { SummaryBar, SummaryBarErrorFallback } from '@/components/summary/SummaryBar'
 import { PanelErrorFallback } from '@/components/layout/PanelErrorFallback'
 import { Button } from '@/components/ui/button'
@@ -28,14 +28,9 @@ const FilterOverlay = dynamic(
   () => import('@/components/overlay/FilterOverlay').then((m) => m.FilterOverlay),
   { ssr: false }
 )
-const InfoSidePanel = dynamic(
-  () => import('@/components/info/InfoSidePanel').then((m) => m.InfoSidePanel),
-  { ssr: false }
-)
-const InfoOverlay = dynamic(
-  () => import('@/components/info/InfoOverlay').then((m) => m.InfoOverlay),
-  { ssr: false }
-)
+const InfoPanel = dynamic(() => import('@/components/info/InfoPanel').then((m) => m.InfoPanel), {
+  ssr: false,
+})
 const ExportButton = dynamic(
   () => import('@/components/export/ExportButton').then((m) => m.ExportButton),
   { ssr: false }
@@ -56,15 +51,21 @@ export function AppShell() {
   const isDesktop = useIsDesktop()
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [overlayOpen, setOverlayOpen] = useState(false)
-  const [infoPanelOpen, setInfoPanelOpen] = useState(true)
-  const [infoOverlayOpen, setInfoOverlayOpen] = useState(false)
-  const [infoPanelView, setInfoPanelView] = useState<InfoPanelView>('info')
+  // `null` until the visitor opens or closes the panel: it starts open beside the map, and closed on
+  // narrow screens, where a sheet must never open by itself.
+  const [aboutChoice, setAboutChoice] = useState<boolean | null>(null)
+  const [aboutView, setAboutView] = useState<InfoPanelView>('about')
+  const [aboutFocusRequest, setAboutFocusRequest] = useState(0)
+  // Remounts the panel when it's reopened, so one that threw gets another try.
+  const [aboutAttempt, setAboutAttempt] = useState(0)
+  const [wasDesktop, setWasDesktop] = useState(isDesktop)
   const [tilted, setTilted] = useState(false)
   const mapRef = useRef<MapRef>(null)
   const mapRegionRef = useRef<HTMLDivElement>(null)
   const filterTriggerRef = useRef<HTMLButtonElement>(null)
-  // Either the about or the support button, whichever opened the mobile info overlay.
-  const infoOpenerRef = useRef<HTMLButtonElement>(null)
+  // The "Open about" button shown on narrow screens.
+  const mobileAboutRef = useRef<HTMLButtonElement>(null)
+  const restoreAboutFocusRef = useRef(false)
   const {
     attachCloseButton: attachInfoCloseButton,
     defaultOpenerRef: infoPanelOpenerRef,
@@ -78,6 +79,7 @@ export function AppShell() {
     restoreFocus: restoreFilterPanelFocus,
   } = usePanelFocus()
   const panelFocusHandlers = useFocusOnPanelRemoval(isDesktop, mapRegionRef)
+  const aboutFocusHandlers = useFocusOnPanelRemoval(isDesktop, mobileAboutRef)
   const { filterState, dispatch } = useFilterContext()
 
   // Fetch min/max crash date bounds immediately so CrashLayer does not wait for Sidebar/DateFilter.
@@ -90,29 +92,38 @@ export function AppShell() {
     }
   }, [boundsData, dispatch])
 
-  // Widening past the mobile width (e.g. rotating a tablet) closes the overlays for good, so they
-  // don't reopen by themselves when it narrows again.
-  if (isDesktop && (overlayOpen || infoOverlayOpen)) {
-    setOverlayOpen(false)
-    setInfoOverlayOpen(false)
+  // Narrowing closes a panel the visitor had opened. Done while rendering, so that no sheet shows.
+  if (isDesktop !== wasDesktop) {
+    setWasDesktop(isDesktop)
+    if (!isDesktop && aboutChoice === true) setAboutChoice(null)
   }
+  const aboutOpen = aboutChoice ?? isDesktop
 
-  // Restore focus to trigger buttons when mobile overlays close. They're hidden at the desktop
+  // Widening past the mobile width (e.g. rotating a tablet) closes the overlay for good, so it
+  // doesn't reopen by itself when it narrows again.
+  if (isDesktop && overlayOpen) setOverlayOpen(false)
+
+  // Restore focus to the trigger button when the mobile overlay closes. It's hidden at the desktop
   // width, so an overlay closed by widening hands focus to the map region instead.
   const prevOverlayOpenRef = useRef(false)
-  const prevInfoOverlayOpenRef = useRef(false)
   useEffect(() => {
     if (prevOverlayOpenRef.current && !overlayOpen) {
       ;(isDesktop ? mapRegionRef : filterTriggerRef).current?.focus()
     }
     prevOverlayOpenRef.current = overlayOpen
   }, [overlayOpen, isDesktop])
+
+  // DetailPanel returns focus to whatever opened the panel. One that was open since the page
+  // loaded has no opener, so focus would drop to <body>.
   useEffect(() => {
-    if (prevInfoOverlayOpenRef.current && !infoOverlayOpen) {
-      ;(isDesktop ? mapRegionRef : infoOpenerRef).current?.focus()
+    if (aboutOpen || !restoreAboutFocusRef.current) return
+    restoreAboutFocusRef.current = false
+    if (document.activeElement !== document.body) return
+    restoreInfoPanelFocus()
+    if (document.activeElement === document.body) {
+      ;(isDesktop ? infoPanelOpenerRef : mobileAboutRef).current?.focus()
     }
-    prevInfoOverlayOpenRef.current = infoOverlayOpen
-  }, [infoOverlayOpen, isDesktop])
+  }, [aboutOpen, isDesktop, restoreInfoPanelFocus, infoPanelOpenerRef])
 
   // Warn if no dates are selected, since that can be confusing. Dismiss when they do select some.
   useEffect(() => {
@@ -141,9 +152,17 @@ export function AppShell() {
 
   const countIsInOpenPanel = isDesktop ? sidebarOpen : overlayOpen
 
-  const closeInfoPanel = () => {
-    setInfoPanelOpen(false)
-    restoreInfoPanelFocus()
+  const openAbout = (view: InfoPanelView, opener: HTMLElement) => {
+    setAboutView(view)
+    setAboutChoice(true)
+    setAboutFocusRequest((n) => n + 1)
+    if (!aboutOpen) setAboutAttempt((n) => n + 1)
+    // Only for the fallback's close button, should the panel fail.
+    focusInfoPanel(opener)
+  }
+  const closeAbout = () => {
+    restoreAboutFocusRef.current = true
+    setAboutChoice(false)
   }
   const closeFilterPanel = () => {
     setSidebarOpen(false)
@@ -155,29 +174,31 @@ export function AppShell() {
   // the page is refreshed.
   return (
     <div className="flex w-full h-full">
-      {/* Left: info panel (desktop, pinned) */}
-      {isDesktop && infoPanelOpen && (
-        <div className="contents" {...panelFocusHandlers}>
-          <ErrorBoundary
-            fallback={
+      {/* Left: about panel, a column beside the map or a sheet on narrow screens */}
+      <div className="contents" {...aboutFocusHandlers}>
+        <ErrorBoundary
+          key={aboutAttempt}
+          fallback={
+            aboutOpen ? (
               <PanelErrorFallback
-                title="CrashMap"
+                title={aboutView === 'support' ? 'Support CrashMap' : 'About CrashMap'}
                 side="left"
                 closeLabel="Close"
                 closeButtonRef={attachInfoCloseButton}
-                onClose={closeInfoPanel}
+                onClose={closeAbout}
               />
-            }
-          >
-            <InfoSidePanel
-              closeButtonRef={attachInfoCloseButton}
-              onClose={closeInfoPanel}
-              view={infoPanelView}
-              onSwitchView={setInfoPanelView}
-            />
-          </ErrorBoundary>
-        </div>
-      )}
+            ) : null
+          }
+        >
+          <InfoPanel
+            view={aboutView}
+            open={aboutOpen}
+            onClose={closeAbout}
+            onSwitchView={setAboutView}
+            focusRequest={aboutFocusRequest}
+          />
+        </ErrorBoundary>
+      </div>
 
       {/* Center: map + overlays + controls */}
       <div
@@ -204,21 +225,13 @@ export function AppShell() {
             <div className="hidden md:flex gap-2">
               <MapControlButton
                 ref={infoPanelOpenerRef}
-                onClick={(e) => {
-                  setInfoPanelView('info')
-                  setInfoPanelOpen(true)
-                  focusInfoPanel(e.currentTarget)
-                }}
+                onClick={(e) => openAbout('about', e.currentTarget)}
                 label="Open about panel"
               >
                 <Info className="size-4" suppressHydrationWarning />
               </MapControlButton>
               <MapControlButton
-                onClick={(e) => {
-                  setInfoPanelView('support')
-                  setInfoPanelOpen(true)
-                  focusInfoPanel(e.currentTarget)
-                }}
+                onClick={(e) => openAbout('support', e.currentTarget)}
                 label="Support this app"
               >
                 <Heart className="size-4" suppressHydrationWarning />
@@ -227,21 +240,14 @@ export function AppShell() {
             {/* Mobile version */}
             <div className="md:hidden flex gap-2">
               <MapControlButton
-                onClick={(e) => {
-                  infoOpenerRef.current = e.currentTarget
-                  setInfoPanelView('info')
-                  setInfoOverlayOpen(true)
-                }}
+                ref={mobileAboutRef}
+                onClick={(e) => openAbout('about', e.currentTarget)}
                 label="Open about"
               >
                 <Info className="size-4" suppressHydrationWarning />
               </MapControlButton>
               <MapControlButton
-                onClick={(e) => {
-                  infoOpenerRef.current = e.currentTarget
-                  setInfoPanelView('support')
-                  setInfoOverlayOpen(true)
-                }}
+                onClick={(e) => openAbout('support', e.currentTarget)}
                 label="Support this app"
               >
                 <Heart className="size-4" suppressHydrationWarning />
@@ -338,15 +344,8 @@ export function AppShell() {
         </ErrorBoundary>
 
         <ErrorBoundary fallback={null}>
-          {/* Mobile overlays. Only below the desktop width: a hidden modal would block the page. */}
+          {/* Mobile overlay. Only below the desktop width: a hidden modal would block the page. */}
           {!isDesktop && overlayOpen && <FilterOverlay onClose={() => setOverlayOpen(false)} />}
-          {!isDesktop && infoOverlayOpen && (
-            <InfoOverlay
-              onClose={() => setInfoOverlayOpen(false)}
-              view={infoPanelView}
-              onSwitchView={setInfoPanelView}
-            />
-          )}
         </ErrorBoundary>
       </div>
 
