@@ -105,7 +105,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 | ---------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------- |
 | Date presets (90 Days, YTD, 1 Year, Last Year, 3 Years) + custom range | `Button`s + `Popover` + `Calendar` | `CrashDate`                                       |
 | County / City (state is Washington; no selector)                       | `NativeSelect`                     | `StateOrProvinceName` / `CountyName` / `CityName` |
-| Mode                                                                   | `ToggleGroup`                      | `Mode`                                            |
+| Mode                                                                   | `NativeSelect`                     | `Mode`                                            |
 | Injury severity (multi-select)                                         | `Checkbox` + `Label`               | `MostSevereInjuryType`                            |
 
 - Defaults: state Washington, 1-year preset (`DEFAULT_DATE_PRESET`; the 365 days ending at the newest crash), all modes, None/Unknown injuries hidden.

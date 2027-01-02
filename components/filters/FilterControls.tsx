@@ -1,6 +1,6 @@
 'use client'
 
-import { ModeToggle } from '@/components/filters/ModeToggle'
+import { ModeFilter } from '@/components/filters/ModeFilter'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
 import { DateFilter } from '@/components/filters/DateFilter'
 import { GeographicFilter } from '@/components/filters/GeographicFilter'
@@ -10,7 +10,7 @@ import { MapOptions } from '@/components/filters/MapOptions'
 export function FilterControls() {
   return (
     <>
-      <ModeToggle />
+      <ModeFilter />
       <DateFilter />
       <SeverityFilter />
       <GeographicFilter />
