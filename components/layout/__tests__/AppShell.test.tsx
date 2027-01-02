@@ -9,7 +9,15 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { renderWithFilters } from '@/components/__tests__/render'
 import { AppShell } from '@/components/layout/AppShell'
 
-vi.mock('@/components/map/MapContainer', () => ({ MapContainer: () => <p>Map</p> }))
+const map = vi.hoisted(() => ({
+  onTiltChange: undefined as ((tilted: boolean) => void) | undefined,
+}))
+vi.mock('@/components/map/MapContainer', () => ({
+  MapContainer: ({ onTiltChange }: { onTiltChange: (tilted: boolean) => void }) => {
+    map.onTiltChange = onTiltChange
+    return <p>Map</p>
+  },
+}))
 
 let desktop: boolean
 const listeners = new Set<() => void>()
@@ -361,6 +369,19 @@ describe('info views', () => {
 
     expect(screen.getByRole('group', { name: view })).toBeTruthy()
     expect(await violations(panel(name))).toEqual([])
+  })
+})
+
+describe('the tilt button', () => {
+  it('reports the tilt the map reports', async () => {
+    await renderAtWidth(true)
+    expect(button('Tilt map').getAttribute('aria-pressed')).toBe('false')
+
+    act(() => map.onTiltChange?.(true))
+    expect(button('Tilt map').getAttribute('aria-pressed')).toBe('true')
+
+    act(() => map.onTiltChange?.(false))
+    expect(button('Tilt map').getAttribute('aria-pressed')).toBe('false')
   })
 })
 

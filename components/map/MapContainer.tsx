@@ -30,7 +30,15 @@ const MAP_LOCALE = { 'Map.Title': 'Crash data map' }
 // Mapbox fires `moveend` after resizing a still map, with the event that caused it if the caller passes one.
 const RESIZE_EVENTS = ['resize', 'orientationchange']
 
-export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
+type MapContainerProps = {
+  /** Called when a camera move ends, whoever made it, with whether the map is now tilted. */
+  onTiltChange?: (tilted: boolean) => void
+}
+
+export const MapContainer = forwardRef<MapRef, MapContainerProps>(function MapContainer(
+  { onTiltChange },
+  ref
+) {
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768
   const initialViewState = isMobile ? MOBILE_VIEW : DESKTOP_VIEW
 
@@ -72,20 +80,25 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
 
   const [selectedCrash, setSelectedCrash] = useState<SelectedCrash | null>(null)
 
-  const handleMoveEnd = useCallback((e: ViewStateChangeEvent) => {
-    if (flyingRef.current || !savedViewportRef.current) return
-    // A resize isn't the user moving the map (#345).
-    if (e.originalEvent && RESIZE_EVENTS.includes(e.originalEvent.type)) return
-    const map = internalMapRef.current?.getMap()
-    if (!map) return
-    const center = map.getCenter()
-    savedViewportRef.current = {
-      center: [center.lng, center.lat],
-      zoom: map.getZoom(),
-      bearing: map.getBearing(),
-      pitch: map.getPitch(),
-    }
-  }, [])
+  const handleMoveEnd = useCallback(
+    (e: ViewStateChangeEvent) => {
+      // Before the early returns: our own flights tilt the map too (#392).
+      onTiltChange?.(e.viewState.pitch > 0)
+      if (flyingRef.current || !savedViewportRef.current) return
+      // A resize isn't the user moving the map (#345).
+      if (e.originalEvent && RESIZE_EVENTS.includes(e.originalEvent.type)) return
+      const map = internalMapRef.current?.getMap()
+      if (!map) return
+      const center = map.getCenter()
+      savedViewportRef.current = {
+        center: [center.lng, center.lat],
+        zoom: map.getZoom(),
+        bearing: map.getBearing(),
+        pitch: map.getPitch(),
+      }
+    },
+    [onTiltChange]
+  )
 
   const closePopup = useCallback(() => {
     // The popup takes the focused element with it, so hand focus back to the map.

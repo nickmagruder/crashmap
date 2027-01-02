@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.66
+**Version:** 0.7.68
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -273,6 +273,8 @@ Start command:
 node .next/standalone/server.js
 ```
 
+Set `HOSTNAME=0.0.0.0` in the service's environment. `render.yaml` declares it; add it by hand to a service created in the dashboard.
+
 The health check endpoint (`GET /api/health`) returns `{"status":"ok","commit":"<deployed SHA>"}` (`commit` is `null` outside Render), is never cached, and is used by Render's Health & Alerts monitoring and by CI to tell when a deploy is live.
 
 ---
@@ -395,7 +397,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-02-23 — Satellite Map, Apple Maps Link, Popup Refactor
 
 - Added "Satellite view" Switch toggle to the Map Controls section in the filter panel; when on, the map uses `mapbox://styles/mapbox/satellite-streets-v12` regardless of dark/light theme
-- Dot opacity reduced by 10% across all severity layers when satellite view is active (e.g. Death: 0.85 → 0.75) to maintain visual contrast against aerial imagery
+- Dot opacity raised by 0.1 across all severity layers when satellite view is active (e.g. Death: 0.85 → 0.95) to maintain visual contrast against aerial imagery (raised to 0.15 later that day: Death 0.85 → 1.0)
 - Added "Open in Apple Maps" link to the crash detail popup above the existing Google Street View link; uses `https://maps.apple.com/?ll={lat},{lng}&z=20` (opens native Maps app on iOS/macOS)
 - Extracted crash popup into its own `components/map/CrashPopup.tsx` component; exports `SelectedCrash` type; owns `copied` state internally; `MapContainer` now renders `<CrashPopup crash={selectedCrash} onClose={closePopup} />`
 
@@ -1318,9 +1320,25 @@ Bumped version to 0.7.64.
 
 Bumped version to 0.7.65.
 
-### 2027-01-01 — Color Mode Toggle
+### 2027-01-01 — Tilt button follows the map
+
+- "Tilt map" now shows as pressed whenever the map is tilted, including after clicking a crash or tilting with a gesture, and not pressed once it's flat again (#392)
+
+Bumped version to 0.7.66.
+
+### 2027-01-02 — Satellite opacity note corrected
+
+- The 2026-02-23 "Satellite Map" entry said dot opacity goes down on satellite view. It goes up, by 0.15 today (#399)
+
+### 2027-01-02 — Render listens on every interface
+
+- `render.yaml` sets `HOSTNAME=0.0.0.0` for both services, so a recreated one does not answer 502 as staging did (#397)
+
+Bumped version to 0.7.67.
+
+### 2027-01-02 — Color Mode Toggle
 
 - The map's light/dark button is now derailleur's `color-mode-toggle`: it cycles system, light and dark, so you can go back to following your system (#373)
 - After a click it shows the chosen mode for two seconds
 
-Bumped version to 0.7.66.
+Bumped version to 0.7.68.
