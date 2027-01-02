@@ -124,7 +124,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 - Four Mapbox layers (`crashes-none` → `crashes-minor` → `crashes-major` → `crashes-death`) so higher severity paints on top; each has a `filter` and static paint.
 - Radius scales with zoom via `interpolate`: 1–2.5px at zoom 5, 9–18px at zoom 15.
 - An accessible (Paul Tol Muted) palette is toggleable; both palettes live in `lib/crashColors.ts`.
-- Not yet built: mode stroke color (blue `#1565C0` bicyclist, purple `#4A148C` pedestrian) and zoom-scaled stroke width.
+- Not yet built: mode stroke color (blue `#1565C0` bicyclist, purple `#4A148C` pedestrian) which would need a second ring: the outline already grows in from zoom 8 to 10.
 
 ### Layout
 
@@ -179,7 +179,8 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/layout/DateRangeErrorToast.tsx`: message for when the dataset's date range fails to load
 - `components/map/MapContainer.tsx`: Mapbox map, styles, popup camera behavior
 - `components/map/CrashLayer.tsx`: crash query, GeoJSON layers, auto-zoom, display cap
-- `components/map/CrashPopup.tsx`: crash detail popup
+- `components/map/CrashPopup.tsx`: the Mapbox popup for a crash, its focus and Escape handling
+- `components/map/CrashDetails.tsx`: what the popup shows about a crash; exports `SelectedCrash`
 - `components/map/MapControlButton.tsx`: the icon button floating over the map
 - `components/map/MapLoadingOverlay.tsx`: centered, delayed loading overlay over the map
 - `components/filters/`: date, geographic, mode and severity filters, and `FilterControls`, which both filter panels render
@@ -189,9 +190,10 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/info/`: info and support panels (desktop side panel, mobile overlay)
 - `components/summary/SummaryBar.tsx`: active filter tags and export action
 - `components/export/ExportButton.tsx`, `lib/csv-export.ts`: CSV export
-- `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashPopup`)
+- `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashDetails`)
 - `lib/zeroResultsToast.ts`: show/dismiss logic for the "No crashes match your filters" toast (used by `CrashLayer`)
-- `lib/crashColors.ts`: standard and accessible severity palettes and opacities
+- `lib/crashColors.ts`: standard and accessible severity palettes, opacities and outlines
+- `lib/useBasemap.ts`: which basemap the map and dots are drawn for
 - `components/map/SeverityDot.tsx`: the severity dot used outside the map
 - `components/ErrorBoundary.tsx`, `app/error.tsx`, `app/global-error.tsx`: error boundaries
 - `instrumentation.ts`, `instrumentation-client.ts`, `sentry.*.config.ts`, `lib/sentryConfig.ts`: Sentry setup (shared tunnel path, `dataCollection` and environment in `lib/sentryConfig.ts`)
