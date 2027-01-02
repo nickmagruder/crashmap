@@ -1,21 +1,22 @@
 'use client'
 
-import { Moon, Sun } from 'lucide-react'
+import { useSyncExternalStore } from 'react'
 import { useTheme } from 'next-themes'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { ColorModeToggle } from '@/components/ui/color-mode-toggle'
+
+const subscribe = () => () => {}
 
 export function ThemeToggle({ className }: { className?: string }) {
-  const { resolvedTheme, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
+  // False on the server and while hydrating: only the browser knows the saved mode.
+  const mounted = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  )
+  const mode = theme === 'light' || theme === 'dark' ? theme : 'system'
+
   return (
-    <Button
-      variant="ghost"
-      className={cn('size-11 p-0', className)}
-      onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-      aria-label="Toggle theme"
-    >
-      <Sun className="size-4 dark:hidden" suppressHydrationWarning />
-      <Moon className="size-4 hidden dark:block" suppressHydrationWarning />
-    </Button>
+    <ColorModeToggle className={className} mode={mounted ? mode : null} onModeChange={setTheme} />
   )
 }
