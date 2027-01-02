@@ -40,11 +40,14 @@ describe('ThemeToggle', () => {
     expect(mocks.setTheme).toHaveBeenCalledExactlyOnceWith(next)
   })
 
-  it('names the saved mode', () => {
-    mocks.theme = 'dark'
+  it.each([
+    { theme: 'light', name: 'Color mode: Light' },
+    { theme: 'dark', name: 'Color mode: Dark' },
+  ])('names a saved $theme mode', ({ theme, name }) => {
+    mocks.theme = theme
     render(<ThemeToggle />)
 
-    expect(screen.getByRole('button', { name: 'Color mode: Dark' })).not.toBeNull()
+    expect(screen.getByRole('button', { name })).not.toBeNull()
   })
 
   it('renders the same on the server whatever the saved mode', () => {
