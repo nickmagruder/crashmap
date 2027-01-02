@@ -209,7 +209,7 @@ export function AppShell() {
         style={{ minWidth: 0 }}
       >
         <ErrorBoundary fallback={mapFallback}>
-          <MapContainer ref={mapRef} />
+          <MapContainer ref={mapRef} onTiltChange={setTilted} />
         </ErrorBoundary>
 
         {/* Center: dimmed loading overlay (below the z-10 controls; doesn't block the map) */}
