@@ -197,7 +197,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `knip.json`: unused files, exports and dependencies, with the ignores listed under Working rules
 - `.github/workflows/codeql.yml`, `scorecard.yml`, `.github/dependabot.yml`: code scanning, OpenSSF Scorecard, weekly grouped updates (3-day cooldown; majors deferred in #202 ignored)
 - `.github/workflows/dependency-review.yml`: fails a PR that adds a dependency with a high or critical advisory
-- `.github/workflows/dependabot-auto-merge.yml`: auto-merges Dependabot devDependency patch PRs once its own dependency review and `check` pass; nothing else auto-merges. Auto-merged commits get no CI run on main until the next push
+- `.github/workflows/dependabot-auto-merge.yml`: auto-merges Dependabot patch PRs for test, lint, format and type packages (an allow-list in the workflow) once its own dependency review and `check` pass, and turns auto-merge off on any other; nothing else auto-merges. Auto-merged commits get no CI run on main until the next push
 - `.github/copilot-instructions.md`, `.github/instructions/security.instructions.md`, `.github/skills/code-review/`: PR reviewers' instructions (the skill is synced from clankers `skills/pr-review`)
 - `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`: issue forms and PR template
 - `.husky/`: pre-commit (lint-staged, then `scripts/gitleaks-staged.sh`) and commit-msg (`scripts/commit-msg.ts`, rules in `scripts/commit-msg-rules.ts`) hooks

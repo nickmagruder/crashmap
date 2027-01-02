@@ -26,8 +26,8 @@ updates:
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
     groups:
-      # Patch-only dev group: the one kind of PR that auto-merges
-      # (.github/workflows/dependabot-auto-merge.yml).
+      # Patch-only dev group. .github/workflows/dependabot-auto-merge.yml merges
+      # one only if every package in it is on the workflow's allow-list.
       dev-patch:
         dependency-type: development
         update-types: [patch]

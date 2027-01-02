@@ -1,7 +1,10 @@
 name: dependabot-auto-merge
 
-# Turns on auto-merge for Dependabot PRs that only bump devDependencies by a
-# patch version (the dev-patch group). It runs its own dependency review
+# Turns on auto-merge for Dependabot PRs that only bump test, lint, format or
+# type packages (devDependencies) by a patch version, and turns it off for any
+# other. Packages the production build runs (Prisma, Tailwind, TypeScript,
+# imported CSS) are devDependencies too, so the eligible names are an
+# allow-list. It runs its own dependency review
 # first, since only `check` is a required status check: a patch that adds a
 # high or critical advisory never gets auto-merge. The ruleset's required
 # `check` job still has to pass before GitHub merges. Everything else waits
@@ -16,6 +19,11 @@ name: dependabot-auto-merge
 permissions:
   contents: read
 
+# One run at a time per PR, so an older run can't turn auto-merge back on after
+# a newer one turned it off.
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+
 jobs:
   auto-merge:
     runs-on: ubuntu-latest
@@ -24,6 +32,19 @@ jobs:
       contents: write # merge
       pull-requests: write # enable auto-merge
     steps:
+      # First, so that a PR whose contents changed since auto-merge was turned on
+      # keeps it only if the last step turns it on again.
+      - name: Turn off auto-merge
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Assigned first: a failed lookup then fails the step.
+          enabled=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$enabled" = "true" ]; then
+            gh pr merge --disable-auto "$PR_URL"
+          fi
+
       - id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
@@ -36,20 +57,29 @@ jobs:
         with:
           fail-on-severity: high
 
-      - name: Enable auto-merge for devDependency patches
+      - name: Enable auto-merge for tooling patches
         env:
           DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMITS: ${{ github.event.pull_request.commits }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          # The metadata describes the first commit only.
+          if [ "$COMMITS" != "1" ]; then
+            echo "More than one commit; leaving it for review."
+            exit 0
+          fi
           eligible=$(node -e '
             const deps = JSON.parse(process.env.DEPS || "[]");
+            const tooling = /^(@testing-library\/|@types\/|@vitest\/|@playwright\/|eslint|typescript-eslint$|vitest$|jsdom$|jest-axe$|prettier$|lint-staged$|knip$)/;
             const ok = deps.length > 0 && deps.every(
-              (d) => d.updateType === "version-update:semver-patch" && d.dependencyType === "direct:development");
+              (d) => d.updateType === "version-update:semver-patch" && d.dependencyType === "direct:development"
+                && tooling.test(d.dependencyName));
             process.stdout.write(ok ? "yes" : "no");
           ')
           if [ "$eligible" = "yes" ]; then
-            gh pr merge --auto --squash "$PR_URL"
+            gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
           else
-            echo "Not a devDependency-only patch update; leaving it for review."
+            echo "Not a tooling-only patch update; leaving it for review."
           fi
