@@ -160,12 +160,6 @@
   pre {
     @apply font-mono;
   }
-  code,
-  kbd,
-  samp,
-  pre {
-    @apply font-mono;
-  }
 }
 
 /* Mapbox sets its own font on the map container. */
@@ -204,12 +198,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-  }
   *,
   *::before,
   *::after {
