@@ -32,8 +32,11 @@ const HEADERS = [
   'Longitude',
 ]
 
-function escapeCell(value: string): string {
-  if (value.includes(',') || value.includes('"') || value.includes('\n')) {
+function escapeCell(raw: string): string {
+  // Spreadsheets run a cell starting with one of these as a formula. Numbers
+  // (a negative longitude) stay as they are.
+  const value = /^[=+\-@\t\r]/.test(raw) && !Number.isFinite(Number(raw)) ? `'${raw}` : raw
+  if (/[",\r\n]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`
   }
   return value

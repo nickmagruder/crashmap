@@ -9,7 +9,7 @@ type DataCollection = NonNullable<NonNullable<Parameters<typeof Sentry.init>[0]>
 
 /**
  * The path the browser sends Sentry events to on our own origin (so ad blockers don't drop them).
- * The server SDK's `serveTunnelIntegration` answers requests to this path and forwards them to Sentry.
+ * `app/monitoring/route.ts` answers this path and has the server SDK forward the events to Sentry.
  */
 export const SENTRY_TUNNEL_PATH = '/monitoring'
 

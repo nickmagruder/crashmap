@@ -1,3 +1,5 @@
+import { GraphQLError } from 'graphql'
+
 import { prisma } from '@/lib/prisma'
 
 import type { CrashFilter, Resolvers } from './__generated__/types'
@@ -28,7 +30,32 @@ export function rawToBucket(raw: string | null | undefined): string | null {
 // Accepts nullable elements because the generated CrashFilter.severity type is
 // Array<string | null | undefined> (GraphQL [String] allows null list items).
 export function bucketsToRawValues(buckets: ReadonlyArray<string | null | undefined>): string[] {
-  return buckets.flatMap((b) => (b ? (SEVERITY_BUCKETS[b] ?? [b]) : []))
+  return buckets.flatMap((b) => {
+    if (!b) return []
+    return Object.hasOwn(SEVERITY_BUCKETS, b) ? SEVERITY_BUCKETS[b] : [b]
+  })
+}
+
+// ── Argument checks ───────────────────────────────────────────────────────────
+
+const MAX_SEVERITIES = 20
+const MAX_OFFSET = 1_000_000
+
+function badInput(message: string): GraphQLError {
+  return new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } })
+}
+
+function checkInteger(name: string, value: number, min: number, max: number): number {
+  if (value < min || value > max) throw badInput(`${name} must be from ${min} to ${max}.`)
+  return value
+}
+
+function parseDate(name: string, value: string): Date {
+  const date = new Date(value)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(date.getTime())) {
+    throw badInput(`${name} must be a date as YYYY-MM-DD.`)
+  }
+  return date
 }
 
 // ── Build Prisma where clause from GraphQL filter input ───────────────────────
@@ -41,6 +68,9 @@ export function buildWhere(filter?: CrashFilter | null) {
   // matches nothing, #208); if it's absent, exclude None by default.
   let severityWhere = {}
   if (severity) {
+    if (severity.length > MAX_SEVERITIES) {
+      throw badInput(`severity takes at most ${MAX_SEVERITIES} values.`)
+    }
     severityWhere = { mostSevereInjuryType: { in: bucketsToRawValues(severity) } }
   } else if (!includeNoInjury) {
     severityWhere = { mostSevereInjuryType: { notIn: NONE_VALUES } }
@@ -49,14 +79,15 @@ export function buildWhere(filter?: CrashFilter | null) {
   // Date range: year shortcut takes precedence over dateFrom/dateTo.
   let dateWhere = {}
   if (year) {
+    checkInteger('year', year, 1000, 9999)
     dateWhere = {
       crashDate: { gte: new Date(`${year}-01-01`), lte: new Date(`${year}-12-31`) },
     }
   } else if (dateFrom || dateTo) {
     dateWhere = {
       crashDate: {
-        ...(dateFrom ? { gte: new Date(dateFrom) } : {}),
-        ...(dateTo ? { lte: new Date(dateTo) } : {}),
+        ...(dateFrom ? { gte: parseDate('dateFrom', dateFrom) } : {}),
+        ...(dateTo ? { lte: parseDate('dateTo', dateTo) } : {}),
       },
     }
   }
@@ -89,9 +120,10 @@ export const resolvers: Resolvers = {
   Query: {
     crashes: async (_, { filter, limit, offset }) => {
       const where = buildWhere(filter)
-      const cappedLimit = Math.min(limit ?? 1000, 40000)
+      const cappedLimit = Math.min(checkInteger('limit', limit ?? 1000, 0, Infinity), 40000)
+      const skip = checkInteger('offset', offset ?? 0, 0, MAX_OFFSET)
       const [items, totalCount] = await Promise.all([
-        prisma.crashData.findMany({ where, skip: offset ?? 0, take: cappedLimit }),
+        prisma.crashData.findMany({ where, skip, take: cappedLimit }),
         prisma.crashData.count({ where }),
       ])
       return { items, totalCount }

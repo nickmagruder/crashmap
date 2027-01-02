@@ -1,5 +1,7 @@
 import { ApolloServer } from '@apollo/server'
+import { unwrapResolverError } from '@apollo/server/errors'
 import { startServerAndCreateNextHandler } from '@as-integrations/next'
+import * as Sentry from '@sentry/nextjs'
 import { GraphQLError, Kind } from 'graphql'
 import type { SelectionSetNode, ValidationContext, ValidationRule } from 'graphql'
 import { NextRequest, NextResponse } from 'next/server'
@@ -7,6 +9,7 @@ import { typeDefs } from '@/lib/graphql/typeDefs'
 import { resolvers } from '@/lib/graphql/resolvers'
 import { oneNamePerFieldRule } from '@/lib/graphql/oneNamePerField'
 import { getClientIp, checkRateLimit } from '@/lib/rate-limit'
+import { readLimitedBody } from '@/lib/body-limit'
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
 // Restrict cross-origin access to known app origins. Same-origin requests from
@@ -85,12 +88,21 @@ const MAX_TOKENS = 1000
 // standard rules pass, so those rules see a bounded, valid document.
 const MAX_SELECTIONS = 1000
 
+// The app's own requests are a few kilobytes.
+const MAX_BODY_BYTES = 32 * 1024
+
 const server = new ApolloServer({
   typeDefs,
   resolvers,
   validationRules: [depthLimitRule, oneNamePerFieldRule],
   parseOptions: { maxTokens: MAX_TOKENS },
   maxRecursiveSelections: MAX_SELECTIONS,
+  // Unexpected errors go to Sentry; the client gets a fixed message.
+  formatError: (formattedError, error) => {
+    if (formattedError.extensions?.code !== 'INTERNAL_SERVER_ERROR') return formattedError
+    Sentry.captureException(unwrapResolverError(error))
+    return { message: 'Internal server error', extensions: { code: 'INTERNAL_SERVER_ERROR' } }
+  },
 })
 
 const handler = startServerAndCreateNextHandler<NextRequest>(server)
@@ -108,5 +120,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const limited = checkRateLimit(getClientIp(request))
   if (limited) return limited
-  return withCors(await handler(request), request)
+  const body = await readLimitedBody(request, MAX_BODY_BYTES)
+  if (!body) return withCors(new Response('Request body too large', { status: 413 }), request)
+  const { url, method, headers } = request
+  return withCors(await handler(new NextRequest(url, { method, headers, body })), request)
 }

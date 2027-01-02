@@ -203,3 +203,42 @@ describe('POST /api/graphql field selections', () => {
     expect(mockPrisma.crashData.findMany).not.toHaveBeenCalled()
   })
 })
+
+describe('POST /api/graphql limits and errors', () => {
+  it('answers 413 for an oversized body', async () => {
+    const res = await POST(
+      new NextRequest('http://localhost:3000/api/graphql', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.1.0.1' },
+        body: 'x'.repeat(40_000),
+      })
+    )
+    expect(res.status).toBe(413)
+  })
+
+  it('answers an unexpected error with a fixed message', async () => {
+    mockPrisma.crashData.findMany.mockRejectedValue(new Error('connect ECONNREFUSED db:5432'))
+
+    const { errors } = await post('{ crashes { totalCount items { mode } } }')
+
+    expect(errors).toEqual(['Internal server error'])
+  })
+
+  it.each([
+    ['a date in another form', '{ crashes(filter: { dateFrom: "June" }) { totalCount } }'],
+    ['an impossible date', '{ crashes(filter: { dateTo: "2024-13-01" }) { totalCount } }'],
+    ['a year out of range', '{ crashes(filter: { year: 99999 }) { totalCount } }'],
+    ['a negative limit', '{ crashes(limit: -1) { totalCount } }'],
+    ['a negative offset', '{ crashes(offset: -1) { totalCount } }'],
+    [
+      'too many severity values',
+      `{ crashes(filter: { severity: [${'"Death",'.repeat(21)}] }) { totalCount } }`,
+    ],
+  ])('refuses %s', async (_name, query) => {
+    const { errors } = await post(query)
+
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatch(/must be|takes at most/)
+    expect(mockPrisma.crashData.findMany).not.toHaveBeenCalled()
+  })
+})
