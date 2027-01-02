@@ -20,14 +20,17 @@ function MapOption({ label, checked, hint, onCheckedChange }: MapOptionProps) {
 
   return (
     <div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center">
         <Switch
           id={id}
           checked={checked}
           onCheckedChange={onCheckedChange}
           aria-describedby={hint ? hintId : undefined}
         />
-        <Label htmlFor={id} className="flex min-h-11 flex-1 cursor-pointer items-center text-sm">
+        <Label
+          htmlFor={id}
+          className="flex min-h-11 flex-1 cursor-pointer items-center pl-2 text-sm"
+        >
           {label}
         </Label>
       </div>

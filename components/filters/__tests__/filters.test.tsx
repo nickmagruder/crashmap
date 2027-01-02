@@ -183,6 +183,14 @@ describe('map options', () => {
     expect(state()[key]).toBe(false)
   })
 
+  it.each(OPTIONS)('%s toggles from its label', async (name, key) => {
+    const { state } = renderWithFilters(<MapOptions />)
+
+    await userEvent.click(screen.getByText(name))
+
+    expect(state()[key]).toBe(true)
+  })
+
   it('describes the map movement switch with its helper text', async () => {
     renderWithFilters(<MapOptions />)
     const name = 'Update search as map moves'
