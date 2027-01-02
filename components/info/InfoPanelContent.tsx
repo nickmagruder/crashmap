@@ -68,7 +68,7 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
             href="https://remoteapps.wsdot.wa.gov/highwaysafety/collision/data/portal/public/"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary hover:underline inline-flex items-center gap-0.5"
+            className="text-primary underline inline-flex items-center gap-0.5"
           >
             WSDOT Crash Data Portal
             <span className="sr-only"> (opens in new window)</span>
@@ -86,7 +86,7 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
             href="https://github.com/nickmagruder/crashmap"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary hover:underline inline-flex items-center gap-0.5"
+            className="text-primary underline inline-flex items-center gap-0.5"
           >
             GitHub
             <span className="sr-only"> (opens in new window)</span>
@@ -103,7 +103,7 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
       {onSwitchView && (
         <button
           onClick={onSwitchView}
-          className="text-sm text-primary hover:underline flex items-center gap-1"
+          className="text-sm text-primary underline flex items-center gap-1"
         >
           <span aria-hidden="true">❤️</span> Support this App
         </button>
@@ -132,7 +132,7 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm text-primary inline-flex items-center gap-1 hover:underline"
+                className="text-sm text-primary inline-flex items-center gap-1 underline"
               >
                 {label}
                 <span className="sr-only"> (opens in new window)</span>
@@ -156,10 +156,10 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
         </p>
       </section>
       <section>
-        <p className="text-xs text-muted-foreground/60 mt-0.5">
+        <p className="text-xs text-muted-foreground mt-0.5">
           Version 0.7.3 &middot; Updated 11/17/2026
         </p>
-        <p className="text-xs text-muted-foreground/60 mt-0.5">© Copyright 2026 Nick Magruder</p>
+        <p className="text-xs text-muted-foreground mt-0.5">© Copyright 2026 Nick Magruder</p>
       </section>
     </div>
   )
