@@ -13,6 +13,7 @@ import type { InfoPanelView } from '@/components/info/InfoPanel'
 import { SummaryBar, SummaryBarErrorFallback } from '@/components/summary/SummaryBar'
 import { PanelErrorFallback } from '@/components/layout/PanelErrorFallback'
 import { Button } from '@/components/ui/button'
+import { StatusMessage } from '@/components/ui/status-message'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { useFilterContext, getActiveFilterLabels, hasNoSeverity } from '@/context/FilterContext'
 import { GET_FILTER_OPTIONS, type GetFilterOptionsQuery } from '@/lib/graphql/queries'
@@ -42,12 +43,12 @@ const ExportButton = dynamic(
 
 const mapFallback = (
   <div className="flex h-full w-full items-center justify-center bg-background">
-    <div className="space-y-3 text-center">
-      <p className="text-sm text-muted-foreground">Map failed to load.</p>
+    <StatusMessage tone="error" className="max-w-[calc(100%-2rem)]">
+      <p className="mb-2">Map failed to load.</p>
       <Button variant="ghost" onClick={() => window.location.reload()}>
         Refresh
       </Button>
-    </div>
+    </StatusMessage>
   </div>
 )
 

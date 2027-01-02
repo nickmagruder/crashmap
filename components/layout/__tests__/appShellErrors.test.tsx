@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/AppShell'
 import { FilterProvider, useFilterContext } from '@/context/FilterContext'
 
-type Part = 'info panel' | 'filter sheet' | 'filter panel' | 'summary bar' | 'export button'
+type Part = 'map' | 'info panel' | 'filter sheet' | 'filter panel' | 'summary bar' | 'export button'
 
 const failure = vi.hoisted(() => ({
   part: null as string | null,
@@ -22,6 +22,7 @@ vi.mock('@apollo/client/react', () => ({ useQuery: () => ({ data: undefined }) }
 vi.mock('@/components/map/MapContainer', () => ({
   // The real map sets the crash count once its data loads.
   MapContainer: () => {
+    failure.throwIf('map')
     const { dispatch } = useFilterContext()
     useEffect(() => dispatch({ type: 'SET_TOTAL_COUNT', payload: 1234 }), [dispatch])
     return <p>Map</p>
@@ -170,6 +171,15 @@ describe('AppShell when a part throws', () => {
     expect(Sentry.captureException).toHaveBeenCalledWith(
       expect.objectContaining({ message: `${broken} broke` })
     )
+  })
+})
+
+describe('map fallback', () => {
+  it('is an alert with a button that reloads the page', async () => {
+    await renderWithBroken('map')
+    const alert = document.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('Map failed to load.')
+    expect(alert?.querySelector('button')?.textContent).toBe('Refresh')
   })
 })
 
