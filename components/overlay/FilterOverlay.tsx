@@ -15,8 +15,14 @@ interface FilterOverlayProps {
 export function FilterOverlay({ onClose }: FilterOverlayProps) {
   const { filterState } = useFilterContext()
 
+  // The date inputs apply on blur, and neither a tap nor Escape is sure to move focus.
+  function close() {
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+    onClose()
+  }
+
   return (
-    <MobileOverlay onClose={onClose}>
+    <MobileOverlay onClose={close}>
       <div className="flex items-center justify-between border-b px-4 py-3">
         <div>
           <Dialog.Title className="text-base font-semibold">Filters</Dialog.Title>
@@ -30,7 +36,7 @@ export function FilterOverlay({ onClose }: FilterOverlayProps) {
               `${filterState.totalCount.toLocaleString()} crashes`}
           </p>
         </div>
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close filters">
+        <Button variant="ghost" size="icon" onClick={close} aria-label="Close filters">
           <X className="size-4" suppressHydrationWarning />
         </Button>
       </div>

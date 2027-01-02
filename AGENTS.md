@@ -101,12 +101,12 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 
 ### Filters (all AND-combined, live)
 
-| Filter                                                                 | Component                                      | Column                                            |
-| ---------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
-| Date presets (90 Days, YTD, 1 Year, Last Year, 3 Years) + custom range | `NativeSelect`; Custom: `Popover` + `Calendar` | `CrashDate`                                       |
-| County / City (state is Washington; no selector)                       | `NativeSelect`                                 | `StateOrProvinceName` / `CountyName` / `CityName` |
-| Mode                                                                   | `NativeSelect`                                 | `Mode`                                            |
-| Injury severity (multi-select)                                         | `Checkbox` + `Label`                           | `MostSevereInjuryType`                            |
+| Filter                                                                 | Component                                 | Column                                            |
+| ---------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------- |
+| Date presets (90 Days, YTD, 1 Year, Last Year, 3 Years) + custom range | `NativeSelect`; Custom: two date `Input`s | `CrashDate`                                       |
+| County / City (state is Washington; no selector)                       | `NativeSelect`                            | `StateOrProvinceName` / `CountyName` / `CityName` |
+| Mode                                                                   | `NativeSelect`                            | `Mode`                                            |
+| Injury severity (multi-select)                                         | `Checkbox` + `Label`                      | `MostSevereInjuryType`                            |
 
 - Defaults: state Washington, 1-year preset (`DEFAULT_DATE_PRESET`; the 365 days ending at the newest crash), all modes, None/Unknown injuries hidden.
 - County and city are decoupled from each other; changing state clears both.
@@ -139,7 +139,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 - **Dark Reader** injects attributes on inline-colored spans and Lucide SVGs; add `suppressHydrationWarning` where hydration warnings appear.
 - **Sentry noise:** `instrumentation-client.ts` `beforeSend` drops browser-extension errors (`__firefox__`, `window.ethereum`, `runtime.sendMessage`) and Mapbox GL worker noise (`CustomEvent` type; `InvalidStateError` "The object is in an invalid state."; Mapbox's worker `Can't serialize object of unregistered class "DOMException"`). Extend that list rather than adding new filters elsewhere. Browser tracing skips spans for Mapbox requests (`isMapboxRequest` in `lib/sentryConfig.ts`), since parallel tile/style GETs otherwise trigger Sentry's "N+1 API Call" detector. A Sentry "Hydration Error" with `<font dir="auto">` in its diff is Google Translate rewriting the page, not an app bug. Only Render builds report as `production`/`staging` (`resolveSentryEnvironment`, from Render's `RENDER`/`RENDER_SERVICE_NAME` at build time); `next dev` reports as `development`, and local production builds are disabled.
 - **CI YAML:** Prettier single-quotes the `'on':` key (YAML 1.1 boolean). Correct; don't revert.
-- **DayPicker (`@daypicker/react` v10) range mode:** a first click sets `from === to` (treat it as start-only); with `captionLayout="dropdown"` always control `month`/`onMonthChange`; bound years with `startMonth`/`endMonth`. In the shadcn `calendar.tsx`, use v10 `classNames` keys (`month_grid`, not `table`) and keep the nav `pointer-events-none` so the dropdowns stay clickable.
+- **Date inputs:** a native date input reports a year like `0002` while it's being typed, so the date filter applies its two inputs on leaving the pair or on Enter, never on change (`checkRange`, `lib/dateRange.ts`). A surface that closes over them must blur the focused input first, as `FilterOverlay` does.
 - **Apollo Client v4 imports:** hooks from `@apollo/client/react`, `HttpLink` from `@apollo/client/link/http`, `gql` from `@apollo/client`.
 - **react-map-gl v8:** import `Map`, `MapRef`, etc. from `react-map-gl/mapbox`.
 - **Skipped queries:** `previousData` isn't cleared when `skip` turns on; override the display data explicitly (see `CrashLayer.tsx`).
@@ -192,6 +192,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/export/ExportButton.tsx`, `lib/csv-export.ts`: CSV export
 - `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashDetails`)
 - `lib/zeroResultsToast.ts`: show/dismiss logic for the "No crashes match your filters" toast (used by `CrashLayer`)
+- `lib/dateRange.ts`: checks the two typed dates
 - `lib/crashColors.ts`: standard and accessible severity palettes, opacities and outlines
 - `lib/useBasemap.ts`: which basemap the map and dots are drawn for
 - `components/map/SeverityDot.tsx`: the severity dot used outside the map

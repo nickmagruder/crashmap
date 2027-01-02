@@ -5,7 +5,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MapContainer } from '@/components/map/MapContainer'
 import { MobileOverlay } from '@/components/overlay/MobileOverlay'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Dialog } from 'radix-ui'
 
 type MapClick = (event: { features?: unknown[] }) => void
@@ -93,7 +92,7 @@ async function pressEscape() {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  // Radix's popover uses this, and jsdom doesn't have it.
+  // The map watches its size with this, and jsdom doesn't have it.
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -173,19 +172,11 @@ describe('crash popup Escape', () => {
     expect(details()).toBeNull()
   })
 
-  // Stateful, so the layer really closes and the second Escape reaches the popup.
+  // Stateful, so the overlay really closes and the second Escape reaches the popup.
   // The county and city lists are native selects: the browser closes an open one on Escape itself,
   // and jsdom can't open one, so there is no case for them here.
-  function OnTop({ layer }: { layer: 'calendar' | 'dialog' }) {
+  function OnTop() {
     const [open, setOpen] = useState(true)
-    if (layer === 'calendar') {
-      return (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger />
-          <PopoverContent>On top</PopoverContent>
-        </Popover>
-      )
-    }
     return (
       open && (
         <MobileOverlay onClose={() => setOpen(false)}>
@@ -195,25 +186,22 @@ describe('crash popup Escape', () => {
     )
   }
 
-  it.each(['calendar', 'dialog'] as const)(
-    'closes only the %s on top, then the popup on the next press',
-    async (layer) => {
-      await render(<MapContainer />)
-      await openCrash()
-      await render(
-        <>
-          <MapContainer />
-          <OnTop layer={layer} />
-        </>
-      )
-      expect(document.body.textContent).toContain('On top')
+  it('closes only the dialog on top, then the popup on the next press', async () => {
+    await render(<MapContainer />)
+    await openCrash()
+    await render(
+      <>
+        <MapContainer />
+        <OnTop />
+      </>
+    )
+    expect(document.body.textContent).toContain('On top')
 
-      await pressEscape()
-      expect(document.body.textContent).not.toContain('On top')
-      expect(details()).not.toBeNull()
+    await pressEscape()
+    expect(document.body.textContent).not.toContain('On top')
+    expect(details()).not.toBeNull()
 
-      await pressEscape()
-      expect(details()).toBeNull()
-    }
-  )
+    await pressEscape()
+    expect(details()).toBeNull()
+  })
 })
