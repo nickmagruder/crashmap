@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 interface PanelErrorFallbackProps {
   title: string
   /** Which side of the map the panel is on, or `bottom` for a sheet that has no side panel. */
-  side: 'left' | 'bottom'
+  side: 'right' | 'bottom'
   closeLabel: string
   onClose: () => void
   closeButtonRef?: React.Ref<HTMLButtonElement>
@@ -16,7 +16,7 @@ interface PanelErrorFallbackProps {
 }
 
 /**
- * Stands in for a panel that threw, so it can still be read and closed. The left one is a sheet on
+ * Stands in for a panel that threw, so it can still be read and closed. The right one is a sheet on
  * narrow screens, as the panel it stands in for is, and
  * the bottom one only on narrow screens.
  */
@@ -34,7 +34,8 @@ export function PanelErrorFallback({
       aria-labelledby={titleId}
       className={`flex-col bg-background overflow-hidden md:h-full md:w-80 md:flex-shrink-0 ${
         {
-          left: 'flex fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] border-t md:static md:z-auto md:max-h-none md:border-t-0 md:border-r',
+          right:
+            'flex fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] border-t md:static md:z-auto md:max-h-none md:border-t-0 md:border-l',
           bottom: 'flex fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] border-t md:hidden',
         }[side]
       }`}

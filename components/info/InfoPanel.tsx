@@ -18,7 +18,7 @@ interface InfoPanelProps {
 
 // Beside the map the panel is a full-height column whose content scrolls under the title.
 const PANEL_CLASS =
-  'md:flex md:h-full md:w-80 md:shrink-0 md:flex-col md:overflow-hidden md:rounded-none md:border-0 md:border-r'
+  'md:flex md:h-full md:w-80 md:shrink-0 md:flex-col md:overflow-hidden md:rounded-none md:border-0 md:border-l'
 
 export function InfoPanel({ view, open, onClose, onSwitchView, focusRequest = 0 }: InfoPanelProps) {
   const isDesktop = useIsDesktop()
