@@ -13,7 +13,8 @@ import {
   hasNoSeverity,
   skipsCrashQuery,
 } from '@/context/FilterContext'
-import { STANDARD_COLORS, ACCESSIBLE_COLORS } from '@/lib/crashColors'
+import { severityMarks } from '@/lib/crashColors'
+import { useBasemap } from '@/lib/useBasemap'
 import { applyZeroResultsToast } from '@/lib/zeroResultsToast'
 
 const DISPLAY_LIMIT = 40_000
@@ -75,23 +76,34 @@ export function CrashLayer() {
   const { current: map } = useMap()
   const { filterState, dispatch } = useFilterContext()
 
-  // Reduce dot opacity by 10% on satellite to maintain visibility against imagery.
-  const opacityOffset = filterState.satellite ? 0.15 : 0
-
-  const colors = filterState.accessibleColors ? ACCESSIBLE_COLORS : STANDARD_COLORS
+  const basemap = useBasemap()
+  const { accessibleColors } = filterState
 
   // Layers are rendered bottom-to-top: None → Minor → Major → Death
   // so higher-severity dots always appear on top of lower-severity ones.
   const { noneLayer, minorLayer, majorLayer, deathLayer } = useMemo(() => {
+    const { outline, fill, opacity } = severityMarks(basemap, accessibleColors)
+    // No outline at zoom 8 and below: a dot there is only a few pixels, and it would hide the color.
+    const stroke = {
+      'circle-stroke-color': outline,
+      'circle-stroke-opacity': 1,
+      'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0, 10, 1] as [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        ...number[],
+      ],
+    }
+
     const none: LayerProps = {
       id: 'crashes-none',
       type: 'circle',
       filter: ['==', ['get', 'severity'], 'None'],
       paint: {
-        'circle-color': colors['None'],
-        'circle-opacity': 0.5 + opacityOffset,
+        'circle-color': fill.None,
+        'circle-opacity': opacity.None,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 1, 10, 5, 15, 9],
-        'circle-stroke-width': 0,
+        ...stroke,
       },
     }
 
@@ -100,10 +112,10 @@ export function CrashLayer() {
       type: 'circle',
       filter: ['==', ['get', 'severity'], 'Minor Injury'],
       paint: {
-        'circle-color': colors['Minor Injury'],
-        'circle-opacity': 0.55 + opacityOffset,
+        'circle-color': fill['Minor Injury'],
+        'circle-opacity': opacity['Minor Injury'],
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 1.5, 10, 6, 15, 12],
-        'circle-stroke-width': 0,
+        ...stroke,
       },
     }
 
@@ -112,10 +124,10 @@ export function CrashLayer() {
       type: 'circle',
       filter: ['==', ['get', 'severity'], 'Major Injury'],
       paint: {
-        'circle-color': colors['Major Injury'],
-        'circle-opacity': 0.7 + opacityOffset,
+        'circle-color': fill['Major Injury'],
+        'circle-opacity': opacity['Major Injury'],
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2, 10, 7, 15, 15],
-        'circle-stroke-width': 0,
+        ...stroke,
       },
     }
 
@@ -124,15 +136,15 @@ export function CrashLayer() {
       type: 'circle',
       filter: ['==', ['get', 'severity'], 'Death'],
       paint: {
-        'circle-color': colors['Death'],
-        'circle-opacity': 0.85 + opacityOffset,
+        'circle-color': fill.Death,
+        'circle-opacity': opacity.Death,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 10, 8, 15, 18],
-        'circle-stroke-width': 0,
+        ...stroke,
       },
     }
 
     return { noneLayer: none, minorLayer: minor, majorLayer: major, deathLayer: death }
-  }, [colors, opacityOffset])
+  }, [basemap, accessibleColors])
 
   // Two-ref pattern for geo-filter-triggered auto-zoom.
   // Effect 1 sets a pending flag when state/county/city changes.

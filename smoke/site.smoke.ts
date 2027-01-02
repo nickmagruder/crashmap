@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test'
 // scroll, the public API answers, and search engines get the right
 // tags. The full manual checklist stays in AGENTS.md ("Smoke testing").
 
+const STAGING_HOST = 'crashmap-staging.onrender.com'
+
 async function expectPageNotToScroll(page: Page, state: string) {
   const { scrollHeight, innerHeight } = await page.evaluate(() => ({
     scrollHeight: document.documentElement.scrollHeight,
@@ -23,7 +25,7 @@ test('the map page loads, renders the map and shows a crash count', async ({ pag
 
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
 
-  // The desktop sidebar shows the count; on mobile it's in the filter overlay.
+  // The desktop filter bar shows the count; on mobile it's in the filter sheet.
   if (!isMobile) {
     await expect(
       page
@@ -39,7 +41,7 @@ test('the map page loads, renders the map and shows a crash count', async ({ pag
 })
 
 // On desktop, hidden text that escapes a panel's scroll area makes the whole
-// page scroll (#234). The mobile overlays are `fixed`, so text escaping their
+// page scroll (#234). The mobile sheets are `fixed`, so text escaping their
 // scroll areas doesn't: there this only catches something else making the page
 // too tall. Each check waits for the panel's content, which loads after the map.
 test("the page doesn't scroll with the panels open", async ({ page, isMobile }) => {
@@ -49,21 +51,22 @@ test("the page doesn't scroll with the panels open", async ({ page, isMobile }) 
   const infoContent = page.getByRole('heading', { name: 'Data Disclaimer' })
 
   if (!isMobile) {
-    // Both desktop panels are open by default.
+    // The About panel is open by default, and the filter bar is always there.
     await expect(infoContent).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
-    await expectPageNotToScroll(page, 'the info and filter panels open')
+    await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible()
+    await expectPageNotToScroll(page, 'the info panel and the filter bar showing')
     return
   }
 
   await page.getByRole('button', { name: 'Open about' }).click()
+  await expect(page.getByRole('dialog', { name: 'About CrashMap' })).toBeVisible()
   await expect(infoContent).toBeVisible()
-  await expectPageNotToScroll(page, 'the info overlay open')
+  await expectPageNotToScroll(page, 'the about sheet open')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   await page.getByRole('button', { name: 'Open filters' }).click()
   await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible()
-  await expectPageNotToScroll(page, 'the filter overlay open')
+  await expectPageNotToScroll(page, 'the filter sheet open')
 })
 
 // Mapbox only measures its space again by itself when the window resizes, but the desktop panels
@@ -75,7 +78,7 @@ test('the map fits its space', async ({ page, isMobile }) => {
   await expect(canvas).toBeVisible({ timeout: 30_000 })
   if (!isMobile) {
     await expect(page.getByRole('heading', { name: 'Data Disclaimer' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible()
   }
 
   const width = (el: Element) => el.clientWidth
@@ -98,58 +101,68 @@ test('keyboard focus follows the panels', async ({ page, isMobile }) => {
   await page.goto('/')
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
   const openFilters = page.getByRole('button', { name: 'Open filters' })
-  const closeFilters = page.getByRole('button', { name: 'Close filters' })
 
   if (!isMobile) {
-    await closeFilters.press('Enter')
-    await expect(openFilters).toBeFocused()
-    await openFilters.press('Enter')
-    await expect(closeFilters).toBeFocused()
-
-    const infoPanel = page.getByRole('complementary', { name: 'CrashMap' })
+    const infoPanel = page.getByRole('complementary', { name: /CrashMap$/ })
     const openAbout = page.getByRole('button', { name: 'Open about panel' })
     await infoPanel.getByRole('button', { name: 'Close' }).press('Enter')
     await expect(openAbout).toBeFocused()
     await openAbout.press('Enter')
-    await expect(infoPanel.getByRole('button', { name: 'Close' })).toBeFocused()
+    await expect(page.getByRole('group', { name: 'About this app' })).toBeFocused()
     await infoPanel.getByRole('button', { name: 'Support this App' }).press('Enter')
     await expect(page.getByRole('group', { name: 'Support this app' })).toBeFocused()
     return
   }
 
   await openFilters.press('Enter')
-  // The overlay's code loads on first use.
-  await expect(closeFilters).toBeFocused({ timeout: 15_000 })
-  // Shift+Tab from the first control wraps to the end of the overlay, not to the page behind it.
-  await page.keyboard.press('Shift+Tab')
   const dialog = page.getByRole('dialog', { name: 'Filters' })
+  // The sheet's code loads on first use.
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused({ timeout: 15_000 })
+  // Shift+Tab from the first control wraps to the end of the sheet, not to the page behind it.
+  await page.keyboard.press('Shift+Tab')
   await expect(dialog.locator(':focus')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(openFilters).toBeFocused()
 })
 
-test('widening the window closes an open mobile overlay for good', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'The overlays are mobile only')
+test('widening the window closes the filter sheet and keeps the about sheet', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'The sheets are mobile only')
   await page.goto('/')
   await expect(page.locator('canvas.mapboxgl-canvas')).toBeVisible({ timeout: 30_000 })
   const { width, height } = page.viewportSize()!
   const dialog = page.getByRole('dialog')
 
-  for (const name of ['Open filters', 'Open about']) {
-    const opener = page.getByRole('button', { name, exact: true })
-    await opener.press('Enter')
-    await expect(dialog).toBeVisible({ timeout: 15_000 })
+  const openFilters = page.getByRole('button', { name: 'Open filters' })
+  await openFilters.press('Enter')
+  await expect(dialog).toBeVisible({ timeout: 15_000 })
 
-    await page.setViewportSize({ width: 1000, height })
-    await expect(dialog).toHaveCount(0)
-    await expect(page.locator('#map-region')).toBeFocused()
+  await page.setViewportSize({ width: 1000, height })
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('#map-region')).toBeFocused()
+  await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible()
+  await expect(openFilters).toHaveCount(0)
 
-    await page.setViewportSize({ width, height })
-    await expect(page.getByRole('heading', { name: 'Filters' })).toHaveCount(0)
-    await expect(opener).toBeVisible()
-    await expect(dialog).toHaveCount(0)
-  }
+  await page.setViewportSize({ width, height })
+  await expect(page.getByRole('group', { name: 'Filters' })).toHaveCount(0)
+  await expect(openFilters).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+
+  const openAbout = page.getByRole('button', { name: 'Open about', exact: true })
+  await openAbout.press('Enter')
+  await expect(dialog).toBeVisible({ timeout: 15_000 })
+
+  await page.setViewportSize({ width: 1000, height })
+  await expect(dialog).toHaveCount(0)
+  const panel = page.getByRole('complementary', { name: 'About CrashMap' })
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused()
+
+  await page.setViewportSize({ width, height })
+  await expect(openAbout).toBeFocused()
+  await expect(dialog).toHaveCount(0)
 })
 
 test('the GraphQL API answers a filter-options query', async ({ request }) => {
@@ -167,6 +180,7 @@ test('the GraphQL API answers a filter-options query', async ({ request }) => {
 test('search engines get a canonical URL, a sharing card, robots.txt and a sitemap', async ({
   page,
   request,
+  baseURL,
 }) => {
   // A filtered URL must still name the bare home page as the original.
   await page.goto('/?severity=Death')
@@ -174,8 +188,10 @@ test('search engines get a canonical URL, a sharing card, robots.txt and a sitem
     'href',
     /^https:\/\/crashmap\.io\/?$/
   )
-  // Production must stay indexable. Staging has this tag on purpose, so this fails there.
-  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0)
+  // Staging is kept out of search results on purpose; everywhere else must stay indexable.
+  const noindex = page.locator('meta[name="robots"][content*="noindex"]')
+  if (new URL(baseURL!).hostname === STAGING_HOST) await expect(noindex).toBeAttached()
+  else await expect(noindex).toHaveCount(0)
 
   const image = await page.locator('meta[property="og:image"]').getAttribute('content')
   // The tag names crashmap.io; fetch the same path from the site under test.

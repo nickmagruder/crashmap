@@ -27,7 +27,7 @@ export function SupportPanelContent({ onSwitchView }: SupportPanelContentProps) 
       {onSwitchView && (
         <button
           onClick={onSwitchView}
-          className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 -mt-3"
+          className="min-h-11 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 -mt-3"
         >
           ← Back to Info
         </button>
@@ -53,7 +53,7 @@ export function SupportPanelContent({ onSwitchView }: SupportPanelContentProps) 
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm text-primary inline-flex items-center gap-1 hover:underline"
+                className="text-sm text-primary inline-flex items-center gap-1 underline"
               >
                 {label}
                 <span className="sr-only"> (opens in new window)</span>
@@ -74,7 +74,7 @@ export function SupportPanelContent({ onSwitchView }: SupportPanelContentProps) 
           href="https://www.magruder.info/contact/"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-sm text-primary inline-flex items-center gap-1 hover:underline"
+          className="text-sm text-primary inline-flex items-center gap-1 underline"
         >
           Get in touch
           <span className="sr-only"> (opens in new window)</span>

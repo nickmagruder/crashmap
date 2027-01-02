@@ -1855,7 +1855,7 @@ Both are added to `dependencies` in `package.json`.
 
 #### What gets created
 
-All components are copied into `components/ui/` as plain TypeScript/React files that you own:
+All components are copied into `components/ui/` as plain TypeScript/React files that you own (`dialog.tsx` and `sheet.tsx` were later deleted as unused):
 
 ```text
 components/ui/
@@ -2215,6 +2215,8 @@ The overlay is a fixed-positioned `div` that:
 - Renders `null` when closed so it has zero DOM overhead
 
 #### Create `components/overlay/FilterOverlay.tsx`
+
+> **Later change (0.7.68):** `FilterOverlay` and `MobileOverlay` are gone. The phone filters are `components/filters/FilterSheet.tsx`, on derailleur's `DetailPanel`.
 
 ```tsx
 'use client'
@@ -2630,6 +2632,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 `defaultTheme="system"` and `enableSystem` mean first-time visitors get whatever their OS prefers. `disableTransitionOnChange` prevents all CSS transitions from running during the theme switch, which avoids a jarring animated color change across the whole UI.
 
 #### Create `components/ui/theme-toggle.tsx`
+
+> Later moved to `components/theme-toggle.tsx`, so that `components/ui/` holds only shadcn files.
 
 A minimal icon button using `useTheme()`. The icon swap is handled via CSS classes (`dark:hidden` / `hidden dark:block`) rather than JavaScript, so there's no flash on load:
 
@@ -4873,6 +4877,8 @@ const mapFallback = (
 - **`window.location.reload()` for the map** — The map error is catastrophic enough that a full reload (which re-initializes Mapbox's WebGL context) is the right recovery path. For filters, there's nothing to recover to, so we suppress.
 
 > **Later change:** `AppShell` now has a separate boundary around each of the map, info panel, summary bar, mobile overlays and sidebar. Only the overlay boundary still uses `fallback={null}`. The desktop panels show a `PanelErrorFallback` that can be closed.
+>
+> **Later change (0.7.68):** the filter sheet's boundary shows a `PanelErrorFallback` too, so it can be closed.
 
 ---
 
@@ -6007,7 +6013,7 @@ git checkout -b staging main
 git push origin staging
 ```
 
-In the Render dashboard, create the `crashmap-staging` web service manually (there's no Blueprint sync UI in all plan tiers): connect the same GitHub repo, set branch to `staging`, use the same build/start commands, set `autoDeploy` to on. Then set the three env vars (`DATABASE_URL`, `NEXT_PUBLIC_MAPBOX_TOKEN`, `NEXT_PUBLIC_APP_URL`).
+In the Render dashboard, create the `crashmap-staging` web service manually (there's no Blueprint sync UI in all plan tiers): connect the same GitHub repo, set branch to `staging`, use the same build/start commands, set `autoDeploy` to on. Then set the three env vars (`DATABASE_URL`, `NEXT_PUBLIC_MAPBOX_TOKEN`, `NEXT_PUBLIC_APP_URL`). Also set `HOSTNAME=0.0.0.0`, or the standalone server may not be reachable and Render answers 502.
 
 #### Wiring the Deploy Hook to GitHub Actions
 
@@ -6528,6 +6534,8 @@ export const ACCESSIBLE_COLORS: Record<SeverityBucket, string> = {
 The result: users can enable the accessible palette from either the map toolbar or the filter panel, and the map dots, severity checkboxes, and info panel legend all update instantly in sync.
 
 > **Note:** `CrashPopup.tsx` retains its own hardcoded `SEVERITY_COLORS` map and does not yet read `filterState.accessibleColors` — the color dot inside the popup won't switch palettes when accessible mode is active. This is a known gap to address in a future iteration.
+
+> **Later change:** the popup gap is closed (#361). `lib/crashColors.ts` now exports `severityColors(accessible)` and `SEVERITY_OPACITY` instead of the two maps, and the filters, map key and popup all draw one `SeverityDot` component. Later still (#382), `severityMarks(basemap, accessible)` replaced both exports and added an outline to every dot.
 
 ---
 
@@ -7470,6 +7478,8 @@ The County and City dropdowns in `GeographicFilter.tsx` were previously unlabele
 
 **Correction (0.7.25):** the hand-built dialogs below don't keep keyboard focus inside them. Both overlays now use the Radix dialog in `components/overlay/MobileOverlay.tsx`, which handles the name, Escape and focus.
 
+> **Later change (0.7.68):** `MobileOverlay` is gone. The filter sheet uses derailleur's `DetailPanel`, which handles these.
+
 Both mobile overlays (`FilterOverlay` and `InfoOverlay`) already had `role="dialog"` and `aria-modal="true"`, but were missing three things: a dialog name, keyboard dismissal, and focus management.
 
 **Dialog name:** Replace `aria-label` with `aria-labelledby` pointing to the heading:
@@ -7681,6 +7691,7 @@ These came after the steps above and have no chapter of their own. The [README c
 - **Filters:** a toast appears when no crashes match or the dataset's date range fails to load, and unchecking every severity shows none.
 - **Apollo:** the cache setup from Phase 3 Step 1 moved to `makeApolloCache()` in `lib/apollo-cache.ts`, which merges `filterOptions` results. Crash queries skip the cache.
 - **Mobile:** the filter and info panels load only when needed.
+- **Filters from 768px:** the sidebar from Step 7 was later replaced by a filter bar above the map (`components/filters/FiltersBar.tsx`).
 
 ---
 

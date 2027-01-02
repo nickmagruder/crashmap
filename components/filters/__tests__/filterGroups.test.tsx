@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { DateFilter } from '@/components/filters/DateFilter'
 import { GeographicFilter } from '@/components/filters/GeographicFilter'
-import { ModeToggle } from '@/components/filters/ModeToggle'
+import { MapOptions } from '@/components/filters/MapOptions'
+import { ModeFilter } from '@/components/filters/ModeFilter'
 import { SeverityFilter } from '@/components/filters/SeverityFilter'
 import { FilterProvider } from '@/context/FilterContext'
 import { GET_CITIES, GET_COUNTIES } from '@/lib/graphql/queries'
@@ -45,18 +46,31 @@ function namesOf(html: string, role: string): (string | undefined)[] {
   })
 }
 
+/** The legend of each `fieldset`. */
+function legendsOf(html: string): (string | undefined)[] {
+  return Array.from(
+    html.matchAll(/<fieldset[^>]*><legend[^>]*>([^<]*)<\/legend>/g),
+    (match) => match[1]
+  )
+}
+
 describe('filter group names', () => {
-  it('names the mode choices', () => {
-    expect(namesOf(render(<ModeToggle />), 'radiogroup')).toEqual(['Mode'])
+  it('labels the mode select', () => {
+    const html = render(<ModeFilter />)
+    const id = html.match(/<select[^>]* id="([^"]*)"/)?.[1]
+
+    expect(id).toBeTruthy()
+    expect(html).toMatch(new RegExp(`<label[^>]* for="${id}"[^>]*>Mode</label>`))
   })
 
   it('names the date and severity groups', () => {
     expect(namesOf(render(<DateFilter />), 'group')).toEqual(['Date'])
-    expect(namesOf(render(<SeverityFilter />), 'group')).toEqual(['Severity'])
+    expect(legendsOf(render(<SeverityFilter />))).toEqual(['Severity'])
   })
 
-  it('names the location and map control groups', () => {
-    expect(namesOf(render(<GeographicFilter />), 'group')).toEqual(['Location', 'Map Controls'])
+  it('names the location and map option groups', () => {
+    expect(namesOf(render(<GeographicFilter />), 'group')).toEqual(['Location'])
+    expect(legendsOf(render(<MapOptions />))).toEqual(['Map options'])
   })
 
   it('names the location group while the counties and cities load', () => {

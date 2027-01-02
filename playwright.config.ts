@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // Post-deploy smoke tests against the live site (`npm run smoke`), run by CI
-// after each deploy to production. SMOKE_URL points them elsewhere, e.g.
-// `SMOKE_URL=http://localhost:3000 npm run smoke` against the dev server.
+// after each deploy to production and to staging. SMOKE_URL points them elsewhere (CI
+// sets it for staging), e.g. `SMOKE_URL=http://localhost:3000 npm run smoke` against
+// the dev server.
 // Files are `*.smoke.ts` so Vitest's `*.test.ts`/`*.spec.ts` glob skips them.
 export default defineConfig({
   testDir: 'smoke',

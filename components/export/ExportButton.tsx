@@ -29,11 +29,7 @@ function buildFilename(filterState: FilterState): string {
   return parts.join('-') + '.csv'
 }
 
-interface ExportButtonProps {
-  variant?: 'icon' | 'full'
-}
-
-export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
+export function ExportButton() {
   const { filterState } = useFilterContext()
   const [fetchCrashes, { loading }] = useLazyQuery<GetCrashesExportQuery>(GET_CRASHES_EXPORT, {
     fetchPolicy: 'no-cache',
@@ -41,9 +37,11 @@ export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
   // Until the map reports its visible area, an export wouldn't be limited to it (#331)
   const areaUnknown = filterState.updateWithMovement && filterState.viewport === null
   // When the map loads no crashes, there's nothing to export either (#208, #338)
-  const disabled = loading || areaUnknown || skipsCrashQuery(filterState)
+  // Not while exporting: a disabled button drops keyboard focus, so it's aria-disabled then
+  const disabled = !loading && (areaUnknown || skipsCrashQuery(filterState))
 
   async function handleExport() {
+    if (loading) return
     const { data } = await fetchCrashes({
       variables: { filter: toCrashFilter(filterState), limit: 40000 },
     })
@@ -53,39 +51,20 @@ export function ExportButton({ variant = 'icon' }: ExportButtonProps) {
     downloadCsv(csv, buildFilename(filterState))
   }
 
-  if (variant === 'full') {
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={handleExport}
-        disabled={disabled}
-        className="w-full gap-2"
-      >
-        {loading ? (
-          <Loader2 className="size-4 motion-safe:animate-spin" suppressHydrationWarning />
-        ) : (
-          <Download className="size-4" suppressHydrationWarning />
-        )}
-        {loading ? 'Exporting…' : 'Export CSV'}
-      </Button>
-    )
-  }
-
   return (
     <Button
       variant="ghost"
-      size="icon"
       onClick={handleExport}
       disabled={disabled}
-      aria-label="Export CSV"
-      title="Export CSV"
+      aria-disabled={loading || undefined}
+      className="w-full"
     >
       {loading ? (
-        <Loader2 className="size-3 motion-safe:animate-spin" suppressHydrationWarning />
+        <Loader2 className="size-4 motion-safe:animate-spin" suppressHydrationWarning />
       ) : (
-        <Download className="size-3" suppressHydrationWarning />
+        <Download className="size-4" suppressHydrationWarning />
       )}
+      {loading ? 'Exporting…' : 'Export CSV'}
     </Button>
   )
 }

@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button'
 
 interface PanelErrorFallbackProps {
   title: string
-  /** Which side of the map the panel is on. */
-  side: 'left' | 'right'
+  /** Which side of the map the panel is on, or `bottom` for a sheet that has no side panel. */
+  side: 'right' | 'bottom'
   closeLabel: string
   onClose: () => void
   closeButtonRef?: React.Ref<HTMLButtonElement>
@@ -15,7 +15,11 @@ interface PanelErrorFallbackProps {
   children?: React.ReactNode
 }
 
-/** Stands in for a desktop side panel that threw, so it can still be read and closed. */
+/**
+ * Stands in for a panel that threw, so it can still be read and closed. The right one is a sheet on
+ * narrow screens, as the panel it stands in for is, and
+ * the bottom one only on narrow screens.
+ */
 export function PanelErrorFallback({
   title,
   side,
@@ -28,8 +32,12 @@ export function PanelErrorFallback({
   return (
     <aside
       aria-labelledby={titleId}
-      className={`hidden md:flex flex-col w-80 flex-shrink-0 bg-background h-full overflow-hidden ${
-        side === 'left' ? 'border-r' : 'border-l'
+      className={`flex-col bg-background overflow-hidden md:h-full md:w-80 md:flex-shrink-0 ${
+        {
+          right:
+            'flex fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] border-t md:static md:z-auto md:max-h-none md:border-t-0 md:border-l',
+          bottom: 'flex fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] border-t md:hidden',
+        }[side]
       }`}
     >
       <div className="flex items-center gap-1 border-b px-4 py-3">
@@ -39,7 +47,7 @@ export function PanelErrorFallback({
         <Button
           ref={closeButtonRef}
           variant="ghost"
-          size="icon"
+          className="size-11 p-0"
           onClick={onClose}
           aria-label={closeLabel}
         >

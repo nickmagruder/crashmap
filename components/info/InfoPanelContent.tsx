@@ -2,8 +2,8 @@
 
 import { ExternalLink } from 'lucide-react'
 import { PanelCredit } from './PanelCredit'
-import { useFilterContext } from '@/context/FilterContext'
-import { STANDARD_COLORS, ACCESSIBLE_COLORS } from '@/lib/crashColors'
+import { SeverityDot } from '@/components/map/SeverityDot'
+import type { SeverityBucket } from '@/context/FilterContext'
 
 const resources = [
   {
@@ -28,14 +28,18 @@ const resources = [
   },
 ]
 
+const MAP_KEY: { bucket: SeverityBucket; label: string }[] = [
+  { bucket: 'Death', label: 'Fatal' },
+  { bucket: 'Major Injury', label: 'Major Injury' },
+  { bucket: 'Minor Injury', label: 'Minor Injury' },
+  { bucket: 'None', label: 'No Injury / Unknown' },
+]
+
 interface InfoPanelContentProps {
   onSwitchView?: () => void
 }
 
 export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
-  const { filterState } = useFilterContext()
-  const colors = filterState.accessibleColors ? ACCESSIBLE_COLORS : STANDARD_COLORS
-
   return (
     <div className="space-y-6">
       <PanelCredit />
@@ -64,7 +68,7 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
             href="https://remoteapps.wsdot.wa.gov/highwaysafety/collision/data/portal/public/"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary hover:underline inline-flex items-center gap-0.5"
+            className="text-primary underline inline-flex items-center gap-0.5"
           >
             WSDOT Crash Data Portal
             <span className="sr-only"> (opens in new window)</span>
@@ -82,7 +86,7 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
             href="https://github.com/nickmagruder/crashmap"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary hover:underline inline-flex items-center gap-0.5"
+            className="text-primary underline inline-flex items-center gap-0.5"
           >
             GitHub
             <span className="sr-only"> (opens in new window)</span>
@@ -99,7 +103,7 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
       {onSwitchView && (
         <button
           onClick={onSwitchView}
-          className="text-sm text-primary hover:underline flex items-center gap-1"
+          className="min-h-11 text-sm text-primary underline flex items-center gap-1"
         >
           <span aria-hidden="true">❤️</span> Support this App
         </button>
@@ -108,18 +112,9 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
       <section>
         <h3 className="text-sm font-semibold mb-3">Map Key</h3>
         <ul className="space-y-2">
-          {[
-            { color: colors['Death'], opacity: 0.85, size: 14, label: 'Fatal' },
-            { color: colors['Major Injury'], opacity: 0.7, size: 12, label: 'Major Injury' },
-            { color: colors['Minor Injury'], opacity: 0.55, size: 11, label: 'Minor Injury' },
-            { color: colors['None'], opacity: 0.5, size: 10, label: 'No Injury / Unknown' },
-          ].map(({ color, opacity, size, label }) => (
-            <li key={label} className="flex items-center gap-2.5">
-              <span
-                className="flex-shrink-0 rounded-full"
-                style={{ width: size, height: size, backgroundColor: color, opacity }}
-                suppressHydrationWarning
-              />
+          {MAP_KEY.map(({ bucket, label }) => (
+            <li key={bucket} className="flex items-center gap-2.5">
+              <SeverityDot bucket={bucket} />
               <span className="text-sm text-muted-foreground">{label}</span>
             </li>
           ))}
@@ -137,7 +132,7 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm text-primary inline-flex items-center gap-1 hover:underline"
+                className="text-sm text-primary inline-flex items-center gap-1 underline"
               >
                 {label}
                 <span className="sr-only"> (opens in new window)</span>
@@ -161,10 +156,10 @@ export function InfoPanelContent({ onSwitchView }: InfoPanelContentProps) {
         </p>
       </section>
       <section>
-        <p className="text-xs text-muted-foreground/60 mt-0.5">
+        <p className="text-xs text-muted-foreground mt-0.5">
           Version 0.7.3 &middot; Updated 11/17/2026
         </p>
-        <p className="text-xs text-muted-foreground/60 mt-0.5">© Copyright 2026 Nick Magruder</p>
+        <p className="text-xs text-muted-foreground mt-0.5">© Copyright 2026 Nick Magruder</p>
       </section>
     </div>
   )

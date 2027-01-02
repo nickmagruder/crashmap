@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // Error boundaries only work in a client render, so this needs a DOM; most test files run in Node.
-import type { ReactNode, Ref } from 'react'
 import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import * as Sentry from '@sentry/nextjs'
@@ -8,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/AppShell'
 import { FilterProvider, useFilterContext } from '@/context/FilterContext'
 
-type Part = 'info panel' | 'filter panel' | 'summary bar' | 'export button'
+type Part = 'map' | 'info panel' | 'filter sheet' | 'filter bar' | 'summary bar' | 'crash details'
 
 const failure = vi.hoisted(() => ({
   part: null as string | null,
@@ -21,55 +20,71 @@ vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 vi.mock('@apollo/client/react', () => ({ useQuery: () => ({ data: undefined }) }))
 vi.mock('@/components/map/MapContainer', () => ({
   // The real map sets the crash count once its data loads.
-  MapContainer: () => {
+  MapContainer: ({ onSelectCrash }: { onSelectCrash: (crash: object) => void }) => {
+    failure.throwIf('map')
     const { dispatch } = useFilterContext()
     useEffect(() => dispatch({ type: 'SET_TOTAL_COUNT', payload: 1234 }), [dispatch])
-    return <p>Map</p>
+    return (
+      <>
+        <p>Map</p>
+        <button aria-label="Press a crash" onClick={() => onSelectCrash({})} />
+      </>
+    )
+  },
+}))
+vi.mock('@/components/map/CrashPanel', () => ({
+  CrashPanel: ({ onClose }: { onClose: () => void }) => {
+    failure.throwIf('crash details')
+    return (
+      <aside aria-label="Working crash details">
+        <button onClick={onClose} aria-label="Close" />
+      </aside>
+    )
   },
 }))
 
-type PanelProps = { onClose: () => void; closeButtonRef?: Ref<HTMLButtonElement> }
-
-vi.mock('@/components/info/InfoSidePanel', () => ({
-  InfoSidePanel: ({ onClose, closeButtonRef }: PanelProps) => {
+vi.mock('@/components/info/InfoPanel', () => ({
+  InfoPanel: ({ open, onClose }: { open: boolean; onClose: () => void }) => {
     failure.throwIf('info panel')
     return (
-      <aside aria-label="Working info panel">
-        <button ref={closeButtonRef} onClick={onClose} aria-label="Close" />
-      </aside>
+      open && (
+        <aside aria-label="Working info panel">
+          <button onClick={onClose} aria-label="Close" />
+        </aside>
+      )
     )
   },
 }))
-vi.mock('@/components/sidebar/Sidebar', () => ({
-  Sidebar: ({ onClose, closeButtonRef }: PanelProps) => {
-    failure.throwIf('filter panel')
+vi.mock('@/components/filters/FilterSheet', () => ({
+  FilterSheet: ({ onClose }: { onClose: () => void }) => {
+    failure.throwIf('filter sheet')
     return (
-      <aside aria-label="Working filter panel">
-        <button ref={closeButtonRef} onClick={onClose} aria-label="Close filters" />
-      </aside>
-    )
-  },
-}))
-vi.mock('@/components/summary/SummaryBar', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/components/summary/SummaryBar')>()),
-  SummaryBar: (props: { actions?: ReactNode; announcedCount: number | null }) => {
-    failure.throwIf('summary bar')
-    return (
-      <div aria-label="Working summary bar">
-        <p role="status">{props.announcedCount !== null && 'Count in the summary bar'}</p>
-        {props.actions}
+      <div role="dialog" aria-label="Working filter sheet">
+        <button onClick={onClose} aria-label="Close" />
       </div>
     )
   },
 }))
-vi.mock('@/components/export/ExportButton', () => ({
-  ExportButton: () => {
-    failure.throwIf('export button')
-    return <button>Export</button>
+vi.mock('@/components/filters/FiltersBar', () => ({
+  FiltersBar: () => {
+    failure.throwIf('filter bar')
+    return <div aria-label="Working filter bar" />
+  },
+}))
+vi.mock('@/components/summary/SummaryBar', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/summary/SummaryBar')>()),
+  SummaryBar: (props: { announcedCount: number | null }) => {
+    failure.throwIf('summary bar')
+    return (
+      <div aria-label="Working summary bar">
+        <p role="status">{props.announcedCount !== null && 'Count in the summary bar'}</p>
+      </div>
+    )
   },
 }))
 
 let root: Root
+let desktop: boolean
 let container: HTMLElement
 
 const byLabel = (label: string) => document.querySelector<HTMLElement>(`[aria-label="${label}"]`)
@@ -98,15 +113,16 @@ async function renderWithBroken(part: Part | null) {
       </FilterProvider>
     )
   )
-  // The panels and the export button load on demand.
+  // The panels load on demand.
   await act(() => vi.dynamicImportSettled())
 }
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  // Desktop width; jsdom has no matchMedia.
+  // Desktop width unless a test says otherwise; jsdom has no matchMedia.
+  desktop = true
   vi.stubGlobal('matchMedia', () => ({
-    matches: true,
+    matches: desktop,
     addEventListener: () => {},
     removeEventListener: () => {},
   }))
@@ -127,7 +143,7 @@ afterEach(async () => {
 describe('AppShell when a part throws', () => {
   const working = {
     'info panel': 'Working info panel',
-    'filter panel': 'Working filter panel',
+    'filter bar': 'Working filter bar',
     'summary bar': 'Working summary bar',
   }
 
@@ -141,9 +157,8 @@ describe('AppShell when a part throws', () => {
 
   it.each([
     ['info panel', 'info panel'],
-    ['filter panel', 'filter panel'],
+    ['filter bar', 'filter bar'],
     ['summary bar', 'summary bar'],
-    ['export button', 'summary bar'],
   ] as const)('contains an error in the %s and reports it', async (broken, lost) => {
     await renderWithBroken(broken)
     expect(container.textContent).toContain('Map')
@@ -159,33 +174,43 @@ describe('AppShell when a part throws', () => {
   })
 })
 
-describe('crash count when the filter panel throws', () => {
+describe('map fallback', () => {
+  it('is an alert with a button that reloads the page', async () => {
+    const reload = vi.fn()
+    vi.stubGlobal('location', { ...window.location, reload })
+    await renderWithBroken('map')
+    const alert = document.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('Map failed to load.')
+    const button = alert?.querySelector('button')
+    expect(button?.textContent).toBe('Refresh')
+    await click(button)
+    expect(reload).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the filter bar fallback', () => {
   const announced = () =>
     [...document.querySelectorAll('[role="status"]')].map((el) => el.textContent).filter(Boolean)
+  const fallback = () => document.querySelector('[role="group"][aria-label="Filters"]')
 
-  it('is announced by the fallback, then by the summary bar once that is closed', async () => {
-    await renderWithBroken('filter panel')
+  it('keeps the name, explains itself, has no close button and announces the count', async () => {
+    await renderWithBroken('filter bar')
+    expect(fallback()?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Something went wrong'
+    )
+    expect(fallback()?.querySelector('button')).toBeNull()
     expect(announced()).toEqual(['1,234 crashes'])
-
-    await click(byLabel('Close filters'))
-    expect(announced()).toEqual(['Count in the summary bar'])
+    expect(document.activeElement).toBe(document.body)
   })
 })
 
 describe.each([
   {
     part: 'info panel',
-    name: 'CrashMap',
+    name: 'About CrashMap',
     close: 'Close',
     open: 'Open about panel',
     working: 'Working info panel',
-  },
-  {
-    part: 'filter panel',
-    name: 'Filters',
-    close: 'Close filters',
-    open: 'Open filters',
-    working: 'Working filter panel',
   },
 ] as const)('$part fallback', ({ part, name, close, open, working }) => {
   const closeButton = () =>
@@ -219,5 +244,106 @@ describe.each([
     await click(byLabel(open))
     expect(byLabel(working)).not.toBeNull()
     expect(alerts()).toEqual([])
+  })
+})
+
+describe('info panel fallback below 768px', () => {
+  const fallback = () => panelNamed('About CrashMap')
+
+  it('appears only when opened, takes focus, and closes back to its button', async () => {
+    desktop = false
+    await renderWithBroken('info panel')
+    expect(fallback()).toBeUndefined()
+
+    await click(byLabel('Open about'))
+    // Not hidden at this width, unlike a panel that only exists beside the map.
+    expect(fallback()?.classList.contains('hidden')).toBe(false)
+    const close = fallback()?.querySelector<HTMLElement>('button[aria-label="Close"]')
+    expect(document.activeElement).toBe(close)
+
+    await click(close)
+    expect(fallback()).toBeUndefined()
+    expect(document.activeElement).toBe(byLabel('Open about'))
+  })
+})
+
+describe('filter sheet fallback below 768px', () => {
+  const fallback = () => panelNamed('Filters')
+  const openButton = () => byLabel('Open filters')
+
+  it('shows with the crash count, takes focus, closes back to its button and retries', async () => {
+    desktop = false
+    await renderWithBroken('filter sheet')
+    expect(fallback()).toBeUndefined()
+
+    await click(openButton())
+    await act(() => vi.dynamicImportSettled())
+    expect(fallback()?.classList.contains('hidden')).toBe(false)
+    expect(fallback()?.textContent).toContain('1,234 crashes')
+    const close = fallback()?.querySelector<HTMLElement>('button[aria-label="Close"]')
+    expect(document.activeElement).toBe(close)
+
+    await click(close)
+    expect(fallback()).toBeUndefined()
+    expect(document.activeElement).toBe(openButton())
+
+    failure.part = null
+    await click(openButton())
+    expect(byLabel('Working filter sheet')).not.toBeNull()
+  })
+})
+
+describe.each([
+  { width: 'from 768px', toDesktop: true },
+  { width: 'below 768px', toDesktop: false },
+])('crash details fallback $width', ({ toDesktop }) => {
+  const fallback = () => panelNamed('Crash details')
+
+  it('explains itself, takes focus, closes, reports and retries', async () => {
+    desktop = toDesktop
+    await renderWithBroken('crash details')
+    await click(byLabel('Press a crash'))
+
+    expect(fallback()?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Something went wrong'
+    )
+    expect(Sentry.captureException).toHaveBeenCalledOnce()
+    const close = fallback()?.querySelector<HTMLElement>('button[aria-label="Close"]')
+    expect(document.activeElement).toBe(close)
+
+    await click(close)
+    expect(fallback()).toBeUndefined()
+    expect(document.body.textContent).toContain('Map')
+
+    failure.part = null
+    await click(byLabel('Press a crash'))
+    expect(byLabel('Working crash details')).not.toBeNull()
+  })
+})
+
+describe('one panel at a time below 768px', () => {
+  beforeEach(async () => {
+    desktop = false
+    await renderWithBroken('filter sheet')
+    await click(byLabel('Open filters'))
+    await act(() => vi.dynamicImportSettled())
+  })
+
+  it('opening About closes the filters', async () => {
+    failure.part = null
+    await click(byLabel('Open about'))
+    await act(() => vi.dynamicImportSettled())
+
+    expect(panelNamed('Filters')).toBeUndefined()
+    expect(byLabel('Working info panel')).not.toBeNull()
+  })
+
+  it('leaves focus in About when About fails too', async () => {
+    failure.part = 'info panel'
+    await click(byLabel('Open about'))
+    await act(() => vi.dynamicImportSettled())
+
+    const close = panelNamed('About CrashMap')?.querySelector('button[aria-label="Close"]')
+    expect(document.activeElement).toBe(close)
   })
 })

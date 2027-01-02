@@ -5,8 +5,10 @@
 import type { GuardConfig } from './change-guards-rules.ts'
 
 export default {
-  // Generated code, out of the rules and the size count.
-  generated: [/(^|\/)__generated__\//, /^lib\/generated\//],
+  // Generated code, out of the rules and the size count. `components/ui/` holds
+  // what the shadcn CLI writes. The one hand edit is full-strength focus rings,
+  // which `add -o` undoes and `lib/__tests__/theme.test.ts` catches.
+  generated: [/(^|\/)__generated__\//, /^lib\/generated\//, /^components\/ui\//],
   // Folders whose files all count as tests, besides test file names.
   testDirs: ['__tests__'],
 } satisfies GuardConfig

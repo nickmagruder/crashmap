@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Focus only moves in a client render, so this needs a DOM; most test files run in Node.
 import { act } from 'react'
-import { createPortal } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/AppShell'
@@ -9,21 +8,16 @@ import { FilterProvider } from '@/context/FilterContext'
 
 vi.mock('@apollo/client/react', () => ({ useQuery: () => ({ data: undefined }) }))
 vi.mock('@/components/map/MapContainer', () => ({ MapContainer: () => <p>Map</p> }))
-vi.mock('@/components/info/InfoSidePanel', () => ({
-  InfoSidePanel: () => (
-    <aside>
-      <button aria-label="Info control" />
-    </aside>
-  ),
+vi.mock('@/components/info/InfoPanel', () => ({
+  InfoPanel: ({ open }: { open: boolean }) =>
+    open && (
+      <aside>
+        <button aria-label="Info control" />
+      </aside>
+    ),
 }))
-vi.mock('@/components/sidebar/Sidebar', () => ({
-  Sidebar: () => (
-    <aside>
-      <button aria-label="Filter control" />
-      {/* Stands in for a popover or select list, which render outside the panel's DOM. */}
-      {createPortal(<button aria-label="Popover control" />, document.body)}
-    </aside>
-  ),
+vi.mock('@/components/filters/FiltersBar', () => ({
+  FiltersBar: () => <button aria-label="Filter control" />,
 }))
 vi.mock('@/components/summary/SummaryBar', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/summary/SummaryBar')>()),
@@ -80,15 +74,21 @@ afterEach(async () => {
 })
 
 describe('AppShell focus when the window narrows', () => {
-  it.each(['Info control', 'Filter control', 'Popover control'])(
-    'moves focus from the removed panel to the map (%s)',
-    async (control) => {
-      await focus(control)
-      await resize(false)
-      expect(byLabel(control)).toBeNull()
-      expect(document.activeElement?.id).toBe('map-region')
-    }
-  )
+  it('moves focus from the removed About panel to "Open about"', async () => {
+    await focus('Info control')
+    await resize(false)
+    expect(byLabel('Info control')).toBeNull()
+    expect(document.activeElement).toBe(byLabel('Open about'))
+  })
+
+  const openFilters = () => byLabel('Open filters')
+
+  it('moves focus from the removed filter bar to "Open filters"', async () => {
+    await focus('Filter control')
+    await resize(false)
+    expect(byLabel('Filter control')).toBeNull()
+    expect(document.activeElement).toBe(openFilters())
+  })
 
   it('still moves focus if the control blurs after the width changed', async () => {
     await focus('Filter control')
@@ -97,7 +97,7 @@ describe('AppShell focus when the window narrows', () => {
       byLabel('Filter control')?.blur()
     })
     await resize(false)
-    expect(document.activeElement?.id).toBe('map-region')
+    expect(document.activeElement).toBe(openFilters())
   })
 
   it('still moves focus after a switch to another window and back', async () => {
@@ -107,10 +107,10 @@ describe('AppShell focus when the window narrows', () => {
       byLabel('Filter control')?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
     })
     await resize(false)
-    expect(document.activeElement?.id).toBe('map-region')
+    expect(document.activeElement).toBe(openFilters())
   })
 
-  it('leaves focus alone when it had moved out of the panel', async () => {
+  it('leaves focus alone when it had moved out of the bar', async () => {
     await focus('Filter control')
     await focus('Zoom in')
     await resize(false)

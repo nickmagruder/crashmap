@@ -1,26 +1,31 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useImperativeHandle, useRef } from 'react'
 import { InfoPanelContent } from './InfoPanelContent'
 import { SupportPanelContent } from './SupportPanelContent'
 
-export type InfoPanelView = 'info' | 'support'
+export type InfoPanelView = 'about' | 'support'
 
 interface InfoPanelBodyProps {
   view: InfoPanelView
   onSwitchView?: (view: InfoPanelView) => void
+  ref?: React.Ref<HTMLDivElement>
 }
 
-export function InfoPanelBody({ view, onSwitchView }: InfoPanelBodyProps) {
+export function InfoPanelBody({ view, onSwitchView, ref }: InfoPanelBodyProps) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const prevViewRef = useRef(view)
+  useImperativeHandle(ref, () => bodyRef.current!, [])
 
   // Switching views removes the link that was just used, so move focus to the new content.
   useEffect(() => {
     if (prevViewRef.current === view) return
     prevViewRef.current = view
-    bodyRef.current?.focus()
-    bodyRef.current?.scrollTo({ top: 0 })
+    const body = bodyRef.current
+    body?.focus()
+    // Beside the map the content scrolls; in the sheet, the sheet around it does.
+    body?.scrollTo({ top: 0 })
+    body?.closest('[data-slot="detail-panel"]')?.scrollTo({ top: 0 })
   }, [view])
 
   return (
@@ -29,10 +34,12 @@ export function InfoPanelBody({ view, onSwitchView }: InfoPanelBodyProps) {
       role="group"
       aria-label={view === 'support' ? 'Support this app' : 'About this app'}
       tabIndex={-1}
-      className="relative flex-1 overflow-y-auto px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
+      className="relative -mx-2 px-2 md:min-h-0 md:flex-1 md:overflow-y-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
     >
       {view === 'support' ? (
-        <SupportPanelContent onSwitchView={onSwitchView ? () => onSwitchView('info') : undefined} />
+        <SupportPanelContent
+          onSwitchView={onSwitchView ? () => onSwitchView('about') : undefined}
+        />
       ) : (
         <InfoPanelContent onSwitchView={onSwitchView ? () => onSwitchView('support') : undefined} />
       )}

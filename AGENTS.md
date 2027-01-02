@@ -18,7 +18,7 @@ rules; this project's only exceptions are the ones listed for it under
 - **API:** Apollo Server in a Next.js route (`/app/api/graphql`); Apollo Client with InMemoryCache; `graphql-codegen` for end-to-end types
 - **Data:** PostgreSQL + PostGIS on Render (Basic plan, 5GB); Prisma 7 (`provider = "prisma-client"` + `@prisma/adapter-pg`)
 - **Runtime and tooling:** Node 24 (`.nvmrc`, `engines`, `render.yaml`, CI); TypeScript 6; Vitest 5 (`vitest.config.mts`)
-- **Hosting/CI:** Render (Professional web service: `crashmap` production from `main`, `crashmap-staging` from `staging`, the restyle branch; the staging service doesn't serve anything until #357 sets it up); GitHub Actions CI deploys `main` to production via a deploy hook; domain crashmap.io
+- **Hosting/CI:** Render (Professional web service: `crashmap` production from `main`, `crashmap-staging` from `staging`, the restyle branch; Render deploys `staging` itself on every push, once the staging service is switched on and configured); GitHub Actions CI deploys `main` to production via a deploy hook; domain crashmap.io
 - **Observability:** Sentry (errors + session replay), Lighthouse CI (web vitals, report-only), Better Stack (infrastructure metrics via the Render metrics stream)
 - **Data ingestion:** the companion [esri-exporter](https://github.com/nickmagruder/esri-exporter) repo fetches WSDOT records and generates SQL imports; the operator runbook is `data-pipeline.md`
 
@@ -29,7 +29,7 @@ CrashMap is being restyled with derailleur (nickmagruder/derailleur#15, which ho
 - **`staging` is the restyle branch.** It's long-lived, every restyle task PR targets it, and its task branches are named `restyle/<task>`. The clankers registry lists this exception, including who may merge into it.
 - **`main` is frozen.** Nothing merges to `main` except a fix for a broken site or a serious security hole, and the release. `main` still deploys to production, so each of those merges waits for Nick's explicit ask.
 - **After a freeze fix,** merge `main` into `staging` before the next task PR: a local merge commit, pushed, never a squashed PR, which would make the release conflict. In a README version or changelog conflict, keep `staging`'s entries and add the fix's under a newer version. Freeze-fix branches aren't named `restyle/`.
-- **CI still compares every branch with `main`** (`version-check` and the change guards) until [#357](https://github.com/nickmagruder/crashmap/issues/357) makes `restyle/*` branches compare with `staging`, so don't stack a second restyle version bump or `Test-guard:` line on `staging` before it merges.
+- **CI picks its comparison branch from the branch name** (`GUARDS_BASE` in `ci.yml`, since CI runs on pushes and can't read a PR's base): `restyle/*` compares with `staging`, everything else with `main`. Local runs don't do this: on a `restyle/*` branch, run `npm run version-check` and `npm run guards` with `GUARDS_BASE=staging` (PowerShell: `$env:GUARDS_BASE = 'staging'`). A push to `staging` is treated like a default-branch push: the change guards only warn and `version-check` skips. The release PR's `check` is that run. CI then waits for `crashmap-staging.onrender.com` to run the commit and smoke-tests it.
 - **Dependabot version updates are paused** (`open-pull-requests-limit: 0`), and the `dependabot-auto-merge` workflow is disabled in GitHub Actions. Security-update PRs still open; one that fixes a serious hole is a freeze fix, and the rest wait.
 
 The release PR restores the Dependabot limits and this file, and the workflow is enabled again.
@@ -47,9 +47,9 @@ The release PR restores the Dependabot limits and this file, and the workflow is
   - **Merging Dependabot PRs:** the `main` ruleset requires the branch to be up to date, so after one merges the next shows BEHIND. Comment `@dependabot rebase` (not `gh pr update-branch`, whose merge commit stops Dependabot updating the PR) and wait for `check` on the new head. A rebase can raise versions, or Dependabot may close the PR and open a replacement: re-read the diff before merging. The merge guard needs an AI review comment with `<!-- ai-review -->` on each one.
 - **Tests and checks:** never weaken a test or suppress a lint or type error to get past a check; `npm run guards` (CI) fails on `.only`/`.skip`, `eslint-disable`, `@ts-ignore`-style comments and net-removed assertions unless a commit carries `Test-guard: <reason>`. Lint runs with `--max-warnings 0` and type-aware promise rules; `npm run knip` must pass (its ignores in `knip.json`: shadcn `components/ui/**` and `@prisma/client` (used by the generated client)).
 - **Tracking:** clankers `standards/github.md`. crashmap facts: issues go on the [CrashMap board](https://github.com/users/nickmagruder/projects/2) (`gh project item-add 2 --owner nickmagruder --url <url>`) with a phase milestone where it fits; `PLAN.md` keeps phases, design notes and results and links to the issues.
-- **Version and changelog:** the version is on line 3 of `README.md` and the changelog is at the bottom, newest last. `package.json`'s version (0.1.0) isn't used, so neither it nor `package-lock.json` changes on a bump. PRs from Nick and his agents bump it; outside contributors don't. Right before merging, and when resolving a conflict with `main`, compare `main`'s version with the PR's: if another PR has taken that version, bump again and fix the entry's "Bumped version" line (#261 and #262 both claimed 0.7.6, #271 and #275 both 0.7.8). CI's `npm run version-check` (`scripts/version-check.ts`) enforces this on every push: a PR that changes line 3 or adds a new "Bumped version to X" (moving or rewording an older entry doesn't count) fails unless line 3 is X and is ahead of `main`.
+- **Version and changelog:** the version is on line 3 of `README.md` and the changelog is at the bottom, newest last. `package.json`'s version (0.1.0) isn't used, so neither it nor `package-lock.json` changes on a bump. PRs from Nick and his agents bump it; outside contributors don't. Right before merging, and when resolving a conflict with the base branch (`main`, or `staging` during the restyle freeze), compare its version with the PR's: if another PR has taken that version, bump again and fix the entry's "Bumped version" line (#261 and #262 both claimed 0.7.6, #271 and #275 both 0.7.8). CI's `npm run version-check` (`scripts/version-check.ts`) enforces this on every push: a PR that changes line 3 or adds a new "Bumped version to X" (moving or rewording an older entry doesn't count) fails unless line 3 is X and is ahead of the base branch (`GUARDS_BASE`, else `main`). A push to `main` or `staging` skips the check.
 - **Prisma:** the table already exists. Use `prisma db pull` to introspect; never run `prisma migrate dev`.
-- **Smoke testing:** merges to `main` deploy to production. After each deploy, CI waits until `/api/health` reports the pushed commit (or a newer one that contains it), then runs automated Playwright smoke tests (`npm run smoke`, `smoke/site.smoke.ts`) on https://crashmap.io: page loads with no uncaught errors, map renders, crash count appears, the page itself doesn't scroll (desktop with both panels open, mobile with the info and filter overlays open), the map fits its space, keyboard focus follows the panels and overlays, widening the window closes a mobile overlay, API answers, search tags are right (canonical, no `noindex`, sharing card, `robots.txt`, sitemap). For anything beyond that critical path, smoke-test by hand once the `main` CI run (check, deploy, wait-for-deploy, Lighthouse, smoke) finishes. `crashmap-staging.onrender.com` doesn't serve anything until #357. Checklist: map loads, filters and date presets, custom date range, county/city selects, crash popup + copy, URL round-trip on reload, light/dark and accessible palette, mobile overlays (<768px), CSV export, the page doesn't scroll (desktop, info panel open: `document.documentElement.scrollHeight === innerHeight`), no console errors, `/api/graphql` and `/monitoring` return 200. The site sends `frame-ancestors 'none'`, so it can't be framed at a narrow width; when the browser can't resize below 768px, check mobile with a Playwright script on the `Pixel 7` device profile (the repo's `@playwright/test` dependency). Space scripted page loads: more than 60 GraphQL requests a minute from one IP returns 429 (`lib/rate-limit.ts`).
+- **Smoke testing:** merges to `main` deploy to production. After each deploy, CI waits until `/api/health` reports the pushed commit (or a newer one that contains it), then runs automated Playwright smoke tests (`npm run smoke`, `smoke/site.smoke.ts`) on https://crashmap.io: page loads with no uncaught errors, map renders, crash count appears, the page itself doesn't scroll (desktop with both panels open, mobile with the About sheet and filter sheet open), the map fits its space, keyboard focus follows the panels and sheets, widening the window closes the filter sheet and keeps the About sheet as a panel, API answers, search tags are right (canonical, no `noindex`, sharing card, `robots.txt`, sitemap). For anything beyond that critical path, smoke-test by hand once the `main` CI run (check, deploy, wait-for-deploy, Lighthouse, smoke) finishes. A push to `staging` gets the same wait and smoke run against `crashmap-staging.onrender.com` (no deploy hook or Lighthouse), where the `noindex` tag is required instead. Checklist: map loads, filters and date presets, custom date range, county/city selects, crash details + copy, URL round-trip on reload, light/dark and accessible palette, mobile filter and About sheets (<768px), CSV export, the page doesn't scroll (desktop, info panel open: `document.documentElement.scrollHeight === innerHeight`), no console errors, `/api/graphql` and `/monitoring` return 200. The site sends `frame-ancestors 'none'`, so it can't be framed at a narrow width; when the browser can't resize below 768px, check mobile with a Playwright script on the `Pixel 7` device profile (the repo's `@playwright/test` dependency). Space scripted page loads: more than 60 GraphQL requests a minute from one IP returns 429 (`lib/rate-limit.ts`).
 
 ## Data model
 
@@ -101,12 +101,12 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 
 ### Filters (all AND-combined, live)
 
-| Filter                                                                 | Component                          | Column                                            |
-| ---------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------- |
-| Date presets (90 Days, YTD, 1 Year, Last Year, 3 Years) + custom range | `Button`s + `Popover` + `Calendar` | `CrashDate`                                       |
-| County / City (state is Washington; no selector)                       | `Select`                           | `StateOrProvinceName` / `CountyName` / `CityName` |
-| Mode                                                                   | `ToggleGroup`                      | `Mode`                                            |
-| Injury severity (multi-select)                                         | `Checkbox` + native `<label>`      | `MostSevereInjuryType`                            |
+| Filter                                                                 | Component                                 | Column                                            |
+| ---------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------- |
+| Date presets (90 Days, YTD, 1 Year, Last Year, 3 Years) + custom range | `NativeSelect`; Custom: two date `Input`s | `CrashDate`                                       |
+| County / City (state is Washington; no selector)                       | `NativeSelect`                            | `StateOrProvinceName` / `CountyName` / `CityName` |
+| Mode                                                                   | `NativeSelect`                            | `Mode`                                            |
+| Injury severity (multi-select)                                         | `Checkbox` + `Label`                      | `MostSevereInjuryType`                            |
 
 - Defaults: state Washington, 1-year preset (`DEFAULT_DATE_PRESET`; the 365 days ending at the newest crash), all modes, None/Unknown injuries hidden.
 - County and city are decoupled from each other; changing state clears both.
@@ -114,23 +114,23 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 
 ### Map dots
 
-| Bucket       | Color     | Opacity | Base size (zoom 10) |
-| ------------ | --------- | ------- | ------------------- |
-| Death        | `#B71C1C` | 85%     | 8px                 |
-| Major Injury | `#F57C00` | 70%     | 7px                 |
-| Minor Injury | `#FDD835` | 55%     | 6px                 |
-| None         | `#C5E1A5` | 50%     | 5px                 |
+| Bucket       | Light     | Dark, satellite | Opacity | Base size (zoom 10) |
+| ------------ | --------- | --------------- | ------- | ------------------- |
+| Death        | `#7a1308` | `#ffc2a1`       | 85%     | 8px                 |
+| Major Injury | `#c4471c` | `#e2703f`       | 70%     | 7px                 |
+| Minor Injury | `#f08a4b` | `#a8462a`       | 55%     | 6px                 |
+| None         | `#6b7280` | `#9ca3af`       | 50%     | 5px                 |
 
 - Four Mapbox layers (`crashes-none` → `crashes-minor` → `crashes-major` → `crashes-death`) so higher severity paints on top; each has a `filter` and static paint.
 - Radius scales with zoom via `interpolate`: 1–2.5px at zoom 5, 9–18px at zoom 15.
 - An accessible (Paul Tol Muted) palette is toggleable; both palettes live in `lib/crashColors.ts`.
-- Not yet built: mode stroke color (blue `#1565C0` bicyclist, purple `#4A148C` pedestrian) and zoom-scaled stroke width.
+- Not yet built: mode stroke color (blue `#1565C0` bicyclist, purple `#4A148C` pedestrian) which would need a second ring: the outline already grows in from zoom 8 to 10.
 
 ### Layout
 
 - Full-viewport map (`100dvh`) on every screen size.
-- Mobile (<768px): floating controls, full-screen filter and info overlays, bottom summary bar with filter badges.
-- Desktop (≥768px): pinnable left info panel and right filter panel as flex siblings of the map.
+- Mobile (<768px): floating controls, filter sheet, About sheet, bottom summary bar with filter tags.
+- Desktop (≥768px): About panel on the right of the map, with the filter bar above the map.
 - `MapContainer` calls `map.resize()` whenever the map's container changes size, so panels and other layout changes need no resize call of their own.
 
 ### Gotchas
@@ -139,7 +139,7 @@ About 38,000 rows (November 2026; see `data-pipeline.md`); low traffic; no real-
 - **Dark Reader** injects attributes on inline-colored spans and Lucide SVGs; add `suppressHydrationWarning` where hydration warnings appear.
 - **Sentry noise:** `instrumentation-client.ts` `beforeSend` drops browser-extension errors (`__firefox__`, `window.ethereum`, `runtime.sendMessage`) and Mapbox GL worker noise (`CustomEvent` type; `InvalidStateError` "The object is in an invalid state."; Mapbox's worker `Can't serialize object of unregistered class "DOMException"`). Extend that list rather than adding new filters elsewhere. Browser tracing skips spans for Mapbox requests (`isMapboxRequest` in `lib/sentryConfig.ts`), since parallel tile/style GETs otherwise trigger Sentry's "N+1 API Call" detector. A Sentry "Hydration Error" with `<font dir="auto">` in its diff is Google Translate rewriting the page, not an app bug. Only Render builds report as `production`/`staging` (`resolveSentryEnvironment`, from Render's `RENDER`/`RENDER_SERVICE_NAME` at build time); `next dev` reports as `development`, and local production builds are disabled.
 - **CI YAML:** Prettier single-quotes the `'on':` key (YAML 1.1 boolean). Correct; don't revert.
-- **DayPicker (`@daypicker/react` v10) range mode:** a first click sets `from === to` (treat it as start-only); with `captionLayout="dropdown"` always control `month`/`onMonthChange`; bound years with `startMonth`/`endMonth`. In the shadcn `calendar.tsx`, use v10 `classNames` keys (`month_grid`, not `table`) and keep the nav `pointer-events-none` so the dropdowns stay clickable.
+- **Date inputs:** a native date input reports a year like `0002` while it's being typed, so the date filter applies its two inputs on leaving the pair or on Enter, never on change (`checkRange`, `lib/dateRange.ts`). A surface that closes over them must blur the focused input first, as `FilterSheet` does.
 - **Apollo Client v4 imports:** hooks from `@apollo/client/react`, `HttpLink` from `@apollo/client/link/http`, `gql` from `@apollo/client`.
 - **react-map-gl v8:** import `Map`, `MapRef`, etc. from `react-map-gl/mapbox`.
 - **Skipped queries:** `previousData` isn't cleared when `skip` turns on; override the display data explicitly (see `CrashLayer.tsx`).
@@ -166,7 +166,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `lib/graphql/resolvers.ts`: resolvers, severity bucket mapping, `buildWhere`
 - `lib/graphql/queries.ts`: client-side GraphQL documents
 - `lib/graphql/__generated__/types.ts`: codegen output (committed; `npm run codegen`; CI drift check)
-- `lib/graphql/__tests__/`: helper unit tests and resolver integration tests (Vitest); `lib/__tests__/`: other `lib/` unit tests (e.g. `sentryConfig.test.ts`, `filterUrlState.test.ts`); `context/__tests__/`: `presetToDateRange`, `getActiveFilterLabels` and `filterReducer` tests; `components/summary/__tests__/`: `SummaryBar` render tests (`renderToStaticMarkup`, no DOM); `components/filters/__tests__/` and `components/info/__tests__/`: filter group and info panel render tests; `components/export/__tests__/`: export filter, filename and disabled-state tests; `components/layout/__tests__/`: date range message tests and `AppShell` error containment and focus tests (jsdom); `components/map/__tests__/` and `app/api/health/__tests__/`: map component and health route tests; `app/api/graphql/__tests__/`: GraphQL route field-selection tests
+- `lib/graphql/__tests__/`: helper unit tests and resolver integration tests (Vitest); `lib/__tests__/`: other `lib/` unit tests (e.g. `sentryConfig.test.ts`, `filterUrlState.test.ts`); `context/__tests__/`: `presetToDateRange`, `getActiveFilterLabels` and `filterReducer` tests; `components/summary/__tests__/`: `SummaryBar` render tests (`renderToStaticMarkup`, no DOM); `components/filters/__tests__/` and `components/info/__tests__/`: filter group and info panel render tests, plus filter interaction and axe tests in `filters.test.tsx` (jsdom, through `renderWithFilters` in `components/__tests__/render.tsx`); `components/__tests__/`: `ThemeToggle` and `Toaster` render tests; `components/export/__tests__/`: export filter, filename and disabled-state tests; `components/layout/__tests__/`: date range message tests and `AppShell` error containment, focus, panel and dialog, and axe tests (jsdom); `components/map/__tests__/` and `app/api/health/__tests__/`: map component and health route tests; `app/api/graphql/__tests__/`: GraphQL route field-selection tests
 - `app/api/graphql/route.ts`: Apollo route handler, CORS, depth limit (5), token and expanded-selection limits (1,000 each)
 - `lib/graphql/oneNamePerField.ts`: validation rule, one response name per field in an operation
 - `app/api/health/route.ts`: `GET /api/health` for Render health checks; returns the deployed commit (`RENDER_GIT_COMMIT`), which CI's `wait-for-deploy` polls
@@ -177,31 +177,34 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/FilterUrlSync.tsx`: syncs filter state with the URL
 - `components/layout/AppShell.tsx`: layout orchestrator, panels, map controls, warning toasts
 - `components/layout/DateRangeErrorToast.tsx`: message for when the dataset's date range fails to load
-- `components/map/MapContainer.tsx`: Mapbox map, styles, popup camera behavior
+- `components/map/MapContainer.tsx`: Mapbox map, styles, camera behavior for the selected crash
 - `components/map/CrashLayer.tsx`: crash query, GeoJSON layers, auto-zoom, display cap
-- `components/map/CrashPopup.tsx`: crash detail popup
+- `components/map/CrashPanel.tsx`: the panel for the selected crash, its focus and Escape handling
+- `components/map/CrashDetails.tsx`: what the panel shows about a crash; exports `SelectedCrash`
+- `components/map/MapControlButton.tsx`: the icon button floating over the map
 - `components/map/MapLoadingOverlay.tsx`: centered, delayed loading overlay over the map
-- `components/filters/`: date, geographic, mode and severity filters
-- `components/sidebar/Sidebar.tsx`, `components/overlay/FilterOverlay.tsx`: desktop and mobile filter panels
-- `components/overlay/MobileOverlay.tsx`: full-screen modal (Radix Dialog) shared by the mobile filter and info overlays
-- `lib/usePanelFocus.ts`: focus on open and close for the desktop side panels
-- `components/info/`: info and support panels (desktop side panel, mobile overlay)
-- `components/summary/SummaryBar.tsx`: active filter badges and export action
+- `components/filters/`: date, geographic, mode and severity filters, the map options, and `FilterControls`, which `FiltersBar` (the bar above the map, from 768px) and `FilterSheet` (below it) render
+- `lib/usePanelFocus.ts`: focus on open and close for the panel fallbacks, and on narrowing below 768px
+- `components/info/`: info and support panels (one About panel: beside the map, or a sheet below 768px)
+- `components/summary/SummaryBar.tsx`: active filter tags
 - `components/export/ExportButton.tsx`, `lib/csv-export.ts`: CSV export
-- `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashPopup`)
+- `lib/clipboard.ts`: `copyText`, a clipboard write that resolves `false` instead of rejecting (used by `CrashDetails`)
 - `lib/zeroResultsToast.ts`: show/dismiss logic for the "No crashes match your filters" toast (used by `CrashLayer`)
-- `lib/crashColors.ts`: standard and accessible severity palettes
+- `lib/dateRange.ts`: checks the two typed dates
+- `lib/crashColors.ts`: standard and accessible severity palettes, opacities and outlines
+- `lib/useBasemap.ts`: which basemap the map and dots are drawn for
+- `components/map/SeverityDot.tsx`: the severity dot used outside the map
 - `components/ErrorBoundary.tsx`, `app/error.tsx`, `app/global-error.tsx`: error boundaries
 - `instrumentation.ts`, `instrumentation-client.ts`, `sentry.*.config.ts`, `lib/sentryConfig.ts`: Sentry setup (shared tunnel path, `dataCollection` and environment in `lib/sentryConfig.ts`)
 - `next.config.ts`: CSP and other security headers, standalone output, Sentry build options
 - `prisma.config.ts`, `codegen.ts`: Prisma CLI (loads `.env`) and GraphQL codegen config
 - `lib/useIsDesktop.ts`: desktop/mobile breakpoint hook
 - `render.yaml`: Render services (production + staging)
-- `.github/workflows/ci.yml`: lint, knip, change guards, version check, format, typecheck, test with coverage thresholds, codegen drift, build (the required `check` job), deploy hook, `wait-for-deploy`, Lighthouse, post-deploy `smoke`; actions pinned by SHA
-- `playwright.config.ts`, `smoke/site.smoke.ts`: post-deploy smoke tests against crashmap.io (`SMOKE_URL` overrides the target; files are `*.smoke.ts` so Vitest skips them)
+- `.github/workflows/ci.yml`: lint, knip, change guards, version check, format, typecheck, test with coverage thresholds, codegen drift, build (the required `check` job), then on `main` deploy hook, `wait-for-deploy`, Lighthouse and post-deploy `smoke`, or on `staging` `wait-for-staging` and `smoke-staging`; actions pinned by SHA
+- `playwright.config.ts`, `smoke/site.smoke.ts`: post-deploy smoke tests against crashmap.io and staging (`SMOKE_URL` overrides the target; files are `*.smoke.ts` so Vitest skips them)
 - `lib/siteMetadata.ts`: title, description, canonical address and JSON-LD for search engines; also feeds `app/robots.ts`, `app/sitemap.ts` and `app/opengraph-image.tsx`
-- `scripts/wait-for-deploy.ts` (rules in `scripts/wait-for-deploy-rules.ts`, tests in `scripts/__tests__/`): CI wait until crashmap.io runs the pushed commit or a newer one that contains it; fails after 20 minutes. Runs without `npm ci`, so Node built-ins only
-- `scripts/version-check.ts` (rules in `scripts/version-check-rules.ts`, tests in `scripts/__tests__/`): CI check that a claimed version bump matches the README version line and is ahead of `main`
+- `scripts/wait-for-deploy.ts` (rules in `scripts/wait-for-deploy-rules.ts`, tests in `scripts/__tests__/`): CI wait until crashmap.io (or `SMOKE_URL`) runs the pushed commit or a newer one that contains it; fails after 20 minutes. Runs without `npm ci`, so Node built-ins only
+- `scripts/version-check.ts` (rules in `scripts/version-check-rules.ts`, tests in `scripts/__tests__/`): CI check that a claimed version bump matches the README version line and is ahead of the base branch (`GUARDS_BASE`, else `main`)
 - `scripts/change-guards.ts` (rules in `scripts/change-guards-rules.ts`, tests in `scripts/__tests__/`): CI check for weakened tests, suppressions and PR size. Verbatim copies of clankers `templates/change-guards/`: change the rules there and re-sync; this repo's generated paths and test folders live in `scripts/change-guards.config.ts`
 - `knip.json`: unused files, exports and dependencies, with the ignores listed under Working rules
 - `.github/workflows/codeql.yml`, `scorecard.yml`, `.github/dependabot.yml`: code scanning, OpenSSF Scorecard, weekly grouped updates (3-day cooldown; majors deferred in #202 ignored); version updates paused during the restyle freeze

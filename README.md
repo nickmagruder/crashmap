@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.44
+**Version:** 0.7.74
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -27,9 +27,9 @@ For the full import workflow (fetch → generate → import → refresh → vali
 ### Interactive Map
 
 - Crash locations rendered as color-coded dots using [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/), with severity visible at a glance
-- Click any crash dot to view a detailed popup: date, time, injury type, mode, city/county, jurisdiction, involved persons, and collision report number
-- Popup includes links to **Apple Maps** and **Google Street View** for the crash location
-- Copy the collision report number to clipboard directly from the popup
+- Click any crash dot to open its details in a panel on the right (a sheet on phones): date, time, injury type, mode, city/county, jurisdiction, involved persons, and collision report number
+- The panel includes links to **Apple Maps** and **Google Street View** for the crash location
+- Copy the collision report number to clipboard directly from the panel
 - **3D tilt view** (pitch 45°) and zoom controls built into the map
 - **Satellite imagery** toggle for aerial context
 
@@ -37,12 +37,14 @@ For the full import workflow (fetch → generate → import → refresh → vali
 
 Crashes are rendered in four layers so higher-severity dots always appear on top:
 
-| Severity       | Color      | Meaning                               |
-| -------------- | ---------- | ------------------------------------- |
-| Death          | Dark red   | Fatal crash                           |
-| Major Injury   | Orange     | Suspected serious injury              |
-| Minor Injury   | Yellow     | Suspected minor or possible injury    |
-| None / Unknown | Pale green | No apparent injury or unknown outcome |
+| Severity       | Color         | Meaning                               |
+| -------------- | ------------- | ------------------------------------- |
+| Death          | Deep orange   | Fatal crash                           |
+| Major Injury   | Middle orange | Suspected serious injury              |
+| Minor Injury   | Light orange  | Suspected minor or possible injury    |
+| None / Unknown | Gray          | No apparent injury or unknown outcome |
+
+Those shades are the light map’s. The ramp gets darker with severity there, and runs the other way, lighter with severity, on the dark and satellite maps.
 
 An **accessible color palette** (Paul Tol Muted scheme — teal, tan, rose, indigo) is available via the Eye icon for users with color vision differences.
 
@@ -182,7 +184,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. The GraphQL
 | `npm run version-check` | Check a version bump against `main`            |
 | `npm run smoke`         | Playwright smoke tests against the live site   |
 
-The full CI pipeline runs: **Lint → Knip → Change guards → Version check → Format check → Typecheck → Tests with coverage thresholds → Codegen drift check → Build**. On `main` it then runs **Deploy → Wait for deploy → Lighthouse and smoke tests**.
+The full CI pipeline runs: **Lint → Knip → Change guards → Version check → Format check → Typecheck → Tests with coverage thresholds → Codegen drift check → Build**. On `main` it then runs **Deploy → Wait for deploy → Lighthouse and smoke tests**. On `staging` it runs **Wait for staging → Smoke test**.
 
 ---
 
@@ -200,10 +202,8 @@ crashmap/
 │   ├── filters/            # Date, severity, mode, and location filter components
 │   ├── info/               # Info and Support side panels
 │   ├── layout/             # AppShell — the top-level layout orchestrator
-│   ├── map/                # MapContainer, CrashLayer, CrashPopup, MapLoadingOverlay
-│   ├── overlay/            # Mobile full-screen filter overlay
-│   ├── sidebar/            # Desktop filter sidebar
-│   ├── summary/            # SummaryBar (active filter badges + export)
+│   ├── map/                # MapContainer, CrashLayer, CrashPanel, MapLoadingOverlay
+│   ├── summary/            # SummaryBar (active filter badges)
 │   └── ui/                 # shadcn/ui components (project-owned)
 ├── context/
 │   └── FilterContext.tsx   # Global filter state (useReducer)
@@ -257,7 +257,7 @@ The API is rate-limited to **60 requests per minute per IP** and enforces a quer
 CrashMap is deployed on [Render](https://render.com/) using `output: 'standalone'` in Next.js.
 
 - **Production** (`main` branch): deploys automatically after CI passes via a Render deploy hook
-- **Staging** (`staging` branch): the restyle branch while `main` is frozen (`AGENTS.md`, "Restyle freeze"); the service doesn't serve anything until [#357](https://github.com/nickmagruder/crashmap/issues/357)
+- **Staging** (`staging` branch): the restyle branch while `main` is frozen (`AGENTS.md`, "Restyle freeze"); once the service is switched on, Render deploys it on every push, and CI then waits for the commit and smoke-tests it
 
 Build command:
 
@@ -270,6 +270,8 @@ Start command:
 ```bash
 node .next/standalone/server.js
 ```
+
+Set `HOSTNAME=0.0.0.0` in the service's environment. `render.yaml` declares it; add it by hand to a service created in the dashboard.
 
 The health check endpoint (`GET /api/health`) returns `{"status":"ok","commit":"<deployed SHA>"}` (`commit` is `null` outside Render), is never cached, and is used by Render's Health & Alerts monitoring and by CI to tell when a deploy is live.
 
@@ -393,7 +395,7 @@ This project is developed in the open. To report issues or suggest features, ple
 ### 2026-02-23 — Satellite Map, Apple Maps Link, Popup Refactor
 
 - Added "Satellite view" Switch toggle to the Map Controls section in the filter panel; when on, the map uses `mapbox://styles/mapbox/satellite-streets-v12` regardless of dark/light theme
-- Dot opacity reduced by 10% across all severity layers when satellite view is active (e.g. Death: 0.85 → 0.75) to maintain visual contrast against aerial imagery
+- Dot opacity raised by 0.1 across all severity layers when satellite view is active (e.g. Death: 0.85 → 0.95) to maintain visual contrast against aerial imagery (raised to 0.15 later that day: Death 0.85 → 1.0)
 - Added "Open in Apple Maps" link to the crash detail popup above the existing Google Street View link; uses `https://maps.apple.com/?ll={lat},{lng}&z=20` (opens native Maps app on iOS/macOS)
 - Extracted crash popup into its own `components/map/CrashPopup.tsx` component; exports `SelectedCrash` type; owns `copied` state internally; `MapContainer` now renders `<CrashPopup crash={selectedCrash} onClose={closePopup} />`
 
@@ -1219,3 +1221,163 @@ This project is developed in the open. To report issues or suggest features, ple
 
 - `main` takes only urgent fixes until the derailleur restyle is released; restyle work goes to a `staging` branch (`AGENTS.md`, "Restyle freeze").
 - Dependabot version updates are paused for npm and GitHub Actions; security updates still open pull requests. The app is unchanged. Bumped version to 0.7.44.
+
+### 2026-12-31 — CI and Smoke Tests for Staging
+
+- A push to `staging` now waits for the staging service to run the commit, then smoke-tests it. Restyle task branches are compared with `staging` by the change guards and version check (#357). The app is unchanged. Bumped version to 0.7.45.
+
+### 2026-12-31 — Filter Interaction and Accessibility Tests
+
+- Component tests now click the severity, location, date and mode filters and check the filter state that results, and run axe on them (Testing Library and jest-axe, new dev dependencies; #358). The app is unchanged. Bumped version to 0.7.46.
+
+### 2026-12-31 — AppShell and Basemap Tests
+
+- Tests now cover where focus goes when the filter and about panels and dialogs open and close at both layout widths, which basemap the map uses for the theme and satellite settings, and axe on the about and support views (#359). The app is unchanged. Bumped version to 0.7.47.
+
+### 2026-12-31 — One `FilterControls` for Both Filter Panels
+
+- The desktop sidebar and the mobile filter overlay now render the filters through one shared component, `FilterControls` (#360). The app is unchanged. Bumped version to 0.7.48.
+
+### 2026-12-31 — One Source of Severity Colors
+
+- Severity colors and opacities now come only from `lib/crashColors.ts`, and every dot outside the map is one shared `SeverityDot` (#361). The crash popup now follows the accessible colors setting. Dots in the filters and popup now have the map key's sizes (10px to 14px, growing with severity) and the map's opacity, so they look fainter than before; the label beside each still names the level. Bumped version to 0.7.49.
+
+### 2026-12-31 — One `MapControlButton` for the Map's Buttons
+
+- The info, support, accessible colors, filters, tilt and zoom buttons are now one component, `MapControlButton` (#362). The accessible colors and tilt buttons keep one name each ("Accessible colors", "Tilt map") and report on or off with `aria-pressed`, instead of changing their names. Every map button that uses it now has a tooltip with its name. They look as before. Bumped version to 0.7.50.
+
+### 2026-12-31 — Tidy `components/ui/`
+
+- `components/ui/` now holds only shadcn files: CrashMap's toast wrapper moved to `components/app-toaster.tsx` and its color mode button to `components/theme-toggle.tsx`, and the unused `dialog.tsx`, `sheet.tsx` and `input.tsx` are deleted (#363). Each moved file now counts toward coverage and has a render test. The app is unchanged. Bumped version to 0.7.51.
+
+### 2027-01-01 — derailleur Theme and IBM Plex Fonts
+
+- The site now uses derailleur's theme (v0.3.0) in place of the stock neutral one, so colors, corners and type sizes change in both color modes, and IBM Plex Sans and Mono replace Geist (#364). Focus rings are drawn at full strength. Bumped version to 0.7.52.
+
+### 2027-01-01 — Native County and City Selects
+
+- The County and City filters are now the browser's own selects, so a phone opens its own picker (#365). While the lists load, each shows a disabled "Loading…" option in place of the gray placeholder bars. A county or city from a link that isn't in the list now shows by name. Bumped version to 0.7.53.
+
+### 2027-01-01 — Active Filter Tags
+
+- The summary bar shows each active filter as a derailleur tag, a bordered label in IBM Plex Mono, in place of the gray pill (#371). A long filter now wraps inside its tag. Bumped version to 0.7.54.
+
+### 2027-01-01 — Bigger Severity Checkboxes
+
+- The severity filter uses derailleur's checkbox, a browser checkbox in a 44px square, and the whole row toggles it (#369). The four boxes are grouped in a fieldset named Severity. Bumped version to 0.7.55.
+
+### 2027-01-01 — Underlined Links in the About Panel
+
+- Links in the About and Support panels, the "Support this App" link included, are underlined all the time, not only on hover, and the panels' faintest text now uses the full muted color, so it meets 4.5:1 contrast in both color modes (#381). Bumped version to 0.7.56.
+
+### 2027-01-01 — Outlined Dots
+
+- Crash dots have an outline that stands out from the map: the text color on the light and dark maps, white on satellite imagery (#382). It grows in from zoom 8 to 1px at zoom 10. The dots in the filters, map key and popup are outlined too. Bumped version to 0.7.57.
+
+### 2027-01-01 — Crash Details on Their Own
+
+- What the crash popup shows moved into its own component, `CrashDetails`, so the restyled crash card can reuse it (#378). Nothing looks or behaves differently. Bumped version to 0.7.58.
+
+### 2027-01-01 — Mode Is a Select
+
+- The Mode filter is the browser's own select with All, Bicyclist and Pedestrian, in place of the three-button toggle (#366). Bumped version to 0.7.59.
+
+### 2027-01-01 — Map Options Group
+
+- The three map switches are now their own group named "Map options", in place of "Map Controls", which read like the map buttons (#370). They use derailleur's switch, each whole row toggles its switch, and screen readers now read the map-movement hint with its switch. Bumped version to 0.7.60.
+
+### 2027-01-01 — Date Presets Are a Select
+
+- The date presets are now one "Dates" select in place of five buttons, with "Choose dates" to clear the date and "Custom" to show the calendar button (#367). Bumped version to 0.7.61.
+
+### 2027-01-01 — New Severity Colors
+
+- The map dots, filters, map key, popup and sharing card use new standard colors: gray for no injury and a three-step orange ramp for minor, major and fatal, darker for more severe on the light map and lighter for more severe on the dark and satellite maps (#383). "Accessible colors" is unchanged. Bumped version to 0.7.62.
+
+### 2027-01-01 — Date inputs replace the calendar
+
+- Choosing Custom now shows Start date and End date inputs in place of the calendar popover. Typed dates apply once, when focus leaves the two inputs or on Enter
+- Invalid dates say why under the field instead of in a toast
+- Removed `@daypicker/react` and the `calendar` and `popover` components; added derailleur's `input` (#368)
+
+Bumped version to 0.7.63.
+
+### 2027-01-01 — Bigger buttons
+
+- Every button is at least 44px, using derailleur's `button` (#372)
+- The buttons at the top of the map wrap instead of covering each other or a side panel when the map is narrow
+
+Bumped version to 0.7.64.
+
+### 2027-01-01 — One About panel
+
+- About is one panel at every width, using derailleur's `detail-panel`: beside the map on wide screens, a sheet from the bottom on narrow ones, titled "About CrashMap" or "Support CrashMap" (#375)
+- Escape closes it beside the map too, and widening the window keeps an open sheet open as the side panel
+- "Support this App" and "Back to Info" are at least 44px
+- The branch coverage threshold goes up to 82%, and the function and line thresholds to 83%
+
+Bumped version to 0.7.65.
+
+### 2027-01-01 — Tilt button follows the map
+
+- "Tilt map" now shows as pressed whenever the map is tilted, including after clicking a crash or tilting with a gesture, and not pressed once it's flat again (#392)
+
+Bumped version to 0.7.66.
+
+### 2027-01-02 — Satellite opacity note corrected
+
+- The 2026-02-23 "Satellite Map" entry said dot opacity goes down on satellite view. It goes up, by 0.15 today (#399)
+
+### 2027-01-02 — Render listens on every interface
+
+- `render.yaml` sets `HOSTNAME=0.0.0.0` for both services, so a recreated one does not answer 502 as staging did (#397)
+
+Bumped version to 0.7.67.
+
+### 2027-01-02 — Phone filters in a sheet
+
+- Below 768px the filters open in a sheet from the bottom, using derailleur's `detail-panel`, in place of the full-screen overlay (#376)
+- Narrowing the window with focus in the filter side panel moves focus to "Open filters"
+- If the sheet fails to load, its error message shows and can be closed
+
+Bumped version to 0.7.68.
+
+### 2027-01-02 — Color Mode Toggle
+
+- The map's light/dark button is now derailleur's `color-mode-toggle`: it cycles system, light and dark, so you can go back to following your system (#373)
+- After a click it shows the chosen mode for two seconds
+
+Bumped version to 0.7.69.
+
+### 2027-01-02 — Forced colors keep the on and off states
+
+- In a forced colors mode such as Windows high contrast, a pressed map button and a switch that is on now show in the system highlight color, and the severity dots keep their colors (#398)
+- The About panel shows its focus there too
+
+Bumped version to 0.7.70.
+
+### 2027-01-02 — Failure messages and the export's pending state
+
+- A failed map and the error page show derailleur's `status-message` as an alert with its retry button (#374)
+- While a CSV export runs, its button keeps keyboard focus (`aria-disabled` instead of `disabled`) and another click starts nothing
+
+Bumped version to 0.7.71.
+
+### 2027-01-02 — Filter bar over the map
+
+- From 768px the filters, the crash count and the CSV export are in a bar above the map, using derailleur's `filter-bar`, in place of the right-hand panel (#377)
+- The bar is always there, so "Open filters" shows only below 768px, and the summary bar no longer has its own export button
+
+Bumped version to 0.7.72.
+
+### 2027-01-02 — One panel at a time, on the right
+
+- The About panel is on the right of the map from 768px, and only one panel is open at any width (#379)
+
+Bumped version to 0.7.73.
+
+### 2027-01-02 — Crash Details in the Panel
+
+- Crash details open in the panel on the right, a sheet over the bottom half on phones, instead of a popup on the map. The text is normal size and the copy button is 44px (#380)
+- The map flies to the crash in what is left of it, and back when the panel closes; Escape closes it at every width, and focus returns to the map
+- Bumped version to 0.7.74.

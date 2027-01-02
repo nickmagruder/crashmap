@@ -1,17 +1,13 @@
 'use client'
 
-import { forwardRef, useState, useCallback, useRef, useImperativeHandle } from 'react'
-import dynamic from 'next/dynamic'
+import { forwardRef, useCallback, useEffect, useRef, useImperativeHandle } from 'react'
 import Map from 'react-map-gl/mapbox'
 import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/mapbox'
 import { useTheme } from 'next-themes'
 import { CrashLayer } from './CrashLayer'
-import type { SelectedCrash } from './CrashPopup'
+import type { SelectedCrash } from './CrashDetails'
 import { useFilterContext } from '@/context/FilterContext'
-
-const CrashPopup = dynamic(() => import('./CrashPopup').then((m) => m.CrashPopup), {
-  ssr: false,
-})
+import { useIsDesktop } from '@/lib/useIsDesktop'
 
 const INTERACTIVE_LAYER_IDS = ['crashes-none', 'crashes-minor', 'crashes-major', 'crashes-death']
 
@@ -30,7 +26,22 @@ const MAP_LOCALE = { 'Map.Title': 'Crash data map' }
 // Mapbox fires `moveend` after resizing a still map, with the event that caused it if the caller passes one.
 const RESIZE_EVENTS = ['resize', 'orientationchange']
 
-export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
+// Mapbox fires `moveend` for a resize, which `handleMoveEnd` must be able to tell from a real move.
+const resizeMap = (map: MapRef) => map.resize({ originalEvent: new Event('resize') })
+
+type MapContainerProps = {
+  /** The crash whose details are showing. The map flies to it, and back when it goes. */
+  selectedCrash: SelectedCrash | null
+  /** Called when a crash is pressed, or with `null` for a press on the map away from any crash. */
+  onSelectCrash: (crash: SelectedCrash | null) => void
+  /** Called when a camera move ends, whoever made it, with whether the map is now tilted. */
+  onTiltChange?: (tilted: boolean) => void
+}
+
+export const MapContainer = forwardRef<MapRef, MapContainerProps>(function MapContainer(
+  { selectedCrash, onSelectCrash, onTiltChange },
+  ref
+) {
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768
   const initialViewState = isMobile ? MOBILE_VIEW : DESKTOP_VIEW
 
@@ -56,7 +67,7 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
     // so resizing right here could paint the map blank once.
     const observer = new ResizeObserver(() => {
       clearTimeout(timer)
-      timer = setTimeout(() => map.resize({ originalEvent: new Event('resize') }), 0)
+      timer = setTimeout(() => resizeMap(map), 0)
     })
     observer.observe(map.getContainer())
     return () => {
@@ -69,72 +80,87 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
   const savedViewportRef = useRef<SavedViewport | null>(null)
   // Tracks programmatic flyTo animations so onMoveEnd ignores them.
   const flyingRef = useRef(false)
+  const flyingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const isDesktop = useIsDesktop()
 
-  const [selectedCrash, setSelectedCrash] = useState<SelectedCrash | null>(null)
+  const handleMoveEnd = useCallback(
+    (e: ViewStateChangeEvent) => {
+      // Before the early returns: our own flights tilt the map too (#392).
+      onTiltChange?.(e.viewState.pitch > 0)
+      if (flyingRef.current || !savedViewportRef.current) return
+      // A resize isn't the user moving the map (#345).
+      if (e.originalEvent && RESIZE_EVENTS.includes(e.originalEvent.type)) return
+      const map = internalMapRef.current?.getMap()
+      if (!map) return
+      const center = map.getCenter()
+      savedViewportRef.current = {
+        center: [center.lng, center.lat],
+        zoom: map.getZoom(),
+        bearing: map.getBearing(),
+        pitch: map.getPitch(),
+      }
+    },
+    [onTiltChange]
+  )
 
-  const handleMoveEnd = useCallback((e: ViewStateChangeEvent) => {
-    if (flyingRef.current || !savedViewportRef.current) return
-    // A resize isn't the user moving the map (#345).
-    if (e.originalEvent && RESIZE_EVENTS.includes(e.originalEvent.type)) return
-    const map = internalMapRef.current?.getMap()
-    if (!map) return
-    const center = map.getCenter()
-    savedViewportRef.current = {
-      center: [center.lng, center.lat],
-      zoom: map.getZoom(),
-      bearing: map.getBearing(),
-      pitch: map.getPitch(),
-    }
+  const flyTo = useCallback((options: Parameters<MapRef['flyTo']>[0]) => {
+    flyingRef.current = true
+    clearTimeout(flyingTimerRef.current)
+    flyingTimerRef.current = setTimeout(() => {
+      flyingRef.current = false
+    }, 900)
+    internalMapRef.current?.getMap()?.flyTo({ ...options, duration: 800 })
   }, [])
 
-  const closePopup = useCallback(() => {
-    // The popup takes the focused element with it, so hand focus back to the map.
-    const focused = document.activeElement
-    if (focused === document.body || focused?.closest('.mapboxgl-popup')) {
-      internalMapRef.current?.getMap().getCanvas().focus({ preventScroll: true })
+  // Fly to the selected crash, and back to where the map was once nothing is selected.
+  useEffect(() => {
+    const mapRefValue = internalMapRef.current
+    const map = mapRefValue?.getMap()
+    if (!mapRefValue || !map) return
+    if (!selectedCrash && !savedViewportRef.current) return
+
+    // Save the view only once: going from crash to crash keeps the original.
+    if (!savedViewportRef.current) {
+      const center = map.getCenter()
+      savedViewportRef.current = {
+        center: [center.lng, center.lat],
+        zoom: map.getZoom(),
+        bearing: map.getBearing(),
+        pitch: map.getPitch(),
+      }
     }
-    setSelectedCrash(null)
     const saved = savedViewportRef.current
-    if (saved && internalMapRef.current) {
-      flyingRef.current = true
-      setTimeout(() => {
-        flyingRef.current = false
-      }, 900)
-      internalMapRef.current.getMap()?.flyTo({
-        center: saved.center,
-        zoom: saved.zoom,
-        bearing: saved.bearing,
-        pitch: saved.pitch,
-        padding: { top: 0, bottom: 0, left: 0, right: 0 },
-        duration: 800,
+    // The panel has just narrowed or widened the map. Resize first, since a flight keeps the middle
+    // it started with, and a tick later, so the cleared canvas is never painted (see `attachMap`).
+    const timer = setTimeout(() => {
+      resizeMap(mapRefValue)
+      if (!selectedCrash) {
+        savedViewportRef.current = null
+        flyTo({ ...saved, padding: { top: 0, bottom: 0, left: 0, right: 0 } })
+        return
+      }
+      flyTo({
+        center: [selectedCrash.longitude, selectedCrash.latitude],
+        zoom: (saved.zoom + TARGET_ZOOM) / 2,
+        pitch: 45,
+        // Below the desktop width the details are a sheet over the bottom half of the window.
+        padding: { top: 0, bottom: isDesktop ? 0 : window.innerHeight / 2, left: 0, right: 0 },
       })
-      savedViewportRef.current = null
-    }
-  }, [])
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [selectedCrash, isDesktop, flyTo])
 
   const handleMapClick = useCallback(
     (e: Parameters<NonNullable<React.ComponentProps<typeof Map>['onClick']>>[0]) => {
       const feature = e.features?.[0]
       if (!feature || feature.geometry.type !== 'Point') {
-        closePopup()
+        onSelectCrash(null)
         return
       }
       const coords = feature.geometry.coordinates as [number, number]
       const p = feature.properties as Record<string, string | number | null>
 
-      const map = internalMapRef.current?.getMap()
-      // Save viewport only once — clicking crash-to-crash keeps the original
-      if (map && !savedViewportRef.current) {
-        const center = map.getCenter()
-        savedViewportRef.current = {
-          center: [center.lng, center.lat],
-          zoom: map.getZoom(),
-          bearing: map.getBearing(),
-          pitch: map.getPitch(),
-        }
-      }
-
-      setSelectedCrash({
+      onSelectCrash({
         longitude: coords[0],
         latitude: coords[1],
         colliRptNum: p.colliRptNum as string | null,
@@ -148,26 +174,8 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
         county: p.county as string | null,
         jurisdiction: p.jurisdiction as string | null,
       })
-
-      const isMobile = window.innerWidth < 768
-      const padding = isMobile
-        ? { top: 200, bottom: 70, left: 0, right: 0 }
-        : { top: 150, bottom: 0, left: 0, right: 0 }
-      const newZoom = (savedViewportRef.current!.zoom + TARGET_ZOOM) / 2
-
-      flyingRef.current = true
-      setTimeout(() => {
-        flyingRef.current = false
-      }, 900)
-      map?.flyTo({
-        center: coords,
-        zoom: newZoom,
-        pitch: 45,
-        padding,
-        duration: 800,
-      })
     },
-    [closePopup]
+    [onSelectCrash]
   )
 
   return (
@@ -183,7 +191,6 @@ export const MapContainer = forwardRef<MapRef>(function MapContainer(_, ref) {
       locale={MAP_LOCALE}
     >
       <CrashLayer />
-      {selectedCrash && <CrashPopup crash={selectedCrash} onClose={closePopup} />}
     </Map>
   )
 })

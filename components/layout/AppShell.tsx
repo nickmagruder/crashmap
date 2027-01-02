@@ -1,18 +1,22 @@
 'use client'
 
-import { useRef, useEffect, useState } from 'react'
+import { useCallback, useRef, useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useQuery } from '@apollo/client/react'
 import { Box, Eye, Heart, Info, Loader2, Minus, Plus, SlidersHorizontal } from 'lucide-react'
 import type { MapRef } from 'react-map-gl/mapbox'
 import { DateRangeErrorToast } from '@/components/layout/DateRangeErrorToast'
+import type { SelectedCrash } from '@/components/map/CrashDetails'
+import { CrashPanel } from '@/components/map/CrashPanel'
 import { MapContainer } from '@/components/map/MapContainer'
+import { MapControlButton, MAP_CONTROL_SURFACE } from '@/components/map/MapControlButton'
 import { MapLoadingOverlay } from '@/components/map/MapLoadingOverlay'
-import type { InfoPanelView } from '@/components/info/InfoPanelBody'
+import type { InfoPanelView } from '@/components/info/InfoPanel'
 import { SummaryBar, SummaryBarErrorFallback } from '@/components/summary/SummaryBar'
 import { PanelErrorFallback } from '@/components/layout/PanelErrorFallback'
 import { Button } from '@/components/ui/button'
-import { ThemeToggle } from '@/components/ui/theme-toggle'
+import { StatusMessage } from '@/components/ui/status-message'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { useFilterContext, getActiveFilterLabels, hasNoSeverity } from '@/context/FilterContext'
 import { GET_FILTER_OPTIONS, type GetFilterOptionsQuery } from '@/lib/graphql/queries'
 import { useIsDesktop } from '@/lib/useIsDesktop'
@@ -20,66 +24,64 @@ import { useFocusOnPanelRemoval, usePanelFocus } from '@/lib/usePanelFocus'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { toast } from 'sonner'
 
-const Sidebar = dynamic(() => import('@/components/sidebar/Sidebar').then((m) => m.Sidebar), {
+const FiltersBar = dynamic(
+  () => import('@/components/filters/FiltersBar').then((m) => m.FiltersBar),
+  { ssr: false }
+)
+const FilterSheet = dynamic(
+  () => import('@/components/filters/FilterSheet').then((m) => m.FilterSheet),
+  { ssr: false }
+)
+const InfoPanel = dynamic(() => import('@/components/info/InfoPanel').then((m) => m.InfoPanel), {
   ssr: false,
 })
-const FilterOverlay = dynamic(
-  () => import('@/components/overlay/FilterOverlay').then((m) => m.FilterOverlay),
-  { ssr: false }
-)
-const InfoSidePanel = dynamic(
-  () => import('@/components/info/InfoSidePanel').then((m) => m.InfoSidePanel),
-  { ssr: false }
-)
-const InfoOverlay = dynamic(
-  () => import('@/components/info/InfoOverlay').then((m) => m.InfoOverlay),
-  { ssr: false }
-)
-const ExportButton = dynamic(
-  () => import('@/components/export/ExportButton').then((m) => m.ExportButton),
-  { ssr: false }
-)
 
 const mapFallback = (
   <div className="flex h-full w-full items-center justify-center bg-background">
-    <div className="space-y-3 text-center">
-      <p className="text-sm text-muted-foreground">Map failed to load.</p>
-      <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+    <StatusMessage tone="error" className="max-w-[calc(100%-2rem)]">
+      <p className="mb-2">Map failed to load.</p>
+      <Button variant="ghost" onClick={() => window.location.reload()}>
         Refresh
       </Button>
-    </div>
+    </StatusMessage>
   </div>
 )
 
+/** A panel the visitor can open. */
+type OpenPanel = InfoPanelView | 'filters' | 'crash'
+
 export function AppShell() {
   const isDesktop = useIsDesktop()
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [overlayOpen, setOverlayOpen] = useState(false)
-  const [infoPanelOpen, setInfoPanelOpen] = useState(true)
-  const [infoOverlayOpen, setInfoOverlayOpen] = useState(false)
-  const [infoPanelView, setInfoPanelView] = useState<InfoPanelView>('info')
+  // The panel the visitor opened. With none, About shows beside the map until it's been closed,
+  // and nothing shows on narrow screens, where a sheet must never open by itself.
+  const [openPanel, setOpenPanel] = useState<OpenPanel | null>(null)
+  const [aboutClosed, setAboutClosed] = useState(false)
+  const [aboutFocusRequest, setAboutFocusRequest] = useState(0)
+  // Remounts the panel when it's reopened, so one that threw gets another try.
+  const [aboutAttempt, setAboutAttempt] = useState(0)
+  const [wasDesktop, setWasDesktop] = useState(isDesktop)
   const [tilted, setTilted] = useState(false)
+  // Only selected while its panel is the open one, so that opening another drops it.
+  const [crash, setCrash] = useState<SelectedCrash | null>(null)
+  const selectedCrash = openPanel === 'crash' ? crash : null
+  const restoreMapFocusRef = useRef(false)
   const mapRef = useRef<MapRef>(null)
   const mapRegionRef = useRef<HTMLDivElement>(null)
   const filterTriggerRef = useRef<HTMLButtonElement>(null)
-  // Either the about or the support button, whichever opened the mobile info overlay.
-  const infoOpenerRef = useRef<HTMLButtonElement>(null)
+  // The "Open about" button shown on narrow screens.
+  const mobileAboutRef = useRef<HTMLButtonElement>(null)
+  const restoreAboutFocusRef = useRef(false)
   const {
     attachCloseButton: attachInfoCloseButton,
     defaultOpenerRef: infoPanelOpenerRef,
     focusPanel: focusInfoPanel,
     restoreFocus: restoreInfoPanelFocus,
   } = usePanelFocus()
-  const {
-    attachCloseButton: attachFilterCloseButton,
-    defaultOpenerRef: filterPanelOpenerRef,
-    focusPanel: focusFilterPanel,
-    restoreFocus: restoreFilterPanelFocus,
-  } = usePanelFocus()
-  const panelFocusHandlers = useFocusOnPanelRemoval(isDesktop, mapRegionRef)
+  const filterBarFocusHandlers = useFocusOnPanelRemoval(isDesktop, filterTriggerRef)
+  const aboutFocusHandlers = useFocusOnPanelRemoval(isDesktop, mobileAboutRef)
   const { filterState, dispatch } = useFilterContext()
 
-  // Fetch min/max crash date bounds immediately so CrashLayer does not wait for Sidebar/DateFilter.
+  // Fetch min/max crash date bounds immediately so CrashLayer does not wait for the filters' DateFilter.
   const { data: boundsData, error: boundsError } =
     useQuery<GetFilterOptionsQuery>(GET_FILTER_OPTIONS)
   useEffect(() => {
@@ -89,29 +91,41 @@ export function AppShell() {
     }
   }, [boundsData, dispatch])
 
-  // Widening past the mobile width (e.g. rotating a tablet) closes the overlays for good, so they
-  // don't reopen by themselves when it narrows again.
-  if (isDesktop && (overlayOpen || infoOverlayOpen)) {
-    setOverlayOpen(false)
-    setInfoOverlayOpen(false)
+  // Crossing the breakpoint closes a sheet that's about to appear or disappear: narrowing mustn't
+  // turn the About panel into one, and widened filters mustn't reopen when it narrows again. Crash
+  // details stay open. Done while rendering, so that no sheet shows.
+  if (isDesktop !== wasDesktop) {
+    setWasDesktop(isDesktop)
+    if (openPanel !== null && openPanel !== 'crash' && (openPanel === 'filters') === isDesktop) {
+      setOpenPanel(null)
+    }
   }
+  const shownPanel = openPanel ?? (isDesktop && !aboutClosed ? 'about' : null)
+  const aboutOpen = shownPanel === 'about' || shownPanel === 'support'
+  const aboutView: InfoPanelView = shownPanel === 'support' ? 'support' : 'about'
+  const overlayOpen = shownPanel === 'filters'
 
-  // Restore focus to trigger buttons when mobile overlays close. They're hidden at the desktop
-  // width, so an overlay closed by widening hands focus to the map region instead.
+  // Restore focus to the trigger button when the filter sheet closes. It's not there at the
+  // desktop width, so a sheet closed by widening hands focus to the map region instead. About
+  // replacing the sheet takes focus itself.
   const prevOverlayOpenRef = useRef(false)
-  const prevInfoOverlayOpenRef = useRef(false)
   useEffect(() => {
-    if (prevOverlayOpenRef.current && !overlayOpen) {
+    if (prevOverlayOpenRef.current && !overlayOpen && (isDesktop || !aboutOpen)) {
       ;(isDesktop ? mapRegionRef : filterTriggerRef).current?.focus()
     }
     prevOverlayOpenRef.current = overlayOpen
-  }, [overlayOpen, isDesktop])
+  }, [overlayOpen, isDesktop, aboutOpen])
+
+  // DetailPanel returns focus to whatever had it when the panel opened. That is the wrong button if
+  // another one was pressed since, and no button for a panel that was open when the page loaded.
   useEffect(() => {
-    if (prevInfoOverlayOpenRef.current && !infoOverlayOpen) {
-      ;(isDesktop ? mapRegionRef : infoOpenerRef).current?.focus()
+    if (aboutOpen || !restoreAboutFocusRef.current) return
+    restoreAboutFocusRef.current = false
+    restoreInfoPanelFocus()
+    if (document.activeElement === document.body) {
+      ;(isDesktop ? infoPanelOpenerRef : mobileAboutRef).current?.focus()
     }
-    prevInfoOverlayOpenRef.current = infoOverlayOpen
-  }, [infoOverlayOpen, isDesktop])
+  }, [aboutOpen, isDesktop, restoreInfoPanelFocus, infoPanelOpenerRef])
 
   // Warn if no dates are selected, since that can be confusing. Dismiss when they do select some.
   useEffect(() => {
@@ -138,282 +152,274 @@ export function AppShell() {
     }
   }, [noSeverity])
 
-  const countIsInOpenPanel = isDesktop ? sidebarOpen : overlayOpen
+  // The filter bar and the open sheet each announce the count themselves.
+  const countIsAnnouncedElsewhere = isDesktop || overlayOpen
 
-  const closeInfoPanel = () => {
-    setInfoPanelOpen(false)
-    restoreInfoPanelFocus()
+  const openAbout = (view: InfoPanelView, opener: HTMLElement) => {
+    setOpenPanel(view)
+    setAboutClosed(false)
+    setAboutFocusRequest((n) => n + 1)
+    if (!aboutOpen) setAboutAttempt((n) => n + 1)
+    // Only for the fallback's close button, should the panel fail.
+    focusInfoPanel(opener)
   }
-  const closeFilterPanel = () => {
-    setSidebarOpen(false)
-    restoreFilterPanelFocus()
+  const closeAbout = () => {
+    restoreAboutFocusRef.current = true
+    setOpenPanel(null)
+    setAboutClosed(true)
   }
-
+  const closeCrash = useCallback(() => {
+    // The panel takes the focused element with it, so hand focus back to the map.
+    const focused = document.activeElement
+    restoreMapFocusRef.current =
+      focused === document.body || focused?.closest('[data-slot="detail-panel"], aside') != null
+    setOpenPanel(null)
+  }, [])
+  const selectCrash = useCallback(
+    (next: SelectedCrash | null) => {
+      if (!next) {
+        if (selectedCrash) closeCrash()
+        return
+      }
+      setCrash(next)
+      setOpenPanel('crash')
+      // About mustn't come back by itself once the details close.
+      setAboutClosed(true)
+    },
+    [selectedCrash, closeCrash]
+  )
+  useEffect(() => {
+    if (selectedCrash || !restoreMapFocusRef.current) return
+    restoreMapFocusRef.current = false
+    mapRef.current?.getMap()?.getCanvas().focus({ preventScroll: true })
+  }, [selectedCrash])
+  // The filter sheet's fallback takes focus as the sheet would have.
+  const focusOnAttach = useCallback((node: HTMLButtonElement | null) => node?.focus(), [])
+  const closeFilterSheet = () => setOpenPanel(null)
+  const crashCount = (
+    <p role="status" aria-live="polite" aria-atomic="true">
+      {filterState.totalCount !== null && `${filterState.totalCount.toLocaleString()} crashes`}
+    </p>
+  )
   // Each panel's boundary is inside its open check, so closing and reopening a panel that threw
   // renders it again. That can't help if its code failed to download: React keeps that error until
   // the page is refreshed.
   return (
     <div className="flex w-full h-full">
-      {/* Left: info panel (desktop, pinned) */}
-      {isDesktop && infoPanelOpen && (
-        <div className="contents" {...panelFocusHandlers}>
-          <ErrorBoundary
-            fallback={
-              <PanelErrorFallback
-                title="CrashMap"
-                side="left"
-                closeLabel="Close"
-                closeButtonRef={attachInfoCloseButton}
-                onClose={closeInfoPanel}
-              />
-            }
-          >
-            <InfoSidePanel
-              closeButtonRef={attachInfoCloseButton}
-              onClose={closeInfoPanel}
-              view={infoPanelView}
-              onSwitchView={setInfoPanelView}
+      {/* The filter bar (from the desktop width) above the map */}
+      <div role="main" className="flex min-w-0 flex-1 flex-col">
+        {isDesktop && (
+          <div className="contents" {...filterBarFocusHandlers}>
+            <ErrorBoundary
+              fallback={
+                <div
+                  role="group"
+                  aria-label="Filters"
+                  className="border-b px-3 py-3 text-sm text-muted-foreground"
+                >
+                  {/* The summary bar leaves the count to this bar. */}
+                  {crashCount}
+                  <p role="alert">
+                    Something went wrong in the filters. Refresh the page to bring them back.
+                  </p>
+                </div>
+              }
+            >
+              <FiltersBar />
+            </ErrorBoundary>
+          </div>
+        )}
+
+        {/* Center: map + overlays + controls */}
+        <div
+          ref={mapRegionRef}
+          id="map-region"
+          role="region"
+          aria-label="Crash map"
+          className="relative min-h-0 flex-1 outline-none"
+          tabIndex={-1}
+        >
+          <ErrorBoundary fallback={mapFallback}>
+            <MapContainer
+              ref={mapRef}
+              selectedCrash={selectedCrash}
+              onSelectCrash={selectCrash}
+              onTiltChange={setTilted}
             />
           </ErrorBoundary>
-        </div>
-      )}
 
-      {/* Center: map + overlays + controls */}
-      <div
-        ref={mapRegionRef}
-        id="map-region"
-        role="main"
-        className="flex-1 relative outline-none"
-        tabIndex={-1}
-        style={{ minWidth: 0 }}
-      >
-        <ErrorBoundary fallback={mapFallback}>
-          <MapContainer ref={mapRef} />
-        </ErrorBoundary>
+          {/* Center: dimmed loading overlay (below the z-10 controls; doesn't block the map) */}
+          <MapLoadingOverlay isLoading={filterState.isLoading} />
+          <DateRangeErrorToast failed={boundsError !== undefined} />
 
-        {/* Center: dimmed loading overlay (below the z-10 controls; doesn't block the map) */}
-        <MapLoadingOverlay isLoading={filterState.isLoading} />
-        <DateRangeErrorToast failed={boundsError !== undefined} />
+          {/* One row, so the two groups wrap instead of covering each other or a side panel */}
+          <div className="pointer-events-none absolute inset-x-4 top-4 z-10 flex flex-wrap items-start justify-between gap-2">
+            {/* Top-left: info/about toggle + support */}
+            <div className="pointer-events-auto flex gap-2">
+              {/* Desktop version */}
+              <div className="hidden md:flex gap-2">
+                <MapControlButton
+                  ref={infoPanelOpenerRef}
+                  onClick={(e) => openAbout('about', e.currentTarget)}
+                  label="Open about panel"
+                >
+                  <Info className="size-4" suppressHydrationWarning />
+                </MapControlButton>
+                <MapControlButton
+                  onClick={(e) => openAbout('support', e.currentTarget)}
+                  label="Support this app"
+                >
+                  <Heart className="size-4" suppressHydrationWarning />
+                </MapControlButton>
+              </div>
+              {/* Mobile version */}
+              <div className="md:hidden flex gap-2">
+                <MapControlButton
+                  ref={mobileAboutRef}
+                  onClick={(e) => openAbout('about', e.currentTarget)}
+                  label="Open about"
+                >
+                  <Info className="size-4" suppressHydrationWarning />
+                </MapControlButton>
+                <MapControlButton
+                  onClick={(e) => openAbout('support', e.currentTarget)}
+                  label="Support this app"
+                >
+                  <Heart className="size-4" suppressHydrationWarning />
+                </MapControlButton>
+              </div>
+            </div>
 
-        {/* Top-left: info/about toggle + support */}
-        <div className="absolute top-4 left-4 z-10 flex gap-2">
-          {/* Desktop version */}
-          <div className="hidden md:flex gap-2">
-            <Button
-              ref={infoPanelOpenerRef}
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={(e) => {
-                setInfoPanelView('info')
-                setInfoPanelOpen(true)
-                focusInfoPanel(e.currentTarget)
-              }}
-              aria-label="Open about panel"
-            >
-              <Info className="size-4" suppressHydrationWarning />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={(e) => {
-                setInfoPanelView('support')
-                setInfoPanelOpen(true)
-                focusInfoPanel(e.currentTarget)
-              }}
-              aria-label="Support this app"
-            >
-              <Heart className="size-4" suppressHydrationWarning />
-            </Button>
-          </div>
-          {/* Mobile version */}
-          <div className="md:hidden flex gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={(e) => {
-                infoOpenerRef.current = e.currentTarget
-                setInfoPanelView('info')
-                setInfoOverlayOpen(true)
-              }}
-              aria-label="Open about"
-            >
-              <Info className="size-4" suppressHydrationWarning />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={(e) => {
-                infoOpenerRef.current = e.currentTarget
-                setInfoPanelView('support')
-                setInfoOverlayOpen(true)
-              }}
-              aria-label="Support this app"
-            >
-              <Heart className="size-4" suppressHydrationWarning />
-            </Button>
-          </div>
-        </div>
-
-        {/* Top-right controls */}
-        <div className="absolute top-4 right-4 z-10 flex gap-2">
-          <Button
-            variant={filterState.accessibleColors ? 'default' : 'outline'}
-            size="icon"
-            className={filterState.accessibleColors ? '' : 'dark:bg-zinc-900 dark:border-zinc-700'}
-            onClick={() =>
-              dispatch({
-                type: 'SET_ACCESSIBLE_COLORS',
-                payload: !filterState.accessibleColors,
-              })
-            }
-            aria-label={
-              filterState.accessibleColors
-                ? 'Disable accessible colors'
-                : 'Enable accessible colors'
-            }
-            title={
-              filterState.accessibleColors
-                ? 'Disable accessible colors'
-                : 'Enable accessible colors'
-            }
-          >
-            <Eye className="size-4" suppressHydrationWarning />
-          </Button>
-          <ThemeToggle className="dark:bg-zinc-900 dark:border-zinc-700" />
-          {/* Sidebar toggle — desktop only */}
-          <div className="hidden md:block">
-            <Button
-              ref={filterPanelOpenerRef}
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={(e) => {
-                setSidebarOpen(true)
-                focusFilterPanel(e.currentTarget)
-              }}
-              aria-label="Open filters"
-            >
-              {filterState.isLoading ? (
-                <Loader2
-                  className="size-4 motion-safe:animate-spin"
-                  aria-hidden="true"
-                  suppressHydrationWarning
-                />
-              ) : (
-                <SlidersHorizontal className="size-4" suppressHydrationWarning />
+            {/* Top-right controls */}
+            <div className="pointer-events-auto ml-auto flex max-w-full flex-wrap justify-end gap-2">
+              <MapControlButton
+                onClick={() =>
+                  dispatch({
+                    type: 'SET_ACCESSIBLE_COLORS',
+                    payload: !filterState.accessibleColors,
+                  })
+                }
+                label="Accessible colors"
+                pressed={filterState.accessibleColors}
+              >
+                <Eye className="size-4" suppressHydrationWarning />
+              </MapControlButton>
+              <ThemeToggle className={MAP_CONTROL_SURFACE} />
+              {/* Filter sheet toggle. From the desktop width the filter bar is always there. */}
+              {!isDesktop && (
+                <div className="md:hidden">
+                  <MapControlButton
+                    ref={filterTriggerRef}
+                    onClick={() => setOpenPanel('filters')}
+                    label="Open filters"
+                  >
+                    {filterState.isLoading ? (
+                      <Loader2
+                        className="size-4 motion-safe:animate-spin"
+                        aria-hidden="true"
+                        suppressHydrationWarning
+                      />
+                    ) : (
+                      <SlidersHorizontal className="size-4" suppressHydrationWarning />
+                    )}
+                  </MapControlButton>
+                </div>
               )}
-            </Button>
+            </div>
           </div>
-          {/* Filter overlay toggle — mobile only */}
-          <div className="md:hidden">
-            <Button
-              ref={filterTriggerRef}
-              variant="outline"
-              size="icon"
-              className="dark:bg-zinc-900 dark:border-zinc-700"
-              onClick={() => setOverlayOpen(true)}
-              aria-label="Open filters"
+
+          {/* Bottom-left: tilt + zoom controls */}
+          <div className="absolute bottom-14 left-4 z-10 flex flex-col gap-2 md:bottom-6">
+            <MapControlButton
+              onClick={() => {
+                const map = mapRef.current?.getMap()
+                if (!map) return
+                const isTilted = map.getPitch() > 0
+                map.easeTo({ pitch: isTilted ? 0 : 45, duration: 1000 })
+                setTilted(!isTilted)
+              }}
+              label="Tilt map"
+              pressed={tilted}
             >
-              {filterState.isLoading ? (
-                <Loader2
-                  className="size-4 motion-safe:animate-spin"
-                  aria-hidden="true"
-                  suppressHydrationWarning
-                />
-              ) : (
-                <SlidersHorizontal className="size-4" suppressHydrationWarning />
-              )}
-            </Button>
+              <Box className="size-4" suppressHydrationWarning />
+            </MapControlButton>
+            <MapControlButton onClick={() => mapRef.current?.getMap()?.zoomIn()} label="Zoom in">
+              <Plus className="size-4" suppressHydrationWarning />
+            </MapControlButton>
+            <MapControlButton onClick={() => mapRef.current?.getMap()?.zoomOut()} label="Zoom out">
+              <Minus className="size-4" suppressHydrationWarning />
+            </MapControlButton>
           </div>
-        </div>
 
-        {/* Bottom-left: tilt + zoom controls */}
-        <div className="absolute bottom-14 left-4 z-10 flex flex-col gap-2 md:bottom-6">
-          <Button
-            variant={tilted ? 'default' : 'outline'}
-            size="icon"
-            className={tilted ? '' : 'dark:bg-zinc-900 dark:border-zinc-700'}
-            onClick={() => {
-              const map = mapRef.current?.getMap()
-              if (!map) return
-              const isTilted = map.getPitch() > 0
-              map.easeTo({ pitch: isTilted ? 0 : 45, duration: 1000 })
-              setTilted(!isTilted)
-            }}
-            aria-label={tilted ? 'Reset to flat view' : 'Tilt map to 3D view'}
-            title={tilted ? 'Reset to flat view' : 'Tilt map to 3D view'}
-          >
-            <Box className="size-4" suppressHydrationWarning />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="dark:bg-zinc-900 dark:border-zinc-700"
-            onClick={() => mapRef.current?.getMap()?.zoomIn()}
-            aria-label="Zoom in"
-          >
-            <Plus className="size-4" suppressHydrationWarning />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="dark:bg-zinc-900 dark:border-zinc-700"
-            onClick={() => mapRef.current?.getMap()?.zoomOut()}
-            aria-label="Zoom out"
-          >
-            <Minus className="size-4" suppressHydrationWarning />
-          </Button>
-        </div>
-
-        <ErrorBoundary fallback={<SummaryBarErrorFallback />}>
-          <SummaryBar
-            activeFilters={getActiveFilterLabels(filterState)}
-            announcedCount={countIsInOpenPanel ? null : filterState.totalCount}
-            actions={isDesktop ? <ExportButton variant="icon" /> : undefined}
-          />
-        </ErrorBoundary>
-
-        <ErrorBoundary fallback={null}>
-          {/* Mobile overlays. Only below the desktop width: a hidden modal would block the page. */}
-          {!isDesktop && overlayOpen && <FilterOverlay onClose={() => setOverlayOpen(false)} />}
-          {!isDesktop && infoOverlayOpen && (
-            <InfoOverlay
-              onClose={() => setInfoOverlayOpen(false)}
-              view={infoPanelView}
-              onSwitchView={setInfoPanelView}
+          <ErrorBoundary fallback={<SummaryBarErrorFallback />}>
+            <SummaryBar
+              activeFilters={getActiveFilterLabels(filterState)}
+              announcedCount={countIsAnnouncedElsewhere ? null : filterState.totalCount}
             />
+          </ErrorBoundary>
+
+          {/* The phone's filter sheet. Only below the desktop width, where the filter bar isn't. */}
+          {!isDesktop && overlayOpen && (
+            <ErrorBoundary
+              fallback={
+                <PanelErrorFallback
+                  title="Filters"
+                  side="bottom"
+                  closeLabel="Close"
+                  closeButtonRef={focusOnAttach}
+                  onClose={closeFilterSheet}
+                >
+                  {/* The summary bar leaves the count to this sheet while it's open. */}
+                  {crashCount}
+                </PanelErrorFallback>
+              }
+            >
+              <FilterSheet open onClose={closeFilterSheet} />
+            </ErrorBoundary>
           )}
-        </ErrorBoundary>
+        </div>
       </div>
 
-      {/* Right: filter panel (desktop, pinned) */}
-      {isDesktop && sidebarOpen && (
-        <div className="contents" {...panelFocusHandlers}>
-          <ErrorBoundary
-            fallback={
-              <PanelErrorFallback
-                title="Filters"
-                side="right"
-                closeLabel="Close filters"
-                closeButtonRef={attachFilterCloseButton}
-                onClose={closeFilterPanel}
-              >
-                {/* The summary bar leaves the count to this panel while it's open. */}
-                <p role="status" aria-live="polite" aria-atomic="true">
-                  {filterState.totalCount !== null &&
-                    `${filterState.totalCount.toLocaleString()} crashes`}
-                </p>
-              </PanelErrorFallback>
-            }
-          >
-            <Sidebar closeButtonRef={attachFilterCloseButton} onClose={closeFilterPanel} />
-          </ErrorBoundary>
-        </div>
+      {/* Right of the map: one panel at a time, a column beside it or a sheet on narrow screens */}
+      {selectedCrash && (
+        <ErrorBoundary
+          fallback={
+            <PanelErrorFallback
+              title="Crash details"
+              side="right"
+              closeLabel="Close"
+              closeButtonRef={focusOnAttach}
+              onClose={closeCrash}
+            />
+          }
+        >
+          <CrashPanel crash={selectedCrash} onClose={closeCrash} />
+        </ErrorBoundary>
       )}
+      <div className="contents" {...aboutFocusHandlers}>
+        <ErrorBoundary
+          key={aboutAttempt}
+          fallback={
+            aboutOpen ? (
+              <PanelErrorFallback
+                title={aboutView === 'support' ? 'Support CrashMap' : 'About CrashMap'}
+                side="right"
+                closeLabel="Close"
+                closeButtonRef={attachInfoCloseButton}
+                onClose={closeAbout}
+              />
+            ) : null
+          }
+        >
+          <InfoPanel
+            view={aboutView}
+            open={aboutOpen}
+            onClose={closeAbout}
+            onSwitchView={setOpenPanel}
+            focusRequest={aboutFocusRequest}
+          />
+        </ErrorBoundary>
+      </div>
     </div>
   )
 }

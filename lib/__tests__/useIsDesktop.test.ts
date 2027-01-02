@@ -42,7 +42,7 @@ describe('useIsDesktop', () => {
     const onChange = vi.fn()
     const unsubscribe = subscribeDesktopMediaQuery(onChange)
 
-    expect(matchMedia).toHaveBeenCalledWith('(min-width: 768px)')
+    expect(matchMedia).toHaveBeenCalledWith('(min-width: 48rem)')
     expect(addEventListener).toHaveBeenCalledWith('change', onChange)
 
     unsubscribe()
