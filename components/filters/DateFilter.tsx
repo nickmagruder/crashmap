@@ -7,20 +7,19 @@ import type { DateRange } from '@daypicker/react'
 import { CalendarIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { useFilterContext, type DatePreset, presetToDateRange } from '@/context/FilterContext'
+import {
+  useFilterContext,
+  PRESET_LABELS,
+  type DatePreset,
+  presetToDateRange,
+} from '@/context/FilterContext'
 
 const Calendar = dynamic(() => import('@/components/ui/calendar').then((m) => m.Calendar), {
   ssr: false,
 })
-
-const QUICK_PRESETS: { id: DatePreset; label: string }[] = [
-  { id: '90d', label: '90d' },
-  { id: 'ytd', label: 'YTD' },
-  { id: '1y', label: '1yr' },
-  { id: 'last-year', label: 'Last Year' },
-  { id: '3y', label: '3yrs' },
-]
 
 const DATE_DISPLAY_FORMAT = 'MM/dd/yyyy'
 
@@ -29,6 +28,8 @@ export function DateFilter() {
   const labelId = useId()
   const popoverRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
+  // Custom chosen in the select, before any range is picked. The filter keeps its old date.
+  const [choosingCustom, setChoosingCustom] = useState(false)
   const [pendingRange, setPendingRange] = useState<DateRange | undefined>()
   const [month, setMonth] = useState<Date>(() => new Date())
 
@@ -36,6 +37,12 @@ export function DateFilter() {
     filterState.dateFilter.type === 'preset' ? filterState.dateFilter.preset : null
   const selectedRange = filterState.dateFilter.type === 'range' ? filterState.dateFilter : null
   const dataBounds = filterState.dataBounds
+  const dateType = filterState.dateFilter.type
+  // A range, and the single year an old link can carry, both read as Custom.
+  const selectValue =
+    choosingCustom || dateType === 'range' || dateType === 'year'
+      ? 'custom'
+      : (selectedPreset ?? 'none')
 
   const activePresetRange =
     selectedPreset && dataBounds ? presetToDateRange(selectedPreset, dataBounds) : null
@@ -85,12 +92,12 @@ export function DateFilter() {
     return true
   }
 
-  function handlePresetClick(preset: DatePreset) {
-    if (selectedPreset === preset) {
-      dispatch({ type: 'CLEAR_DATE' })
-    } else {
-      dispatch({ type: 'SET_DATE_PRESET', payload: preset })
-    }
+  function handleDateChange(value: string) {
+    setChoosingCustom(value === 'custom')
+    if (value === 'custom') return
+    setPendingRange(undefined)
+    if (value === 'none') dispatch({ type: 'CLEAR_DATE' })
+    else dispatch({ type: 'SET_DATE_PRESET', payload: value as DatePreset })
   }
 
   function handleRangeSelect(range: DateRange | undefined) {
@@ -104,6 +111,7 @@ export function DateFilter() {
       const committed = doCommit(range.from, range.to)
       if (committed) {
         setPendingRange(undefined)
+        setChoosingCustom(false)
         setOpen(false)
       }
     }
@@ -128,6 +136,8 @@ export function DateFilter() {
   function handleClear() {
     dispatch({ type: 'CLEAR_DATE' })
     setPendingRange(undefined)
+    // Stays on Custom, so the calendar button is still there.
+    setChoosingCustom(true)
     // The Clear button is about to disappear, so keep focus in the popover.
     popoverRef.current?.focus()
   }
@@ -138,60 +148,65 @@ export function DateFilter() {
         Date
       </p>
 
-      <div className="flex flex-wrap gap-2">
-        {QUICK_PRESETS.map((preset) => (
-          <Button
-            key={preset.id}
-            variant={selectedPreset === preset.id ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => handlePresetClick(preset.id)}
-            aria-pressed={selectedPreset === preset.id}
-          >
-            {preset.label}
-          </Button>
-        ))}
-      </div>
-
-      <Popover open={open} onOpenChange={handleOpenChange}>
-        <PopoverTrigger asChild>
-          <Button
-            variant={selectedRange ? 'default' : 'outline'}
-            size="sm"
-            className="w-full justify-start gap-2"
-          >
-            <CalendarIcon className="size-3.5 shrink-0" suppressHydrationWarning />
-            {(activePresetRange || selectedRange) && <span className="sr-only">Date range: </span>}
-            {rangeLabel}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          ref={popoverRef}
-          aria-label="Choose a date range"
-          className="w-auto p-0"
-          align="start"
+      <Field label="Dates">
+        <NativeSelect
+          value={selectValue}
+          onChange={(event) => handleDateChange(event.target.value)}
         >
-          {open && (
-            <Calendar
-              mode="range"
-              autoFocus
-              selected={calendarSelected}
-              onSelect={handleRangeSelect}
-              captionLayout="dropdown"
-              month={month}
-              onMonthChange={handleMonthChange}
-              startMonth={dataBounds ? parseISO(dataBounds.minDate) : undefined}
-              endMonth={dataBounds ? parseISO(dataBounds.maxDate) : undefined}
-            />
-          )}
-          {canClear && (
-            <div className="border-t px-3 py-2">
-              <Button variant="ghost" size="sm" className="w-full" onClick={handleClear}>
-                Clear
-              </Button>
-            </div>
-          )}
-        </PopoverContent>
-      </Popover>
+          <option value="none">Choose dates</option>
+          {Object.entries(PRESET_LABELS).map(([preset, label]) => (
+            <option key={preset} value={preset}>
+              {label}
+            </option>
+          ))}
+          <option value="custom">Custom</option>
+        </NativeSelect>
+      </Field>
+
+      {selectValue === 'custom' && (
+        <Popover open={open} onOpenChange={handleOpenChange}>
+          <PopoverTrigger asChild>
+            <Button
+              variant={selectedRange ? 'default' : 'outline'}
+              size="sm"
+              className="w-full justify-start gap-2"
+            >
+              <CalendarIcon className="size-3.5 shrink-0" suppressHydrationWarning />
+              {(activePresetRange || selectedRange) && (
+                <span className="sr-only">Date range: </span>
+              )}
+              {rangeLabel}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            ref={popoverRef}
+            aria-label="Choose a date range"
+            className="w-auto p-0"
+            align="start"
+          >
+            {open && (
+              <Calendar
+                mode="range"
+                autoFocus
+                selected={calendarSelected}
+                onSelect={handleRangeSelect}
+                captionLayout="dropdown"
+                month={month}
+                onMonthChange={handleMonthChange}
+                startMonth={dataBounds ? parseISO(dataBounds.minDate) : undefined}
+                endMonth={dataBounds ? parseISO(dataBounds.maxDate) : undefined}
+              />
+            )}
+            {canClear && (
+              <div className="border-t px-3 py-2">
+                <Button variant="ghost" size="sm" className="w-full" onClick={handleClear}>
+                  Clear
+                </Button>
+              </div>
+            )}
+          </PopoverContent>
+        </Popover>
+      )}
     </div>
   )
 }
