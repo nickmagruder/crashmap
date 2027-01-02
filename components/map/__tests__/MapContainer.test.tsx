@@ -5,11 +5,14 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SelectedCrash } from '@/components/map/CrashDetails'
 import { MapContainer } from '@/components/map/MapContainer'
+import * as Sentry from '@sentry/nextjs'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 
 type MapProps = {
   onClick: (event: { features: unknown[] }) => void
   onMoveEnd: (event: { originalEvent?: { type: string }; viewState: { pitch: number } }) => void
   mapStyle: string
+  onError: (event: { target: unknown; error: Error }) => void
 }
 
 type View = { center: [number, number]; zoom: number; bearing: number; pitch: number }
@@ -30,6 +33,7 @@ vi.mock('react-map-gl/mapbox', () => ({
     return null
   },
 }))
+vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 vi.mock('next-themes', () => ({
   useTheme: () => ({ resolvedTheme: appearance.resolvedTheme }),
 }))
@@ -42,6 +46,7 @@ let view: View
 let containerResized: () => void
 let desktop: boolean
 let root: Root
+let container: HTMLElement
 const listeners = new Set<() => void>()
 const calls: string[] = []
 const flyTo = vi.fn((target: Partial<View>) => {
@@ -120,7 +125,8 @@ beforeEach(async () => {
       moveEnd(eventData)
     },
   }
-  root = createRoot(document.createElement('div'))
+  container = document.createElement('div')
+  root = createRoot(container)
   await render()
 })
 
@@ -230,5 +236,38 @@ describe('basemap', () => {
     await render()
 
     expect(props().mapStyle).toBe(style)
+  })
+})
+
+describe('map errors', () => {
+  const renderInBoundary = () =>
+    act(async () =>
+      root.render(
+        <ErrorBoundary fallback={<p>Map failed to load.</p>}>
+          <MapContainer selectedCrash={null} onSelectCrash={() => {}} />
+        </ErrorBoundary>
+      )
+    )
+  const mapError = (target: unknown) =>
+    act(async () => props().onError({ target, error: new Error('no map') }))
+
+  beforeEach(async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await renderInBoundary()
+  })
+
+  it('replaces the map when it could not be created, and reports it', async () => {
+    await mapError(null)
+    expect(container.textContent).toBe('Map failed to load.')
+    expect(Sentry.captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'no map' })
+    )
+  })
+
+  it('keeps a map that exists, such as after a failed tile request', async () => {
+    await mapError({})
+    expect(container.textContent).toBe('')
+    expect(Sentry.captureException).not.toHaveBeenCalled()
+    expect(console.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'no map' }))
   })
 })

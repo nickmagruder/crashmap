@@ -165,7 +165,7 @@ Per-file detail lives in `ARCHITECTURE.md` §11 "Implementation Notes".
 - `components/FilterUrlSync.tsx`: syncs filter state with the URL
 - `components/layout/AppShell.tsx`: layout orchestrator, panels, map controls, warning toasts
 - `components/layout/DateRangeErrorToast.tsx`: message for when the dataset's date range fails to load
-- `components/map/MapContainer.tsx`: Mapbox map, styles, camera behavior for the selected crash
+- `components/map/MapContainer.tsx`: Mapbox map, styles, camera behavior for the selected crash; a map that can't be created throws to its error boundary
 - `components/map/CrashLayer.tsx`: crash query, GeoJSON layers, auto-zoom, display cap
 - `components/map/CrashPanel.tsx`: the panel for the selected crash, its focus and Escape handling
 - `components/map/CrashDetails.tsx`: what the panel shows about a crash; exports `SelectedCrash`

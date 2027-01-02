@@ -1,8 +1,8 @@
 'use client'
 
-import { forwardRef, useCallback, useEffect, useRef, useImperativeHandle } from 'react'
+import { forwardRef, useCallback, useEffect, useRef, useImperativeHandle, useState } from 'react'
 import Map from 'react-map-gl/mapbox'
-import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/mapbox'
+import type { ErrorEvent, MapRef, ViewStateChangeEvent } from 'react-map-gl/mapbox'
 import { useTheme } from 'next-themes'
 import { CrashLayer } from './CrashLayer'
 import type { SelectedCrash } from './CrashDetails'
@@ -52,6 +52,17 @@ export const MapContainer = forwardRef<MapRef, MapContainerProps>(function MapCo
     : resolvedTheme === 'dark'
       ? 'mapbox://styles/mapbox/dark-v11'
       : 'mapbox://styles/mapbox/light-v11'
+
+  // Thrown while rendering, so the boundary around the map says so and reports it.
+  const [loadError, setLoadError] = useState<ErrorEvent['error'] | null>(null)
+  if (loadError) throw loadError
+
+  // With no `target` there is no map: the library didn't load, or creating the map threw. Errors
+  // from a map that exists, such as a failed tile request, leave it on screen.
+  const handleMapError = useCallback((e: ErrorEvent) => {
+    if (e.target) console.error(e.error)
+    else setLoadError(e.error)
+  }, [])
 
   // Internal ref for viewport capture/restore; forwarded externally for the map controls
   const internalMapRef = useRef<MapRef | null>(null)
@@ -188,6 +199,7 @@ export const MapContainer = forwardRef<MapRef, MapContainerProps>(function MapCo
       interactiveLayerIds={INTERACTIVE_LAYER_IDS}
       onClick={handleMapClick}
       onMoveEnd={handleMoveEnd}
+      onError={handleMapError}
       locale={MAP_LOCALE}
     >
       <CrashLayer />
