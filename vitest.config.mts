@@ -21,7 +21,7 @@ export default defineConfig({
         'lib/**/*.{ts,tsx}',
       ],
       exclude: ['**/__tests__/**', '**/__generated__/**', 'lib/generated/**', 'components/ui/**'],
-      thresholds: { statements: 80, branches: 79, functions: 81, lines: 81 },
+      thresholds: { statements: 81, branches: 79, functions: 81, lines: 81 },
     },
   },
   resolve: {
