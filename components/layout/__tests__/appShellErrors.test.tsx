@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/AppShell'
 import { FilterProvider, useFilterContext } from '@/context/FilterContext'
 
-type Part = 'map' | 'info panel' | 'filter sheet' | 'filter bar' | 'summary bar'
+type Part = 'map' | 'info panel' | 'filter sheet' | 'filter bar' | 'summary bar' | 'crash details'
 
 const failure = vi.hoisted(() => ({
   part: null as string | null,
@@ -20,11 +20,26 @@ vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 vi.mock('@apollo/client/react', () => ({ useQuery: () => ({ data: undefined }) }))
 vi.mock('@/components/map/MapContainer', () => ({
   // The real map sets the crash count once its data loads.
-  MapContainer: () => {
+  MapContainer: ({ onSelectCrash }: { onSelectCrash: (crash: object) => void }) => {
     failure.throwIf('map')
     const { dispatch } = useFilterContext()
     useEffect(() => dispatch({ type: 'SET_TOTAL_COUNT', payload: 1234 }), [dispatch])
-    return <p>Map</p>
+    return (
+      <>
+        <p>Map</p>
+        <button aria-label="Press a crash" onClick={() => onSelectCrash({})} />
+      </>
+    )
+  },
+}))
+vi.mock('@/components/map/CrashPanel', () => ({
+  CrashPanel: ({ onClose }: { onClose: () => void }) => {
+    failure.throwIf('crash details')
+    return (
+      <aside aria-label="Working crash details">
+        <button onClick={onClose} aria-label="Close" />
+      </aside>
+    )
   },
 }))
 
@@ -275,6 +290,34 @@ describe('filter sheet fallback below 768px', () => {
     failure.part = null
     await click(openButton())
     expect(byLabel('Working filter sheet')).not.toBeNull()
+  })
+})
+
+describe.each([
+  { width: 'from 768px', toDesktop: true },
+  { width: 'below 768px', toDesktop: false },
+])('crash details fallback $width', ({ toDesktop }) => {
+  const fallback = () => panelNamed('Crash details')
+
+  it('explains itself, takes focus, closes, reports and retries', async () => {
+    desktop = toDesktop
+    await renderWithBroken('crash details')
+    await click(byLabel('Press a crash'))
+
+    expect(fallback()?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Something went wrong'
+    )
+    expect(Sentry.captureException).toHaveBeenCalledOnce()
+    const close = fallback()?.querySelector<HTMLElement>('button[aria-label="Close"]')
+    expect(document.activeElement).toBe(close)
+
+    await click(close)
+    expect(fallback()).toBeUndefined()
+    expect(document.body.textContent).toContain('Map')
+
+    failure.part = null
+    await click(byLabel('Press a crash'))
+    expect(byLabel('Working crash details')).not.toBeNull()
   })
 })
 
