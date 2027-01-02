@@ -45,7 +45,7 @@ const mapFallback = (
   <div className="flex h-full w-full items-center justify-center bg-background">
     <div className="space-y-3 text-center">
       <p className="text-sm text-muted-foreground">Map failed to load.</p>
-      <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+      <Button variant="ghost" onClick={() => window.location.reload()}>
         Refresh
       </Button>
     </div>
@@ -196,110 +196,113 @@ export function AppShell() {
         <MapLoadingOverlay isLoading={filterState.isLoading} />
         <DateRangeErrorToast failed={boundsError !== undefined} />
 
-        {/* Top-left: info/about toggle + support */}
-        <div className="absolute top-4 left-4 z-10 flex gap-2">
-          {/* Desktop version */}
-          <div className="hidden md:flex gap-2">
-            <MapControlButton
-              ref={infoPanelOpenerRef}
-              onClick={(e) => {
-                setInfoPanelView('info')
-                setInfoPanelOpen(true)
-                focusInfoPanel(e.currentTarget)
-              }}
-              label="Open about panel"
-            >
-              <Info className="size-4" suppressHydrationWarning />
-            </MapControlButton>
-            <MapControlButton
-              onClick={(e) => {
-                setInfoPanelView('support')
-                setInfoPanelOpen(true)
-                focusInfoPanel(e.currentTarget)
-              }}
-              label="Support this app"
-            >
-              <Heart className="size-4" suppressHydrationWarning />
-            </MapControlButton>
+        {/* One row, so the two groups wrap instead of covering each other or a side panel */}
+        <div className="pointer-events-none absolute inset-x-4 top-4 z-10 flex flex-wrap items-start justify-between gap-2">
+          {/* Top-left: info/about toggle + support */}
+          <div className="pointer-events-auto flex gap-2">
+            {/* Desktop version */}
+            <div className="hidden md:flex gap-2">
+              <MapControlButton
+                ref={infoPanelOpenerRef}
+                onClick={(e) => {
+                  setInfoPanelView('info')
+                  setInfoPanelOpen(true)
+                  focusInfoPanel(e.currentTarget)
+                }}
+                label="Open about panel"
+              >
+                <Info className="size-4" suppressHydrationWarning />
+              </MapControlButton>
+              <MapControlButton
+                onClick={(e) => {
+                  setInfoPanelView('support')
+                  setInfoPanelOpen(true)
+                  focusInfoPanel(e.currentTarget)
+                }}
+                label="Support this app"
+              >
+                <Heart className="size-4" suppressHydrationWarning />
+              </MapControlButton>
+            </div>
+            {/* Mobile version */}
+            <div className="md:hidden flex gap-2">
+              <MapControlButton
+                onClick={(e) => {
+                  infoOpenerRef.current = e.currentTarget
+                  setInfoPanelView('info')
+                  setInfoOverlayOpen(true)
+                }}
+                label="Open about"
+              >
+                <Info className="size-4" suppressHydrationWarning />
+              </MapControlButton>
+              <MapControlButton
+                onClick={(e) => {
+                  infoOpenerRef.current = e.currentTarget
+                  setInfoPanelView('support')
+                  setInfoOverlayOpen(true)
+                }}
+                label="Support this app"
+              >
+                <Heart className="size-4" suppressHydrationWarning />
+              </MapControlButton>
+            </div>
           </div>
-          {/* Mobile version */}
-          <div className="md:hidden flex gap-2">
-            <MapControlButton
-              onClick={(e) => {
-                infoOpenerRef.current = e.currentTarget
-                setInfoPanelView('info')
-                setInfoOverlayOpen(true)
-              }}
-              label="Open about"
-            >
-              <Info className="size-4" suppressHydrationWarning />
-            </MapControlButton>
-            <MapControlButton
-              onClick={(e) => {
-                infoOpenerRef.current = e.currentTarget
-                setInfoPanelView('support')
-                setInfoOverlayOpen(true)
-              }}
-              label="Support this app"
-            >
-              <Heart className="size-4" suppressHydrationWarning />
-            </MapControlButton>
-          </div>
-        </div>
 
-        {/* Top-right controls */}
-        <div className="absolute top-4 right-4 z-10 flex gap-2">
-          <MapControlButton
-            onClick={() =>
-              dispatch({
-                type: 'SET_ACCESSIBLE_COLORS',
-                payload: !filterState.accessibleColors,
-              })
-            }
-            label="Accessible colors"
-            pressed={filterState.accessibleColors}
-          >
-            <Eye className="size-4" suppressHydrationWarning />
-          </MapControlButton>
-          <ThemeToggle className={MAP_CONTROL_SURFACE} />
-          {/* Sidebar toggle — desktop only */}
-          <div className="hidden md:block">
+          {/* Top-right controls */}
+          <div className="pointer-events-auto ml-auto flex max-w-full flex-wrap justify-end gap-2">
             <MapControlButton
-              ref={filterPanelOpenerRef}
-              onClick={(e) => {
-                setSidebarOpen(true)
-                focusFilterPanel(e.currentTarget)
-              }}
-              label="Open filters"
+              onClick={() =>
+                dispatch({
+                  type: 'SET_ACCESSIBLE_COLORS',
+                  payload: !filterState.accessibleColors,
+                })
+              }
+              label="Accessible colors"
+              pressed={filterState.accessibleColors}
             >
-              {filterState.isLoading ? (
-                <Loader2
-                  className="size-4 motion-safe:animate-spin"
-                  aria-hidden="true"
-                  suppressHydrationWarning
-                />
-              ) : (
-                <SlidersHorizontal className="size-4" suppressHydrationWarning />
-              )}
+              <Eye className="size-4" suppressHydrationWarning />
             </MapControlButton>
-          </div>
-          {/* Filter overlay toggle — mobile only */}
-          <div className="md:hidden">
-            <MapControlButton
-              ref={filterTriggerRef}
-              onClick={() => setOverlayOpen(true)}
-              label="Open filters"
-            >
-              {filterState.isLoading ? (
-                <Loader2
-                  className="size-4 motion-safe:animate-spin"
-                  aria-hidden="true"
-                  suppressHydrationWarning
-                />
-              ) : (
-                <SlidersHorizontal className="size-4" suppressHydrationWarning />
-              )}
-            </MapControlButton>
+            <ThemeToggle className={MAP_CONTROL_SURFACE} />
+            {/* Sidebar toggle — desktop only */}
+            <div className="hidden md:block">
+              <MapControlButton
+                ref={filterPanelOpenerRef}
+                onClick={(e) => {
+                  setSidebarOpen(true)
+                  focusFilterPanel(e.currentTarget)
+                }}
+                label="Open filters"
+              >
+                {filterState.isLoading ? (
+                  <Loader2
+                    className="size-4 motion-safe:animate-spin"
+                    aria-hidden="true"
+                    suppressHydrationWarning
+                  />
+                ) : (
+                  <SlidersHorizontal className="size-4" suppressHydrationWarning />
+                )}
+              </MapControlButton>
+            </div>
+            {/* Filter overlay toggle — mobile only */}
+            <div className="md:hidden">
+              <MapControlButton
+                ref={filterTriggerRef}
+                onClick={() => setOverlayOpen(true)}
+                label="Open filters"
+              >
+                {filterState.isLoading ? (
+                  <Loader2
+                    className="size-4 motion-safe:animate-spin"
+                    aria-hidden="true"
+                    suppressHydrationWarning
+                  />
+                ) : (
+                  <SlidersHorizontal className="size-4" suppressHydrationWarning />
+                )}
+              </MapControlButton>
+            </div>
           </div>
         </div>
 

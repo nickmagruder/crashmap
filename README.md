@@ -1,6 +1,6 @@
 # CrashMap
 
-**Version:** 0.7.63
+**Version:** 0.7.64
 
 **CrashMap** ([crashmap.io](https://crashmap.io)) is a public-facing web application for visualizing crash data involving injuries and fatalities to bicyclists and pedestrians in Washington State. Crash data is self-collected from state DOT sources and displayed on an interactive, filterable map — making it easy to explore where and how crashes happen in your community.
 
@@ -1301,3 +1301,10 @@ This project is developed in the open. To report issues or suggest features, ple
 - Removed `@daypicker/react` and the `calendar` and `popover` components; added derailleur's `input` (#368)
 
 Bumped version to 0.7.63.
+
+### 2027-01-01 — Bigger buttons
+
+- Every button is at least 44px, using derailleur's `button` (#372)
+- The buttons at the top of the map wrap instead of covering each other or a side panel when the map is narrow
+
+Bumped version to 0.7.64.

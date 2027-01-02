@@ -19,7 +19,7 @@ export function InfoOverlay({ onClose, view = 'info', onSwitchView }: InfoOverla
         <Dialog.Title className="text-base font-semibold">
           <span aria-hidden="true">💥</span>CrashMap
         </Dialog.Title>
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+        <Button variant="ghost" className="size-11 p-0" onClick={onClose} aria-label="Close">
           <X className="size-4" suppressHydrationWarning />
         </Button>
       </div>

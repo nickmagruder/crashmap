@@ -39,7 +39,7 @@ export function PanelErrorFallback({
         <Button
           ref={closeButtonRef}
           variant="ghost"
-          size="icon"
+          className="size-11 p-0"
           onClick={onClose}
           aria-label={closeLabel}
         >

@@ -1,8 +1,9 @@
 import type { MouseEvent, ReactNode, Ref } from 'react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
-/** Solid in dark mode, where the outline button is see-through and the map is behind it. */
-export const MAP_CONTROL_SURFACE = 'dark:bg-zinc-900 dark:border-zinc-700'
+/** Solid, because the ghost button is see-through and the map is behind it. */
+export const MAP_CONTROL_SURFACE = 'bg-card'
 
 /** A square icon button floating over the map. Give `pressed` only to a button that toggles. */
 export function MapControlButton({
@@ -21,9 +22,8 @@ export function MapControlButton({
   return (
     <Button
       ref={ref}
-      variant={pressed ? 'default' : 'outline'}
-      size="icon"
-      className={pressed ? '' : MAP_CONTROL_SURFACE}
+      variant={pressed ? 'primary' : 'ghost'}
+      className={cn('size-11 p-0', !pressed && MAP_CONTROL_SURFACE)}
       onClick={onClick}
       aria-label={label}
       aria-pressed={pressed}
