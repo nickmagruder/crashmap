@@ -49,9 +49,10 @@ export function SummaryBar({
               {activeFilters.map(({ icon, text, srText }, i) => (
                 // Index key: a county and city can share a name, and the list has no per-item state
                 <li key={i}>
-                  {/* md:w-max keeps a label on one line: the desktop bar shrinks to its widest
-                      tag when the panels leave the map narrow */}
-                  <Tag className="align-top md:w-max md:max-w-90">
+                  {/* md:w-max stops the desktop bar shrinking to one word per line when the
+                      panels leave the map narrow. The cap holds the bar near its old width, so the
+                      all-severities label wraps below xl */}
+                  <Tag className="align-top md:w-max md:max-w-68 xl:max-w-90">
                     {icon && (
                       <span aria-hidden="true" className={text ? 'mr-1' : undefined}>
                         {icon}
