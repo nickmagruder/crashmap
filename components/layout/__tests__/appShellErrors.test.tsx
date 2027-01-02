@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/AppShell'
 import { FilterProvider, useFilterContext } from '@/context/FilterContext'
 
-type Part = 'info panel' | 'filter panel' | 'summary bar' | 'export button'
+type Part = 'info panel' | 'filter sheet' | 'filter panel' | 'summary bar' | 'export button'
 
 const failure = vi.hoisted(() => ({
   part: null as string | null,
@@ -39,6 +39,16 @@ vi.mock('@/components/info/InfoPanel', () => ({
           <button onClick={onClose} aria-label="Close" />
         </aside>
       )
+    )
+  },
+}))
+vi.mock('@/components/filters/FilterSheet', () => ({
+  FilterSheet: ({ onClose }: { onClose: () => void }) => {
+    failure.throwIf('filter sheet')
+    return (
+      <div role="dialog" aria-label="Working filter sheet">
+        <button onClick={onClose} aria-label="Close" />
+      </div>
     )
   },
 }))
@@ -243,5 +253,32 @@ describe('info panel fallback below 768px', () => {
     await click(close)
     expect(fallback()).toBeUndefined()
     expect(document.activeElement).toBe(byLabel('Open about'))
+  })
+})
+
+describe('filter sheet fallback below 768px', () => {
+  const fallback = () => panelNamed('Filters')
+  // Both widths' buttons are in the DOM here, since jsdom loads no CSS. The second is the phone's.
+  const openButton = () => document.querySelectorAll<HTMLElement>('[aria-label="Open filters"]')[1]
+
+  it('shows with the crash count, takes focus, closes back to its button and retries', async () => {
+    desktop = false
+    await renderWithBroken('filter sheet')
+    expect(fallback()).toBeUndefined()
+
+    await click(openButton())
+    await act(() => vi.dynamicImportSettled())
+    expect(fallback()?.classList.contains('hidden')).toBe(false)
+    expect(fallback()?.textContent).toContain('1,234 crashes')
+    const close = fallback()?.querySelector<HTMLElement>('button[aria-label="Close"]')
+    expect(document.activeElement).toBe(close)
+
+    await click(close)
+    expect(fallback()).toBeUndefined()
+    expect(document.activeElement).toBe(openButton())
+
+    failure.part = null
+    await click(openButton())
+    expect(byLabel('Working filter sheet')).not.toBeNull()
   })
 })

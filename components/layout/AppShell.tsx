@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useEffect, useState } from 'react'
+import { useCallback, useRef, useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useQuery } from '@apollo/client/react'
 import { Box, Eye, Heart, Info, Loader2, Minus, Plus, SlidersHorizontal } from 'lucide-react'
@@ -17,15 +17,19 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { useFilterContext, getActiveFilterLabels, hasNoSeverity } from '@/context/FilterContext'
 import { GET_FILTER_OPTIONS, type GetFilterOptionsQuery } from '@/lib/graphql/queries'
 import { useIsDesktop } from '@/lib/useIsDesktop'
-import { useFocusOnPanelRemoval, usePanelFocus } from '@/lib/usePanelFocus'
+import {
+  useFocusFromRemovedSidePanel,
+  useFocusOnPanelRemoval,
+  usePanelFocus,
+} from '@/lib/usePanelFocus'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { toast } from 'sonner'
 
 const Sidebar = dynamic(() => import('@/components/sidebar/Sidebar').then((m) => m.Sidebar), {
   ssr: false,
 })
-const FilterOverlay = dynamic(
-  () => import('@/components/overlay/FilterOverlay').then((m) => m.FilterOverlay),
+const FilterSheet = dynamic(
+  () => import('@/components/filters/FilterSheet').then((m) => m.FilterSheet),
   { ssr: false }
 )
 const InfoPanel = dynamic(() => import('@/components/info/InfoPanel').then((m) => m.InfoPanel), {
@@ -78,7 +82,8 @@ export function AppShell() {
     focusPanel: focusFilterPanel,
     restoreFocus: restoreFilterPanelFocus,
   } = usePanelFocus()
-  const panelFocusHandlers = useFocusOnPanelRemoval(isDesktop, mapRegionRef)
+  const filterPanelRef = useRef<HTMLDivElement>(null)
+  useFocusFromRemovedSidePanel(isDesktop, filterPanelRef, filterTriggerRef)
   const aboutFocusHandlers = useFocusOnPanelRemoval(isDesktop, mobileAboutRef)
   const { filterState, dispatch } = useFilterContext()
 
@@ -99,12 +104,12 @@ export function AppShell() {
   }
   const aboutOpen = aboutChoice ?? isDesktop
 
-  // Widening past the mobile width (e.g. rotating a tablet) closes the overlay for good, so it
+  // Widening past the mobile width (e.g. rotating a tablet) closes the sheet for good, so it
   // doesn't reopen by itself when it narrows again.
   if (isDesktop && overlayOpen) setOverlayOpen(false)
 
-  // Restore focus to the trigger button when the mobile overlay closes. It's hidden at the desktop
-  // width, so an overlay closed by widening hands focus to the map region instead.
+  // Restore focus to the trigger button when the filter sheet closes. It's hidden at the desktop
+  // width, so a sheet closed by widening hands focus to the map region instead.
   const prevOverlayOpenRef = useRef(false)
   useEffect(() => {
     if (prevOverlayOpenRef.current && !overlayOpen) {
@@ -163,6 +168,14 @@ export function AppShell() {
     restoreAboutFocusRef.current = true
     setAboutChoice(false)
   }
+  // The filter sheet's fallback takes focus as the sheet would have.
+  const focusOnAttach = useCallback((node: HTMLButtonElement | null) => node?.focus(), [])
+  const closeFilterSheet = () => setOverlayOpen(false)
+  const crashCount = (
+    <p role="status" aria-live="polite" aria-atomic="true">
+      {filterState.totalCount !== null && `${filterState.totalCount.toLocaleString()} crashes`}
+    </p>
+  )
   const closeFilterPanel = () => {
     setSidebarOpen(false)
     restoreFilterPanelFocus()
@@ -342,15 +355,30 @@ export function AppShell() {
           />
         </ErrorBoundary>
 
-        <ErrorBoundary fallback={null}>
-          {/* Mobile overlay. Only below the desktop width: a hidden modal would block the page. */}
-          {!isDesktop && overlayOpen && <FilterOverlay onClose={() => setOverlayOpen(false)} />}
-        </ErrorBoundary>
+        {/* The phone's filter sheet. Only below the desktop width, where the side panel isn't. */}
+        {!isDesktop && overlayOpen && (
+          <ErrorBoundary
+            fallback={
+              <PanelErrorFallback
+                title="Filters"
+                side="bottom"
+                closeLabel="Close"
+                closeButtonRef={focusOnAttach}
+                onClose={closeFilterSheet}
+              >
+                {/* The summary bar leaves the count to this sheet while it's open. */}
+                {crashCount}
+              </PanelErrorFallback>
+            }
+          >
+            <FilterSheet open onClose={closeFilterSheet} />
+          </ErrorBoundary>
+        )}
       </div>
 
       {/* Right: filter panel (desktop, pinned) */}
       {isDesktop && sidebarOpen && (
-        <div className="contents" {...panelFocusHandlers}>
+        <div className="contents" ref={filterPanelRef}>
           <ErrorBoundary
             fallback={
               <PanelErrorFallback
@@ -361,10 +389,7 @@ export function AppShell() {
                 onClose={closeFilterPanel}
               >
                 {/* The summary bar leaves the count to this panel while it's open. */}
-                <p role="status" aria-live="polite" aria-atomic="true">
-                  {filterState.totalCount !== null &&
-                    `${filterState.totalCount.toLocaleString()} crashes`}
-                </p>
+                {crashCount}
               </PanelErrorFallback>
             }
           >

@@ -37,7 +37,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           '--border-radius': 'var(--radius)',
           // Sonner sets the system font on its container.
           fontFamily: 'var(--font-sans), sans-serif',
-          // An open mobile overlay blocks pointer events outside itself; toasts sit above it.
+          // An open sheet blocks pointer events outside itself; toasts sit above it.
           pointerEvents: 'auto',
         } as React.CSSProperties
       }

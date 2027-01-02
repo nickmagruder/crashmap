@@ -1336,6 +1336,14 @@ Bumped version to 0.7.66.
 
 Bumped version to 0.7.67.
 
+### 2027-01-02 — Phone filters in a sheet
+
+- Below 768px the filters open in a sheet from the bottom, using derailleur's `detail-panel`, in place of the full-screen overlay (#376)
+- Narrowing the window with focus in the filter side panel moves focus to "Open filters"
+- If the sheet fails to load, its error message shows and can be closed
+
+Bumped version to 0.7.68.
+
 ### 2027-01-02 — Forced colors keep the on and off states
 
 - In a forced colors mode such as Windows high contrast, a pressed map button and a switch that is on now show in the system highlight color, and the severity dots keep their colors (#398)

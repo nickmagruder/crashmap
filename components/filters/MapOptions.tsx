@@ -14,7 +14,7 @@ interface MapOptionProps {
 
 // The label fills the rest of the row, so the whole 44px row toggles the switch.
 function MapOption({ label, checked, hint, onCheckedChange }: MapOptionProps) {
-  // The sidebar and the mobile overlay both render these, so the ids can't be fixed.
+  // The sidebar and the filter sheet both render these, so the ids can't be fixed.
   const id = useId()
   const hintId = `${id}-hint`
 

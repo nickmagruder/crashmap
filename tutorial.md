@@ -2216,6 +2216,8 @@ The overlay is a fixed-positioned `div` that:
 
 #### Create `components/overlay/FilterOverlay.tsx`
 
+> **Later change (0.7.68):** `FilterOverlay` and `MobileOverlay` are gone. The phone filters are `components/filters/FilterSheet.tsx`, on derailleur's `DetailPanel`.
+
 ```tsx
 'use client'
 
@@ -4875,6 +4877,8 @@ const mapFallback = (
 - **`window.location.reload()` for the map** — The map error is catastrophic enough that a full reload (which re-initializes Mapbox's WebGL context) is the right recovery path. For filters, there's nothing to recover to, so we suppress.
 
 > **Later change:** `AppShell` now has a separate boundary around each of the map, info panel, summary bar, mobile overlays and sidebar. Only the overlay boundary still uses `fallback={null}`. The desktop panels show a `PanelErrorFallback` that can be closed.
+>
+> **Later change (0.7.68):** the filter sheet's boundary shows a `PanelErrorFallback` too, so it can be closed.
 
 ---
 
@@ -7473,6 +7477,8 @@ The County and City dropdowns in `GeographicFilter.tsx` were previously unlabele
 #### Mobile Overlay Accessibility
 
 **Correction (0.7.25):** the hand-built dialogs below don't keep keyboard focus inside them. Both overlays now use the Radix dialog in `components/overlay/MobileOverlay.tsx`, which handles the name, Escape and focus.
+
+> **Later change (0.7.68):** `MobileOverlay` is gone. The filter sheet uses derailleur's `DetailPanel`, which handles these.
 
 Both mobile overlays (`FilterOverlay` and `InfoOverlay`) already had `role="dialog"` and `aria-modal="true"`, but were missing three things: a dialog name, keyboard dismissal, and focus management.
 
