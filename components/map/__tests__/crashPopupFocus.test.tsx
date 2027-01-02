@@ -189,6 +189,14 @@ describe('crash details beside the map', () => {
     expect(screen.getByRole('complementary', { name: 'Crash details' })).toBeTruthy()
   })
 
+  it('moves focus back to the details when another crash opens', async () => {
+    await renderAtWidth(true)
+    await pressMap()
+    await pressMap([{ ...crash, properties: { ...crash.properties, colliRptNum: 'E999999' } }])
+    expect(screen.getByText(/E999999/)).toBeTruthy()
+    expect(document.activeElement).toBe(details())
+  })
+
   it('closes with a press on the map away from any crash', async () => {
     await renderAtWidth(true)
     await pressMap()
